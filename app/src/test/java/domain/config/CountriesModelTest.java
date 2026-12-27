@@ -127,7 +127,7 @@ class CountriesModelTest {
                 .findFirst().orElseThrow();
         assertEquals(domain.datasource.wikipedia.WikipediaSectionImageGroupOperation.ID, flags.groupSource().operationId());
         assertTrue(flags.problems(model).isEmpty(), flags.problems(model).toString());
-        assertEquals(Set.of("Country", "USState", "Settlement", "Currency", "Continent", "Region"),
+        assertEquals(Set.of("Country", "USState", "Settlement", "Currency", "Continent", "Region", "BorderCrossing"),
                 model.classes().stream().filter(clazz -> !clazz.isReferenced() && !clazz.groupMembersOnly()
                                 && !clazz.classKind().identityFromOwner())
                         .map(GeneratedClassModel::className).collect(Collectors.toSet()));

@@ -519,6 +519,7 @@ public class WikidataDynamicObjectJsonStore {
         instances.stream().flatMap(instance -> instance.qualifierSources().stream()).distinct()
                 .forEach(e.qualifierSources::add);
         for (var instance : instances) {
+            instance.tableRowEvidence().forEach(e.tableRowEvidence::putIfAbsent);
             instance.citedText().forEach((field, entries) -> {
                 var combined = new java.util.LinkedHashSet<>(e.citedText.getOrDefault(field, List.of()));
                 combined.addAll(entries);
@@ -632,9 +633,8 @@ public class WikidataDynamicObjectJsonStore {
         return classes;
     }
 
-    /** Union two values of one field across duplicate instances: flatten to a
-     *  deduped element list (WDOs by qid, scalars by equals); one element stays a
-     *  scalar, several become a list — matching how the pool stores multiplicity. */
+    /** Union values across duplicate instances using typed reference identity, inline
+     *  field contents, and scalar equality. A single element is stored as a scalar. */
     private static Object unionValues(Object a, Object b) {
         List<Object> out = new ArrayList<>();
         addFlattened(out, a);
@@ -657,6 +657,10 @@ public class WikidataDynamicObjectJsonStore {
         if (a == b) return true;
         if (a instanceof WikidataDynamicObject wa
                 && b instanceof WikidataDynamicObject wb) {
+            if (wa.isValueObject() || wb.isValueObject()) {
+                return wa.isValueObject() && wb.isValueObject()
+                        && domain.config.StableIdentity.of(wa).equals(domain.config.StableIdentity.of(wb));
+            }
             return wa.getIdentifier() != null
                     && wa.getIdentifier().equals(wb.getIdentifier())
                     && java.util.Objects.equals(typePart(wa), typePart(wb));
@@ -1077,6 +1081,7 @@ public class WikidataDynamicObjectJsonStore {
         object.addPopulationSources(e.populationSources);
         object.addQualifierSources(e.qualifierSources);
         object.mergeCitedText(e.citedText);
+        e.tableRowEvidence.forEach(object::tableRowEvidence);
         object.wikidataStatementSources(e.wikidataStatements);
         object.wikidataRelationRouteMatches(e.wikidataRelationRouteMatches);
         object.membershipDecisions(e.membershipDecisions);
@@ -1278,6 +1283,7 @@ public class WikidataDynamicObjectJsonStore {
         e.populationSources.addAll(w.populationSources());
         e.qualifierSources.addAll(w.qualifierSources());
         e.citedText.putAll(w.citedText());
+        e.tableRowEvidence.putAll(w.tableRowEvidence());
         e.wikidataStatements.addAll(w.wikidataStatementSources());
         e.wikidataRelationRouteMatches.addAll(w.wikidataRelationRouteMatches());
         e.membershipDecisions.putAll(w.membershipDecisions());
@@ -1322,6 +1328,7 @@ public class WikidataDynamicObjectJsonStore {
         o.addPopulationSources(e.populationSources);
         o.addQualifierSources(e.qualifierSources);
         o.mergeCitedText(e.citedText);
+        e.tableRowEvidence.forEach(o::tableRowEvidence);
         o.wikidataStatementSources(e.wikidataStatements);
         o.wikidataRelationRouteMatches(e.wikidataRelationRouteMatches);
         o.membershipDecisions(e.membershipDecisions);
@@ -1409,6 +1416,8 @@ public class WikidataDynamicObjectJsonStore {
         public List<QualifierSources.Assertion> qualifierSources = new ArrayList<>();
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
         public Map<String, List<CitedText>> citedText = new LinkedHashMap<>();
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public Map<String, List<domain.provenance.TableRowEvidence>> tableRowEvidence = new LinkedHashMap<>();
         /** Full source triples for statement-derived records. */
         public List<domain.provenance.WikidataStatementSource> wikidataStatements =
                 new ArrayList<>();

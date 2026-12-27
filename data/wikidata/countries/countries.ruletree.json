@@ -122,7 +122,7 @@
         "sourceLabel" : "",
         "additionalSourceQids" : [ "java.util.LinkedHashSet", [ ] ],
         "propertyPid" : "P150",
-        "propertyLabel" : "contains the administrative territorial entity",
+        "propertyLabel" : "",
         "additionalRelation" : {
           "propertyPid" : "P131",
           "direction" : "ITEM_TO_ROOT",
@@ -145,6 +145,19 @@
           "language" : "en"
         },
         "includedFields" : [ "java.util.ArrayList", [ {
+          "@class" : "domain.compile.rule.RuleIncludedField",
+          "fieldName" : "territorialStatus",
+          "propertyPid" : "P31",
+          "propertyLabel" : "instance of",
+          "kind" : "ENTITY",
+          "optional" : true,
+          "collection" : true,
+          "direction" : "ROOT_TO_ITEM",
+          "membershipPid" : "",
+          "membershipQid" : "",
+          "membershipQualifierCondition" : null,
+          "qualifierCondition" : null
+        }, {
           "@class" : "domain.compile.rule.RuleIncludedField",
           "fieldName" : "capital",
           "propertyPid" : "P36",
@@ -268,6 +281,9 @@
       "startingSubjectTypes" : {
         "@class" : "java.util.LinkedHashMap",
         "Q142" : [ "java.util.ImmutableCollections$ListN", [ "Q36784" ] ],
+        "Q159" : [ "java.util.ImmutableCollections$ListN", [ "Q41162", "Q835714", "Q831740", "Q309166", "Q184122", "Q183342" ] ],
+        "Q16" : [ "java.util.ImmutableCollections$ListN", [ "Q11828004", "Q9357527" ] ],
+        "Q17" : [ "java.util.ImmutableCollections$ListN", [ "Q50337" ] ],
         "Q183" : [ "java.util.ImmutableCollections$ListN", [ "Q1221156" ] ],
         "Q28" : [ "java.util.ImmutableCollections$ListN", [ "Q188604", "Q108178728" ] ],
         "Q29" : [ "java.util.ImmutableCollections$ListN", [ "Q10742", "Q3297051", "Q16532593" ] ],

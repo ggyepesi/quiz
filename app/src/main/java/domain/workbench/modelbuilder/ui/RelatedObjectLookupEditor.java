@@ -36,7 +36,6 @@ final class RelatedObjectLookupEditor extends JPanel {
     private final JTextField additionalProperty = new JTextField();
     private final JComboBox<RuleDirection> additionalDirection = new JComboBox<>(RuleDirection.values());
     private final JTextField excludedProperty = new JTextField();
-    private final JTextField limit = new JTextField(8);
     private final JCheckBox subclasses = new JCheckBox("Include subclasses of the selected types");
     private final JTextField excludedItems = new JTextField();
     private final WikidataIdListEditor excludedTypes = new WikidataIdListEditor(excludedItems, WikidataIdListEditor.Kind.QID);
@@ -45,7 +44,6 @@ final class RelatedObjectLookupEditor extends JPanel {
         super(new GridBagLayout());
         id = original == null ? ConfiguredLookup.ID_PREFIX + UUID.randomUUID() : original.id();
         name.setName("lookup.name");
-        limit.setToolTipText("Leave blank for no limit.");
         direction.setSelectedItem(RuleDirection.ROOT_TO_ITEM);
         additionalDirection.setSelectedItem(RuleDirection.ITEM_TO_ROOT);
         int row = 0;
@@ -58,7 +56,6 @@ final class RelatedObjectLookupEditor extends JPanel {
         GridBagUtils.labeledRow(this, row++, "Additional relationship", WikidataIdLines.pid(additionalProperty));
         GridBagUtils.labeledRow(this, row++, "Additional direction", additionalDirection);
         GridBagUtils.labeledRow(this, row++, "Additional item without", WikidataIdLines.pid(excludedProperty));
-        GridBagUtils.labeledRow(this, row++, "Limit per starting instance", limit);
         GridBagUtils.wideRow(this, row++, subclasses);
         GridBagUtils.labeledRow(this, row, "Exclude instances of", excludedTypes);
 
@@ -66,7 +63,6 @@ final class RelatedObjectLookupEditor extends JPanel {
             name.setText(original.displayName());
             property.setText(original.property());
             direction.setSelectedItem(original.direction());
-            limit.setText(original.limit() == 0 ? "" : Integer.toString(original.limit()));
             subclasses.setSelected(original.includeSubclasses());
             excludedItems.setText(String.join(" ", original.excludedTypes()));
             var condition = original.condition();
@@ -87,13 +83,6 @@ final class RelatedObjectLookupEditor extends JPanel {
     }
 
     RelatedObjectLookup value() {
-        String entered = limit.getText().strip();
-        int maximum;
-        try {
-            maximum = entered.isEmpty() ? 0 : Integer.parseInt(entered);
-        } catch (NumberFormatException invalid) {
-            throw new IllegalArgumentException("The limit must be a whole number or blank.");
-        }
         if (qualifier.getText().isBlank() && (qualifierAbsent.isSelected() || !qualifierValues.shownIds().isEmpty())) {
             throw new IllegalArgumentException("Choose the statement qualifier to filter.");
         }
@@ -107,7 +96,7 @@ final class RelatedObjectLookupEditor extends JPanel {
                 : new AdditionalRelation(additionalProperty.getText(), (RuleDirection) additionalDirection.getSelectedItem(),
                         excludedProperty.getText());
         return new RelatedObjectLookup(id, name.getText(), property.getText(),
-                (RuleDirection) direction.getSelectedItem(), condition, additional, maximum,
+                (RuleDirection) direction.getSelectedItem(), condition, additional,
                 subclasses.isSelected(), excludedTypes.shownIds());
     }
 

@@ -1,6 +1,8 @@
 package domain.config;
 
 import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.wikipedia.WikipediaTableReferenceFieldOperation;
 
 import objectview.field.TypedMapEntries;
 
@@ -11,6 +13,7 @@ import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.acquisition.AcquiringClassPopulationOperation;
+import domain.datasource.api.acquisition.ClassPopulationOperation;
 import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.schema.FieldType;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
@@ -180,6 +183,11 @@ public final class GeneratedProjectModelValidator {
             validateInverseFields(project, clazz, problems);
             for (var field : clazz.fields()) {
                 var kind = field.mapping().productionKind();
+                var binding = FieldSourceBindings.binding(field, SourceBindingSlot.PRIMARY_FIELD_VALUE);
+                if (WikipediaTableReferenceFieldOperation.readsReferences(binding)) {
+                    validateTableReferenceShape(project, clazz, field, binding, problems);
+                    continue;
+                }
                 if (field.cardinality() != FieldCardinality.MAP && !StatementMapFields.isMapProduction(kind)) continue;
                 var details = project.resolveClass(field.entityDeclarationId(), field.entityClassName());
                 if (field.cardinality() != FieldCardinality.MAP || field.type() != FieldType.ENTITY
@@ -233,6 +241,19 @@ public final class GeneratedProjectModelValidator {
         return new ValidationResult(problems);
     }
 
+    private static void validateTableReferenceShape(GeneratedProjectModel project, GeneratedClassModel owner,
+            GeneratedFieldModel field, SourceBinding binding, List<Problem> problems) {
+        try {
+            var spec = new WikipediaTableReferenceFieldOperation().prepare(binding)
+                    .configuration(WikipediaTableReferenceFieldOperation.Spec.class);
+            if (field.cardinality() == FieldCardinality.MAP || spec.details() != null) {
+                TableReferenceMaps.require(project, owner, field, spec.details(), spec.reciprocal());
+            }
+        } catch (IllegalArgumentException invalid) {
+            problems.add(Problem.error(path(owner, field), invalid.getMessage()));
+        }
+    }
+
     private static void validateAdditionalPopulationSource(GeneratedProjectModel project,
             GeneratedClassModel clazz, List<Problem> problems) {
         if (clazz.isImported()) return;
@@ -249,11 +270,15 @@ public final class GeneratedProjectModelValidator {
                 throw new IllegalArgumentException("Only a source class can find additional candidates.");
             }
             var binding = new SourceBinding(SourceBindingTarget.additionalClassPopulation(clazz.className()), recipe);
-            if (!(ModelSourceExecutionPlan.resolve(project, binding, Datasources.standard())
-                    instanceof AcquiringClassPopulationOperation operation)) {
+            var operation = ModelSourceExecutionPlan.resolve(project, binding, Datasources.standard());
+            if (!ClassPopulationOperation.suppliesAdditionalCandidates(operation)) {
                 throw new IllegalArgumentException("Choose a datasource that supplies additional candidate identities.");
             }
-            operation.acquisition(recipe);
+            if (operation instanceof AcquiringClassPopulationOperation acquiring) {
+                acquiring.acquisition(recipe);
+            } else {
+                ((ClassPopulationOperation) operation).selection(recipe);
+            }
         } catch (IllegalArgumentException invalid) {
             problems.add(Problem.error(clazz.className() + " additional candidates", invalid.getMessage()));
         }
@@ -874,10 +899,11 @@ public final class GeneratedProjectModelValidator {
 
             String where = path(owner, field);
             var targetClass = project.findClass(field.entityClassName());
+            boolean namedLookup = RelatedObjectLookup.of(project, field) != null;
             boolean relatedField = field.type() == FieldType.ENTITY && field.cardinality() != FieldCardinality.MAP
                     && mapping.productionKind() == FieldProductionKind.CHILD_OBJECTS
-                    && mapping.sourceType() == FieldSourceType.SPARQL && !owner.reifiesStatements()
-                    && targetClass != null && mapping.limit() > 0;
+                    && (mapping.sourceType() == FieldSourceType.SPARQL || namedLookup)
+                    && !owner.reifiesStatements() && targetClass != null && mapping.limit() > 0;
             if (!ranking.isEmpty()) {
                 if (!relatedField) {
                     problems.add(Problem.error(where, "Rank by needs a related-object field with a positive limit."));
@@ -892,7 +918,7 @@ public final class GeneratedProjectModelValidator {
                         problems.add(Problem.error(where, "Each ranking criterion may appear only once."));
                     }
                     if (criterion.kind() == RelatedRankCriterion.Kind.TYPE) {
-                        boolean defaultTypes = !mapping.allowedTypeQids().isEmpty()
+                        boolean defaultTypes = !namedLookup && !mapping.allowedTypeQids().isEmpty()
                                 && mapping.allowedTypeQids().stream().allMatch(WikidataIds::isQid);
                         var subjects = mapping.startingSubjects();
                         boolean subjectTypes = subjects != null && !subjects.isEmpty()

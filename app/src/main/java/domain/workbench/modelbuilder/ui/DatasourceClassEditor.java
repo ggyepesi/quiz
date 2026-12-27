@@ -178,8 +178,6 @@ final class DatasourceClassEditor extends JPanel {
                 lookupSetting(settings, row++, "Additional item without", additional.absentPropertyPid());
             }
         }
-        GridBagUtils.labeledRow(settings, row++, "Limit per starting instance",
-                new JLabel(lookup.limit() == 0 ? "No limit" : Integer.toString(lookup.limit())));
         GridBagUtils.labeledRow(settings, row++, "Keep", new JLabel(lookup.includeSubclasses()
                 ? "Selected types and their subclasses" : "Selected types"));
         if (!lookup.excludedTypes().isEmpty()) {

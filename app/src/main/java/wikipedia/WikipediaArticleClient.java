@@ -151,9 +151,16 @@ public final class WikipediaArticleClient {
 
     /** A MediaWiki parse request cannot combine titles: one versioned article is one work unit. */
     public batch.WorkUnit<ArticleRead> structuredWork(String title) {
-        URI uri = parseApi(Site.WIKIPEDIA, title);
-        var descriptor = new batch.WorkDescriptor("wikipedia-structured-article", title,
-                "Read structured Wikipedia article: " + title, Map.of("title", title));
+        return structuredWork(title, "");
+    }
+
+    /** Reads the exact revision selected by a structured source recipe. */
+    public batch.WorkUnit<ArticleRead> structuredWork(String title, String revision) {
+        URI uri = parseApi(Site.WIKIPEDIA, title, revision);
+        var descriptor = new batch.WorkDescriptor("wikipedia-structured-article",
+                revision.isBlank() ? title : title + "@" + revision,
+                "Read structured Wikipedia article: " + title,
+                revision.isBlank() ? Map.of("title", title) : Map.of("title", title, "revision", revision));
         return new batch.WorkUnit<>() {
             @Override public batch.WorkDescriptor descriptor() { return descriptor; }
             @Override public String request() { return uri.toString(); }
@@ -756,9 +763,14 @@ public final class WikipediaArticleClient {
     }
 
     private static URI parseApi(Site site, String title) {
+        return parseApi(site, title, "");
+    }
+
+    private static URI parseApi(Site site, String title, String revision) {
         return URI.create("https://" + site.host() + "/w/api.php?action=parse"
-                + "&prop=text%7Cwikitext%7Csections%7Ccategories%7Clinks%7Crevid&redirects=1"
-                + "&format=json&formatversion=2&page=" + encode(title));
+                + "&prop=text%7Cwikitext%7Csections%7Ccategories%7Clinks%7Crevid"
+                + "&format=json&formatversion=2" + (revision.isBlank()
+                        ? "&redirects=1&page=" + encode(title) : "&oldid=" + encode(revision)));
     }
 
     public static String pageUrl(String title) {

@@ -299,6 +299,11 @@ class FieldSourcePanelRowsTest {
             assertTrue(panel.startingInstancePreviewChoices().stream()
                     .anyMatch(choice -> choice.label().equals("Japan") && choice.value().equals("Q17")));
 
+            var limit = named(panel, JTextField.class, "field.source.relatedLimit");
+            assertTrue(limit.isShowing() || limit.getParent().isVisible());
+            assertEquals("200", limit.getText());
+            limit.setText("25");
+            panel.relatedRankingEditor().append(RelatedRankCriterion.typeOrder());
             var starting = components(panel, StartingInstancesEditor.class).getFirst();
             starting.addPreviewTypes("Q17", List.of(result.types().getFirst().qid()));
             assertEquals("Q17", starting.selectedSubject());
@@ -307,6 +312,8 @@ class FieldSourcePanelRowsTest {
             var expected = new java.util.LinkedHashMap<>(before);
             expected.put("Q17", new StartingSubject("Japan", List.of("Q50337")));
             assertEquals(expected, regions.mapping().startingSubjects());
+            assertEquals(25, regions.mapping().limit());
+            assertEquals(List.of(RelatedRankCriterion.typeOrder()), regions.mapping().relatedRanking());
             assertEquals(lookup, RelatedObjectLookup.of(model, regions));
         });
     }

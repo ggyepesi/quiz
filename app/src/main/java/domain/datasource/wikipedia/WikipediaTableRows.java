@@ -2,7 +2,11 @@ package domain.datasource.wikipedia;
 
 import domain.datasource.evidence.WikipediaArticle;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +74,27 @@ public final class WikipediaTableRows {
         }
     }
 
+    /** The display cell identifies a row within its table, with a separate occurrence for repeats. */
+    public static String rowKey(SelectedRow row) {
+        return row.sectionPath() + '\0' + row.table() + '\0' + row.displayColumn() + '\0' + row.displayText();
+    }
+
+    public static String instanceId(String ownerType, String ownerId, String field, SelectedRow row, int occurrence) {
+        String material = ownerType + '\0' + ownerId + '\0' + field + '\0' + rowKey(row) + '\0' + occurrence;
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(material.getBytes(StandardCharsets.UTF_8));
+            return "wikipedia-table-row:" + HexFormat.of().formatHex(digest).substring(0, 24);
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable", impossible);
+        }
+    }
+
+    /** Returns the cell only when the selected row has exactly one such column. */
+    public static SelectedCell cell(SelectedRow row, String column) {
+        var cells = row.cells().stream().filter(cell -> same(cell.column(), column)).toList();
+        return cells.size() == 1 ? cells.getFirst() : null;
+    }
+
     public record Selection(
             List<SelectedRow> rows,
             int matchingSections,
@@ -86,6 +111,12 @@ public final class WikipediaTableRows {
             String tableName,
             String displayColumn) {
         return select(article, sectionPath, tableName, displayColumn, "");
+    }
+
+    /** Reads each data row, including those without a value in the identifying column. */
+    public static Selection selectAll(WikipediaArticle article, String sectionPath, String tableName,
+            String displayColumn, List<String> requiredColumns) {
+        return select(article, sectionPath, tableName, displayColumn, "", null, requiredColumns);
     }
 
     public static Selection select(WikipediaArticle article,
@@ -128,13 +159,19 @@ public final class WikipediaTableRows {
 
     private static Selection select(WikipediaArticle article, String sectionPath,
             String tableName, String displayColumn, String contextColumn, RowFilter filter) {
+        return select(article, sectionPath, tableName, displayColumn, contextColumn, filter, null);
+    }
+
+    private static Selection select(WikipediaArticle article, String sectionPath,
+            String tableName, String displayColumn, String contextColumn, RowFilter filter,
+            List<String> requiredColumns) {
         if (article == null || sectionPath != null && clean(sectionPath).isBlank()
                 || clean(displayColumn).isBlank()) {
             return new Selection(List.of(), 0, 0);
         }
         Mutable result = new Mutable();
         for (WikipediaArticle.Section section : article.sections()) {
-            select(section, "", sectionPath, tableName, displayColumn, contextColumn, filter, result);
+            select(section, "", sectionPath, tableName, displayColumn, contextColumn, filter, requiredColumns, result);
         }
         return new Selection(result.rows, result.sections, result.tables);
     }
@@ -147,6 +184,7 @@ public final class WikipediaTableRows {
             String displayColumn,
             String contextColumn,
             RowFilter filter,
+            List<String> requiredColumns,
             Mutable result) {
         String path = parentPath.isBlank()
                 ? section.heading() : parentPath + " > " + section.heading();
@@ -157,7 +195,8 @@ public final class WikipediaTableRows {
                 if (table == null || !matchesTable(table, configuredTable)) continue;
                 List<Row> grid = grid(table);
                 Header header = header(grid, displayColumn);
-                if (header == null) continue;
+                if (header == null || requiredColumns != null && requiredColumns.stream()
+                        .anyMatch(column -> columns(header, column).size() != 1)) continue;
                 List<Column> filters = filter == null ? List.of() : columns(header, filter.column());
                 if (filter != null && filters.isEmpty()) continue;
                 if (!contextColumn.isBlank()) {
@@ -187,15 +226,15 @@ public final class WikipediaTableRows {
                     SelectedCell display = selectedCells.stream()
                             .filter(cell -> same(cell.column(), displayColumn))
                             .findFirst().orElse(null);
-                    if (display == null) continue;
-                    result.rows.add(new SelectedRow(path, tableName(table), display.column(),
-                            display.text(), display.links(), selectedCells,
+                    if (display == null && (requiredColumns == null || selectedCells.isEmpty())) continue;
+                    result.rows.add(new SelectedRow(path, tableName(table), display == null ? displayColumn : display.column(),
+                            display == null ? "" : display.text(), display == null ? List.of() : display.links(), selectedCells,
                             row.source().start(), row.source().end(), table));
                 }
             }
         }
         for (WikipediaArticle.Section child : section.sections()) {
-            select(child, path, configuredSection, configuredTable, displayColumn, contextColumn, filter, result);
+            select(child, path, configuredSection, configuredTable, displayColumn, contextColumn, filter, requiredColumns, result);
         }
     }
 

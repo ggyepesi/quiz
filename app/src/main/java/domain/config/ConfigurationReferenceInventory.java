@@ -860,7 +860,9 @@ public final class ConfigurationReferenceInventory {
                 Site referenced = modelReference.kind()
                         == ModelConfigurationReference.Kind.CLASS
                         ? classTarget(project, "", className)
-                        : fieldTarget(project, className, modelReference.fieldPath());
+                        : modelReference.classSource() == ModelConfigurationReference.ClassSource.BINDING_FIELD_TARGET
+                                ? fieldPathTarget(project, project.findClass(className), modelReference.fieldPath())
+                                : fieldTarget(project, className, modelReference.fieldPath());
                 Rewriter recipeRewriter = modelReference.classParameterKey().isBlank()
                         ? null : (id, name) -> bindings.set(at,
                                 rewriteRecipeParameter(bindings.get(at),

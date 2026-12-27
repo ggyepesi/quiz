@@ -6,6 +6,7 @@ import process.ProcessOutcome;
 import process.ProcessPlan;
 import process.QuerySubprocess;
 import domain.config.GeneratedProjectModel;
+import dataset.DomainStorage;
 import wikidata.explore.query.logical.GenerateDomainQuery;
 
 import java.util.Map;
@@ -17,6 +18,7 @@ public final class GenerateDomainProcess implements Process<GenerationRun> {
     private final process.ProcessWorkflowPipeline pipeline;
     private final GenerationExecutionSettings settings;
     private final GenerationRecoveryStore recovery;
+    private final DomainStorage storage;
 
     public GenerateDomainProcess(GeneratedProjectModel project) {
         this(CompiledPipelineRun.compile(PipelineRequest.generateDomain(project)),
@@ -35,6 +37,11 @@ public final class GenerateDomainProcess implements Process<GenerationRun> {
             process.ProcessWorkflowPipeline pipeline,
             GenerationExecutionSettings settings,
             GenerationRecoveryStore recovery) {
+        this(compiledRun, pipeline, settings, recovery, null);
+    }
+
+    public GenerateDomainProcess(CompiledPipelineRun compiledRun, process.ProcessWorkflowPipeline pipeline,
+            GenerationExecutionSettings settings, GenerationRecoveryStore recovery, DomainStorage storage) {
         if (compiledRun == null) throw new IllegalArgumentException("No compiled pipeline run");
         this.compiledRun = compiledRun;
         this.project = compiledRun.request().model();
@@ -42,6 +49,7 @@ public final class GenerateDomainProcess implements Process<GenerationRun> {
         this.pipeline = pipeline == null
                 ? GenerateDomainPipeline.configured(compiledRun) : pipeline;
         this.recovery = recovery;
+        this.storage = storage;
     }
 
     @Override public ProcessPlan plan() {
@@ -63,7 +71,7 @@ public final class GenerateDomainProcess implements Process<GenerationRun> {
     @Override public ProcessOutcome<GenerationRun> execute(ProcessContext context) {
         ProcessOutcome<GenerationRun> outcome =
                 context.run(new QuerySubprocess<>(new GenerateDomainQuery(
-                        compiledRun, pipeline, settings, recovery)));
+                        compiledRun, pipeline, settings, recovery, storage)));
         boolean scopeIncomplete = pipeline.snapshot().stream().anyMatch(state ->
                 state.phase().id().equals(GenerateDomainPipeline.HIERARCHY_SCOPE)
                         && state.status() == process.ProcessWorkflowPipeline.Status.PARTIAL);

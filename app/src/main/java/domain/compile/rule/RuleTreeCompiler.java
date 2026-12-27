@@ -204,6 +204,7 @@ public final class RuleTreeCompiler {
             return;
         }
 
+        field = ConfiguredLookup.acquisitionField(project, field);
         // A post-extraction source isn't a Wikidata property; it is filled by its own
         // enrichment or acquisition afterwards, so it must not be compiled into the
         // Wikidata rule tree.

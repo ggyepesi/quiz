@@ -188,6 +188,8 @@ public final class ManualCuration implements CorrectionSource {
             Doc doc = new Doc();
             Doc saved = readDoc();
             doc.infoboxLinkDecisions = saved.infoboxLinkDecisions;
+            doc.tableRowDecisions = saved.tableRowDecisions;
+            doc.sourcedTableRecords = saved.sourcedTableRecords;
             doc.membershipReviewChoices = saved.membershipReviewChoices;
             doc.membershipSentenceLists = saved.membershipSentenceLists;
             doc.reviewedAdmissions = saved.reviewedAdmissions;
@@ -237,6 +239,24 @@ public final class ManualCuration implements CorrectionSource {
             }
             writeDoc(doc);
             return true;
+        });
+    }
+
+    public record TableRecords(List<TableRecordCuration.SourcedRecord> sourced,
+                               List<TableRecordCuration.Decision> decisions) { }
+
+    public TableRecords tableRecords() throws IOException {
+        var doc = readDoc();
+        return new TableRecords(List.copyOf(doc.sourcedTableRecords), List.copyOf(doc.tableRowDecisions));
+    }
+
+    public void saveTableRowDecision(TableRecordCuration.Decision decision) throws IOException {
+        write(() -> {
+            var doc = readDoc();
+            doc.tableRowDecisions.removeIf(previous -> previous.site().equals(decision.site()));
+            doc.tableRowDecisions.add(decision);
+            writeDoc(doc);
+            return null;
         });
     }
 
@@ -580,6 +600,10 @@ public final class ManualCuration implements CorrectionSource {
         public List<InstanceEntry> instances = new ArrayList<>();
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         public List<InfoboxLinkDecision> infoboxLinkDecisions = new ArrayList<>();
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        public List<TableRecordCuration.Decision> tableRowDecisions = new ArrayList<>();
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        public List<TableRecordCuration.SourcedRecord> sourcedTableRecords = new ArrayList<>();
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         public List<CorroboratedMembership.ReviewChoice> membershipReviewChoices = new ArrayList<>();
         @JsonInclude(JsonInclude.Include.NON_EMPTY)

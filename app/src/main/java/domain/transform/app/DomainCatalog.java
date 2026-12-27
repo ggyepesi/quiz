@@ -371,6 +371,8 @@ public final class DomainCatalog {
         Function<String, FieldSchema> schemas = compiled == null
                 ? type -> fieldGraph.fieldSchema(type, Set.of()) : compiled::fieldSchema;
         List<WikidataDynamicObject> curatedInstances = applyCuration(snap, pool, curation, baseType, schemas);
+        var reviewedRecords = effectiveProject == null ? List.<WikidataDynamicObject>of()
+                : domain.build.TableRowDecisions.replay(effectiveProject, pool, curation);
 
         Collection<? extends Viewable> reviewMembers = loaded == null ? pool : loaded.memberRoots();
         DomainModel base;
@@ -407,6 +409,9 @@ public final class DomainCatalog {
         }
         for (WikidataDynamicObject value : curatedInstances) {
             if (!memberRoots.contains(value)) memberRoots.add(value);
+        }
+        for (WikidataDynamicObject record : reviewedRecords) {
+            if (!memberRoots.contains(record)) memberRoots.add(record);
         }
         var domain = new CuratableDomain(
                 base, curation, memberRoots, groupRoots,

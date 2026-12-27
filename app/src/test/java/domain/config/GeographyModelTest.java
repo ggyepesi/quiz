@@ -3,6 +3,7 @@ package domain.config;
 import dataset.DomainStorage;
 import domain.build.CompiledPipelineRun;
 import domain.build.DomainFinalization;
+import domain.build.DomainSave;
 import domain.build.FinalLabelHydration;
 import domain.build.GenerationPipeline;
 import domain.build.GenerationRun;
@@ -66,6 +67,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -165,6 +167,27 @@ class GeographyModelTest {
                 field.fieldName().equals("basinCountries") && field.propertyPid().equals("P205")));
         assertTrue(waterRule.includedFields().stream().anyMatch(field ->
                 field.fieldName().equals("locatorMap") && field.propertyPid().equals("P242")));
+    }
+
+    @Test void theWaterCallerControlsTheCompiledOrderAndSaveSignature() throws Exception {
+        var model = load();
+        var water = model.findClass("BodyOfWater");
+        var originalSignature = DomainSave.signature(model);
+        assertFalse(originalSignature.isBlank());
+        water.instanceMapping().limit(31);
+        var smallerLimit = DomainSave.signature(model);
+        assertNotEquals(originalSignature, smallerLimit);
+        water.instanceMapping().rankDescending(false);
+        assertNotEquals(smallerLimit, DomainSave.signature(model));
+
+        var run = CompiledPipelineRun.compile(PipelineRequest.generateDomain(model));
+        assertFalse(run.blocked(), run.explain());
+        var compiled = run.model();
+        var rule = RuleTreeCompiler.compileClass(compiled.findClass("BodyOfWater").orElseThrow(), compiled);
+        assertEquals(31, rule.limit());
+        assertTrue(rule.rankBySitelinks());
+        assertFalse(rule.rankDescending());
+        assertTrue(rule.allSourceQids().containsAll(List.of("Q39594", "Q1322134")));
     }
 
     @Test void geographyAcquiresTheThreeLandformsAndOpensTheirMapsOnDemand() throws Exception {

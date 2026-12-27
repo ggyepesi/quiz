@@ -13,6 +13,14 @@ import domain.datasource.api.SourceRecipe;
 public interface ClassPopulationOperation extends DatasourceOperation {
     PopulationRequest selection(SourceRecipe recipe);
 
+    /** A fixed list can contribute candidates alongside a class's primary population. */
+    default boolean suppliesExplicitMembers() { return false; }
+
+    static boolean suppliesAdditionalCandidates(DatasourceOperation operation) {
+        return operation instanceof AcquiringClassPopulationOperation
+                || operation instanceof ClassPopulationOperation declared && declared.suppliesExplicitMembers();
+    }
+
     @Override default PreparedSourceOperation prepare(SourceBinding binding) {
         if (binding == null) throw new IllegalArgumentException("binding is required");
         try {

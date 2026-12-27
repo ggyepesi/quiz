@@ -36,6 +36,38 @@ class WikidataDynamicObjectJsonStoreMergeTest {
         assertEquals(List.of(first, second), owner.get("links"));
     }
 
+    @Test void mergingCopiesKeepsSameNamedInlineValuesWithDifferentReferences(@TempDir Path dir) throws Exception {
+        var firstPlace = new WikidataDynamicObject("Q1", "Shared place name");
+        firstPlace.type("Place");
+        var secondPlace = new WikidataDynamicObject("Q2", "Shared place name");
+        secondPlace.type("Place");
+        var first = inlineLink(firstPlace);
+        var second = inlineLink(secondPlace);
+        var record = new WikidataDynamicObject("route-1", "Route");
+        record.type("Route");
+        record.put("ends", List.of(first, second));
+        var replica = record.copyWithoutFields();
+        replica.put("ends", List.of(inlineLink(firstPlace), inlineLink(secondPlace)));
+
+        var store = new WikidataDynamicObjectJsonStore();
+        var file = dir.resolve("routes.snapshot.json").toFile();
+        store.save(List.of(record, replica, firstPlace, secondPlace), file);
+        var savedRoute = store.loadAll(file).stream().filter(o -> "route-1".equals(o.getIdentifier()))
+                .findFirst().orElseThrow();
+        var ends = (List<?>) savedRoute.get("ends");
+        assertEquals(List.of("Q1", "Q2"), ends.stream()
+                .map(end -> ((WikidataDynamicObject) ((WikidataDynamicObject) end).get("place")).getIdentifier())
+                .toList());
+    }
+
+    private static WikidataDynamicObject inlineLink(WikidataDynamicObject place) {
+        var value = new WikidataDynamicObject(null, place.getDisplayName());
+        value.type("RouteEnd");
+        value.valueObject(true);
+        value.put("place", place);
+        return value;
+    }
+
     private static Object typeValue(WikidataDynamicObject o) {
         return o.get("type");
     }

@@ -11,12 +11,15 @@ import domain.build.GenerationRun;
 import domain.build.GenerationRuns;
 import domain.build.GraphCheckpoint;
 import domain.compile.transform.SelfReferenceLedger;
+import domain.config.ClassSourceBindings;
 import domain.config.EntityBound;
 import domain.config.FieldCardinality;
 import domain.config.FieldProductionKind;
 import domain.config.GeneratedProjectModel;
+import domain.datasource.api.SourceRecipe;
 import domain.datasource.graph.GraphDiscoveryState;
 import domain.datasource.schema.FieldType;
+import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.runtime.WikidataDynamicObject;
 import objectview.field.FieldSet;
 import org.junit.jupiter.api.Test;
@@ -55,6 +58,25 @@ import static org.junit.jupiter.api.Assertions.fail;
 class GenerationWorkflowsTest {
     @TempDir Path directory;
 
+    @Test void generateClassToAddAcceptsAClassWithOnlyAnAdditionalPopulationSource() throws Exception {
+        var model = new GeneratedProjectModel();
+        model.name("Places");
+        var settlement = model.rootClass();
+        settlement.className("Settlement");
+        assertNotNull(GenerationWorkflows.membershipProblem(model, settlement));
+
+        ClassSourceBindings.additionalPopulationSources(settlement, List.of(new SourceRecipe(
+                WikidataDatasourceProvider.ID, WikidataDatasourceProvider.SEED_LIST, Map.of("ids", "Q2 Q3"))));
+
+        assertNull(GenerationWorkflows.membershipProblem(model, settlement));
+        var action = new GenerationWorkflows(run -> { }, () -> { })
+                .generateClass(model, settlement, 1, null, true, resultSave(model));
+        assertEquals("generate-class-to-add", action.id());
+        assertEquals("Settlement", scopeValue(action, "Selected class"));
+        assertEquals("Generate Settlement", action.pipeline().snapshot().getFirst().phase().title());
+        assertTrue(settlement.seedQids().isEmpty(), "The plan uses the additional source as configured");
+    }
+
     @Test void allFourActionsKeepTheirPlansAndExplicitAcceptance() throws Exception {
         var model = model();
         var run = previous(model);
@@ -65,12 +87,12 @@ class GenerationWorkflowsTest {
             accepted.add(value);
         }, () -> events.add("show"));
 
-        var generateClass = workflows.generateClass(model, model.rootClass(), 3, run, false, classSave(model));
+        var generateClass = workflows.generateClass(model, model.rootClass(), 3, run, false, resultSave(model));
         var generateDomain = workflows.generateDomain(model, GraphDiscoveryState.EMPTY,
                 Map.of("Position", List.of("Q2")), DomainStorage.in(directory.toFile()),
                 "Expand 1 graph-frontier node(s)", run, file -> fail("Unexpected recovery prompt"));
         var remap = workflows.remap(model, run, GraphDiscoveryState.EMPTY);
-        var enrich = workflows.enrich(model, run, GraphDiscoveryState.EMPTY);
+        var enrich = workflows.enrich(model, run, resultSave(model));
 
         assertEquals("generate-class", generateClass.id());
         assertEquals("Generate class — Position", generateClass.plan().title());
@@ -78,6 +100,7 @@ class GenerationWorkflowsTest {
         assertEquals("Position", scopeValue(generateClass, "Selected class"));
         assertEquals(3, scopeValue(generateClass, "Depth"));
         assertEquals(List.of("generate-class"), phases(generateClass));
+        assertEquals("Generate Position", generateClass.pipeline().snapshot().getFirst().phase().title());
 
         assertEquals("generate-domain", generateDomain.id());
         assertEquals("Generate domain — Expand 1 graph-frontier node(s)", generateDomain.plan().title());
@@ -102,7 +125,7 @@ class GenerationWorkflowsTest {
         var actions = List.of(generateDomain, remap, enrich);
         for (var action : actions) {
             var results = action.results(ProcessOutcome.succeeded(run, "Done"));
-            assertEquals("Accept", results.applyVerb());
+            assertEquals(action == enrich ? "Accept and save" : "Accept", results.applyVerb());
             if (action == remap || action == enrich) {
                 assertTrue(results.summary().startsWith("No displayed instance or field values changed."));
                 assertSame(run, results.resultDecision().get(), "Accept applies the entire result");
@@ -126,39 +149,74 @@ class GenerationWorkflowsTest {
                     .forEach(tab -> assertDeclaresWhatItWrites(tab.cards().getFirst().view()));
         }
         assertTrue(events.isEmpty(), "planning or displaying a result does not install or reveal it");
-        for (var action : actions) {
+        for (var action : List.of(generateDomain, remap)) {
             action.apply(List.of(run));
             assertEquals("accept", events.getLast());
             action.afterApply();
             assertEquals("show", events.getLast());
         }
-        assertEquals(List.of(run, run, run), accepted);
-        assertEquals(List.of("accept", "show", "accept", "show", "accept", "show"), events);
+        assertEquals(List.of(run, run), accepted);
+        assertEquals(List.of("accept", "show", "accept", "show"), events);
     }
 
-    @Test void enrichResultsExplainTheSeparateSaveBeforeAcceptance() throws Exception {
+    @Test void aCompletedEnrichConfirmsFilesAndCanRetrySavingTheSameResult() throws Exception {
         var storage = DomainStorage.in(directory.toFile());
         var model = model();
-        var run = previous(model);
-        var accepted = new ArrayList<GenerationRun>();
-        var workflows = new GenerationWorkflows(accepted::add, () -> { });
-        var action = workflows.enrich(model, run, GraphDiscoveryState.EMPTY, storage);
+        model.rootClass().addField("description", FieldType.TEXT, FieldCardinality.SINGLE);
+        var before = previous(model);
+        var original = before.dynamicObjects().getFirst();
+        domain.build.ProjectSave.plan(new domain.build.ProjectSave.Input(model,
+                new domain.build.ProjectSave.Run(new ArrayList<>(List.of(original)), List.of(), null, model),
+                GraphDiscoveryState.EMPTY, List.of()), storage).write();
         var snapshot = storage.snapshotFile(model.name()).toPath();
-        var outcome = ProcessOutcome.succeeded(run, "Enrich complete");
+        byte[] originalBytes = Files.readAllBytes(snapshot);
+        var updated = new WikidataDynamicObject("Q1", "One");
+        updated.type("Position");
+        updated.put("description", "An enriched value");
+        var result = new GenerationRun(model, 1, null, List.of(updated), null, List.of(updated));
+        var installed = new ArrayList<GenerationRun>();
+        var memoryOnly = new ArrayList<GenerationRun>();
+        var save = new GenerationWorkflows.ResultSave(
+                domain.persistence.ProjectSaveGuard.capture(storage, model.name()),
+                GraphDiscoveryState.EMPTY, List.of(), List.of(), () -> { },
+                (run, saved) -> installed.add(run));
+        var action = new GenerationWorkflows(memoryOnly::add, () -> { }).enrich(model, before, save);
+        action.resultSave.prepare(result, save.ledger());
 
-        var results = action.results(outcome);
+        var review = action.results(ProcessOutcome.succeeded(result, "Enrich complete"));
+        assertTrue(review.summary().contains("Scope: Whole domain"));
+        assertEquals("Accept and save", review.applyVerb());
+        assertTrue(review.resultConfirmation().contains(snapshot.toString()));
+        assertTrue(review.resultConfirmation().contains(storage.constructManifestFile(model.name()).getPath()));
+        assertArrayEquals(originalBytes, Files.readAllBytes(snapshot));
+        assertTrue(installed.isEmpty());
+        assertTrue(action.appliesInBackground());
 
-        assertTrue(results.summary().contains("Scope: Whole domain"));
-        assertTrue(results.summary().contains("Choose Save domain to write the snapshot."));
-        assertTrue(accepted.isEmpty());
-        assertFalse(Files.exists(snapshot));
-        assertEquals("Accept", results.applyVerb());
-        action.apply(List.of(results.resultDecision().get()));
-        assertEquals(List.of(run), accepted);
-        assertFalse(Files.exists(snapshot), "Accept leaves saving to Save domain");
+        Files.writeString(snapshot, " ", java.nio.file.StandardOpenOption.APPEND);
+        var failure = saveReviewedRun(action, review);
+        assertInstanceOf(domain.persistence.ProjectSaveGuard.Conflict.class, failure);
+        assertTrue(installed.isEmpty());
+        assertTrue(memoryOnly.isEmpty());
+        Files.write(snapshot, originalBytes);
 
-        var remap = workflows.remap(model, run, GraphDiscoveryState.EMPTY);
-        assertFalse(remap.results(outcome).summary().contains("Scope: Whole domain"));
+        assertNull(saveReviewedRun(action, review));
+        action.afterApply();
+        assertEquals(List.of(result), installed);
+        assertTrue(memoryOnly.isEmpty());
+        var reopened = domain.transform.app.DomainCatalog.openProject(
+                snapshot.toFile(), storage.modelFile(model.name()), storage);
+        assertEquals("An enriched value", FieldSet.of(reopened.instancesOf("Position").getFirst()).read("description"));
+
+        var partial = action.results(ProcessOutcome.partial(result, null, "Incomplete"));
+        assertEquals("Accept", partial.applyVerb());
+        assertFalse(action.appliesInBackground());
+    }
+
+    private static Exception saveReviewedRun(GenerationWorkflows.Action action,
+            ProcessWorkflowResults<GenerationRun> review) throws Exception {
+        var completion = new java.util.concurrent.CompletableFuture<Exception>();
+        SwingUtilities.invokeAndWait(() -> action.apply(List.of(review.resultDecision().get()), completion::complete));
+        return completion.get(15, java.util.concurrent.TimeUnit.SECONDS);
     }
 
     @Test void remapPlanAndResultNameTheBlackSeaBacklinkAndWhatAcceptWillApply() throws Exception {
@@ -230,7 +288,7 @@ class GenerationWorkflowsTest {
         }
     }
 
-    @Test void enrichReviewShowsWhichInstancesAndValuesWouldChange() {
+    @Test void enrichReviewShowsWhichInstancesAndValuesWouldChange() throws Exception {
         var model = model();
         var position = model.rootClass();
         position.addField("description", FieldType.TEXT, FieldCardinality.SINGLE);
@@ -247,7 +305,7 @@ class GenerationWorkflowsTest {
         added.type("Position");
         var after = new GenerationRun(model, 1, null, List.of(changed, added), null, List.of(changed, added));
         var action = new GenerationWorkflows(run -> { }, () -> { })
-                .enrich(model, before, GraphDiscoveryState.EMPTY);
+                .enrich(model, before, resultSave(model));
 
         var results = action.results(ProcessOutcome.succeeded(after, ""));
 
@@ -324,10 +382,10 @@ class GenerationWorkflowsTest {
         }
     }
 
-    @Test void aClassSaveRequiresACompleteResultEvenWhenExecutionAllowsPartialResults() throws Exception {
+    @Test void aResultSaveRequiresACompleteResultEvenWhenExecutionAllowsPartialResults() throws Exception {
         var projectModel = model();
         var action = new GenerationWorkflows(ignored -> { }, () -> { })
-                .generateClass(projectModel, projectModel.rootClass(), 2, null, false, classSave(projectModel));
+                .generateClass(projectModel, projectModel.rootClass(), 2, null, false, resultSave(projectModel));
         String executionValue = action.process().plan().parameters().get("requireComplete");
         SwingUtilities.invokeAndWait(() -> {
             var complete = Arrays.stream(action.executionSettings().getComponents())
@@ -369,16 +427,15 @@ class GenerationWorkflowsTest {
             @Override public GenerationRun execute(work.QueryContext context) { return staged; }
             @Override public int rowCount(GenerationRun run) { return run.size(); }
         };
-        var query = new GenerationWorkflows.ClassUpdateQuery(generation, model, "Position", null, false, classSave(model));
+        var query = new GenerationWorkflows.ClassUpdateQuery(generation, model, "Position", null, false, resultSave(model));
         var result = query.execute(new work.QueryContext());
         try {
             assertTrue(query.summary(result).startsWith("1 added, 1 removed, 1 updated"), () -> query.summary(result));
             assertArrayEquals(before, Files.readAllBytes(snapshot), "review leaves saved data alone");
-            var plan = query.savePlan(result);
             Files.writeString(snapshot, " ", java.nio.file.StandardOpenOption.APPEND);
-            assertThrows(domain.persistence.ProjectSaveGuard.Conflict.class, plan::write);
+            assertThrows(domain.persistence.ProjectSaveGuard.Conflict.class, () -> query.resultSave.write(result));
             Files.write(snapshot, before);
-            assertEquals(3, plan.write().instancesWritten(), "retry uses the prepared result");
+            assertEquals(3, query.resultSave.write(result).instancesWritten(), "retry uses the prepared result");
             var reopened = domain.transform.app.DomainCatalog.openProject(snapshot.toFile(), storage.modelFile(model.name()), storage);
             assertEquals(List.of("New position", "Updated position"), reopened.instancesOf("Position").stream()
                     .map(objectview.Viewable::getDisplayName).sorted().toList());
@@ -391,9 +448,9 @@ class GenerationWorkflowsTest {
         }
     }
 
-    private GenerationWorkflows.ClassSave classSave(GeneratedProjectModel model) throws Exception {
+    private GenerationWorkflows.ResultSave resultSave(GeneratedProjectModel model) throws Exception {
         var storage = DomainStorage.in(directory.toFile());
-        return new GenerationWorkflows.ClassSave(domain.persistence.ProjectSaveGuard.capture(storage, model.name()),
+        return new GenerationWorkflows.ResultSave(domain.persistence.ProjectSaveGuard.capture(storage, model.name()),
                 GraphDiscoveryState.EMPTY, List.of(), List.of(), () -> { }, (run, result) -> { });
     }
 

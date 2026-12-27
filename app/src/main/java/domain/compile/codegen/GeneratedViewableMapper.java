@@ -188,7 +188,7 @@ public class GeneratedViewableMapper {
             if (model == null || model.classKind()
                     != domain.config.ClassKind.SOURCE) continue;
             List<WikidataDynamicObject> candidates = reachable.stream()
-                    .filter(value -> value != null && !value.isPart()
+                    .filter(value -> value != null && !value.isPart() && !value.isValueObject()
                             && value.directClassNames().contains(model.className()))
                     .toList();
             if (candidates.isEmpty()) continue;

@@ -2,8 +2,10 @@ package domain.workbench.modelbuilder.ui;
 
 import domain.workbench.ui.OrderedChoiceList;
 
+import domain.build.RetryRankedLookupsTest;
 import domain.datasource.text.TextDatasourceProvider;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import domain.DomainCapability;
 import domain.DelegatingDomainModel;
 import domain.config.AggregateClassSource;
@@ -82,9 +84,11 @@ class PanelLayoutIsCheckedInTest {
 
     private static final Path GOLDEN = Path.of("../docs/panel-layout.txt");
 
-    @Test void theEditorsLookLikeTheCheckedInLayout() throws Exception {
+    @Test void theEditorsLookLikeTheCheckedInLayout(@TempDir Path temporary) throws Exception {
         StringBuilder actual = new StringBuilder();
         describeEditors(actual);
+        var retry = RetryRankedLookupsTest.retryPlanPanel(temporary);
+        SwingUtilities.invokeAndWait(() -> describe(actual, "Unified Workbench / Retry failed lookups plan", retry));
         Path golden = Files.isRegularFile(GOLDEN) ? GOLDEN : Path.of("docs/panel-layout.txt");
         if (Boolean.getBoolean("panel.layout.write")) {
             Files.writeString(golden, actual.toString().stripTrailing() + "\n");
@@ -339,6 +343,16 @@ class PanelLayoutIsCheckedInTest {
             regionField.edit(regions);
             assertTrue(regionField.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
             describe(actual, "Country regions - Related-object lookup call", regionField);
+            for (String kind : List.of("land", "water")) {
+                var neighbours = countries.findClass("Country").fields().stream()
+                        .filter(value -> value.name().equals(kind + "Neighbours")).findFirst().orElseThrow();
+                var neighbourField = new FieldSourcePanel();
+                neighbourField.showLocalFieldEditor();
+                neighbourField.setProjectModel(countries);
+                neighbourField.edit(neighbours);
+                assertTrue(neighbourField.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+                describe(actual, "Country " + kind + " neighbours - Table reference map", neighbourField);
+            }
             var lookup = countries.findDatasourceClass("RegionDiscovery").methods().getFirst();
             var declaration = new DatasourceClassEditor();
             declaration.showDeclaration(countries, lookup);

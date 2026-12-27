@@ -152,6 +152,28 @@ public final class BuildProjectWorkflow {
             String reviewInstructions, Consumer<ProjectBuild.Report> completed,
             Runnable curationWritten, SavedFieldView savedFieldView, boolean membershipReviewInPlan,
             boolean retryLookups, Runnable openRetryPlan) {
+        return action(owner, saved, modelFile, storage, guard, reloadTitle, reload, install, inspection,
+                reviewInstructions, completed, curationWritten, savedFieldView, membershipReviewInPlan,
+                retryLookups, openRetryPlan, install, () -> true);
+    }
+
+    public static <T> ProcessWorkflowAction<ProjectBuild.Report, ProjectBuild.Report> action(
+            Component owner, GeneratedProjectModel saved, File modelFile, DomainStorage storage, ProjectSaveGuard guard,
+            String reloadTitle, Reload<T> reload, Consumer<T> install, String inspection,
+            Consumer<ProjectBuild.Report> completed, Runnable curationWritten, SavedFieldView savedFieldView,
+            Consumer<T> installReviewed, BooleanSupplier canReview) {
+        return action(owner, saved, modelFile, storage, guard, reloadTitle, reload, install, inspection,
+                MODEL_BUILDER_REVIEW, completed, curationWritten, savedFieldView, true,
+                false, null, installReviewed, canReview);
+    }
+
+    public static <T> ProcessWorkflowAction<ProjectBuild.Report, ProjectBuild.Report> action(
+            java.awt.Component owner, GeneratedProjectModel saved, File modelFile,
+            DomainStorage storage, ProjectSaveGuard guard,
+            String reloadTitle, Reload<T> reload, Consumer<T> install, String inspection,
+            String reviewInstructions, Consumer<ProjectBuild.Report> completed,
+            Runnable curationWritten, SavedFieldView savedFieldView, boolean membershipReviewInPlan,
+            boolean retryLookups, Runnable openRetryPlan, Consumer<T> installReviewed, BooleanSupplier canReview) {
         var operations = saved.buildOperations();
         var groups = hierarchyGroups(saved, operations);
         var steps = stepCards(saved, operations, groups, Map.of());
@@ -178,6 +200,14 @@ public final class BuildProjectWorkflow {
                 () -> decisionView(saved, storage, guard, curationWritten)));
         if (membershipReviewInPlan && ProjectBuild.hasMembershipReview(saved)) tabs.add(ProcessWorkflowPlan.Tab.component("Membership review",
                 () -> membershipView(saved, storage, guard, curationWritten, savedFieldView)));
+        var reviewingTableRow = new AtomicBoolean();
+        var readinessChanged = new AtomicReference<Runnable>(() -> { });
+        if (ProjectBuild.hasTableRowReview(saved)) tabs.add(ProcessWorkflowPlan.Tab.component("Table row review",
+                () -> new TableRowReviewPanel<>(saved, storage, guard, curationWritten, canReview, reload, installReviewed,
+                        reviewing -> {
+                            reviewingTableRow.set(reviewing);
+                            readinessChanged.get().run();
+                        })));
         tabs.add(new ProcessWorkflowPlan.Tab("Files it may read or write", files));
         if (!warnings.isEmpty()) {
             List<Viewable> cards = new ArrayList<>();
@@ -198,17 +228,30 @@ public final class BuildProjectWorkflow {
                 }), conflict -> reviewWikipediaConflict(owner, conflict),
                 (source, row) -> reviewMembershipConflict(owner, source, row, true, savedFieldView),
                 (project, saveWarnings) -> reviewSave(owner, project, saveWarnings), retryLookups);
+        String title = build.plan().title();
+        ProcessWorkflowPlan plan;
+        if (retryLookups) {
+            plan = ProjectBuild.retryLookupCounts(saved, storage).map(counts -> new ProcessWorkflowPlan(title,
+                    "Retry failed lookups for " + saved.name() + ". Reuse " + counts.reusable()
+                            + " completed ranked " + lookupNoun(counts.reusable()) + " and retry " + counts.failed()
+                            + " failed ranked " + lookupNoun(counts.failed()) + ". Build continues through its saved steps.",
+                    tabs)).orElseGet(() -> new ProcessWorkflowPlan(title,
+                    "There are no failed ranked lookups to retry for this saved build.", tabs, false, "Retry unavailable"));
+        } else {
+            plan = new ProcessWorkflowPlan(title, "Run the saved build of " + modelFile.getPath() + ".", tabs);
+        }
         return new ProcessWorkflowAction<>() {
             @Override public String id() { return "build-project"; }
             @Override public ProcessWorkflowPipeline pipeline() { return build.pipeline(); }
             @Override public List<PhaseGroup> pipelineGroups() { return groups; }
             @Override public Process<ProjectBuild.Report> process() { return build; }
             @Override public ProcessWorkflowPlan plan() {
-                return new ProcessWorkflowPlan(build.plan().title(), retryLookups
-                        ? "Continue the saved build of " + modelFile.getPath() + ". Completed ranked lookups "
-                                + "are reused. Failed ranked lookups try the alternate query first "
-                                + "and use the original query if it times out."
-                        : "Run the saved build of " + modelFile.getPath() + ".", tabs);
+                return reviewingTableRow.get() ? new ProcessWorkflowPlan(plan.title(), plan.description(), plan.tabs(),
+                        false, "Saving table row decision…", plan.pipelineVisible()) : plan;
+            }
+            @Override public void onPlanChanged(Runnable listener) { readinessChanged.set(listener); }
+            @Override public String executeLabel() {
+                return retryLookups ? RETRY_FAILED_LOOKUPS : ProcessWorkflowAction.super.executeLabel();
             }
             @Override public void afterCompletion(ProcessOutcome<ProjectBuild.Report> outcome) {
                 var reloaded = loaded.getAndSet(null);
@@ -229,8 +272,8 @@ public final class BuildProjectWorkflow {
                     String title = "Build " + saved.name() + " incomplete";
                     if (ProjectBuild.canRetryLookups(saved, storage)) {
                         if (openRetryPlan != null) {
-                            message += "\n\n" + RETRY_FAILED_LOOKUPS + " opens a plan that reuses completed lookups "
-                                    + "and retries the remaining failures when you choose Execute.";
+                            message += "\n\n" + RETRY_FAILED_LOOKUPS + " opens a plan showing how many lookups "
+                                    + "will be reused and how many will be retried.";
                             return new CompletionError(title, message,
                                     new CompletionAction(RETRY_FAILED_LOOKUPS, openRetryPlan));
                         }
@@ -247,6 +290,8 @@ public final class BuildProjectWorkflow {
             @Override public void apply(List<ProjectBuild.Report> ignored) { }
         };
     }
+
+    private static String lookupNoun(int count) { return count == 1 ? "lookup" : "lookups"; }
 
     /** Group only the consecutive passes which share one declared hierarchy scope. */
     private static List<PhaseGroup> hierarchyGroups(GeneratedProjectModel project, List<BuildOperation> operations) {
@@ -925,13 +970,19 @@ public final class BuildProjectWorkflow {
 
     public static DynamicViewable groupListCard(String id, String template, String caption, String decision,
             String reason, SourceRef source, List<String> linkedArticles, List<?> members) {
-        var entry = card(id, caption, "Group list entry");
+        var entry = reviewEvidenceCard(id, caption, "Group list entry", decision, reason, source);
         entry.put("Group template", template);
-        entry.put("Decision", decision);
-        if (!reason.isBlank()) entry.put("Reason", reason);
-        entry.put("Wikipedia entry", GroupSource.link(source));
         if (!linkedArticles.isEmpty()) entry.put("Linked pages", linkedArticles);
         if (!members.isEmpty()) entry.put("Matched members", members);
+        return entry;
+    }
+
+    static DynamicViewable reviewEvidenceCard(String id, String caption, String type, String decision,
+            String reason, SourceRef source) {
+        var entry = card(id, caption, type);
+        entry.put("Decision", decision);
+        if (reason != null && !reason.isBlank()) entry.put("Reason", reason);
+        entry.put("Wikipedia entry", GroupSource.link(source));
         return entry;
     }
 

@@ -671,6 +671,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         SeedListOffering { parameters = List.copyOf(parameters); }
         @Override public String id() { return SEED_LIST; }
         @Override public String displayName() { return "Members by explicit list"; }
+        @Override public boolean suppliesExplicitMembers() { return true; }
 
         @Override public PopulationRequest selection(SourceRecipe recipe) {
             SourceRecipe safe = java.util.Objects.requireNonNull(recipe, "recipe");

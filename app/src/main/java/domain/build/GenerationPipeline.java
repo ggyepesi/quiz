@@ -922,7 +922,9 @@ public class GenerationPipeline {
                 ExternalSourceAcquisition.applyWithSemanticReplay(
                 snapshot, pool, sourcePlan,
                 StandardExternalSourceFamilies.services(
-                        wikidataSparql, dbpediaClient, entityApi, context),
+                        wikidataSparql, dbpediaClient, entityApi,
+                        storage == null ? context : (context == null ? new QueryContext() : context)
+                                .with(DomainStorage.class, storage)),
                 sink, cancellation,
                 ExternalSourceAcquisition.FailurePolicy.CONTINUE_OPTIONAL,
                 convergence.completedDeclarations().values(), quality,

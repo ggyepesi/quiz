@@ -19,7 +19,7 @@ import java.util.Optional;
  * items and the types to keep for each item. */
 public record RelatedObjectLookup(String id, String displayName, String property,
         RuleDirection direction, QualifierCondition condition, AdditionalRelation additionalRelation,
-        int limit, boolean includeSubclasses, List<String> excludedTypes) implements ConfiguredLookup {
+        boolean includeSubclasses, List<String> excludedTypes) implements ConfiguredLookup {
 
     public RelatedObjectLookup {
         displayName = displayName == null ? "" : displayName.strip();
@@ -35,7 +35,6 @@ public record RelatedObjectLookup(String id, String displayName, String property
                 && !WikidataIds.isPid(additionalRelation.absentPropertyPid()))) {
             throw new IllegalArgumentException("The additional relationship and its filter need Wikidata properties.");
         }
-        if (limit < 0) throw new IllegalArgumentException("The limit must be zero or a positive whole number.");
         excludedTypes = excludedTypes == null ? List.of() : List.copyOf(excludedTypes);
         if (excludedTypes.stream().anyMatch(type -> !WikidataIds.isQid(type))) {
             throw new IllegalArgumentException("Excluded types must be Wikidata items.");
@@ -52,8 +51,9 @@ public record RelatedObjectLookup(String id, String displayName, String property
 
     @Override public Optional<MethodDeclaration> methodDeclaration() {
         return Optional.of(new MethodDeclaration(displayName, SourceBindingSlot.PRIMARY_FIELD_VALUE, List.of(
-                new MethodArgument("Item", "startingInstance", "Selected starting instance", "", false),
-                new MethodArgument("List<Item>", "typesToKeep", "Wikidata types for this starting instance", "", false))));
+                new MethodArgument("Map", "startingInstances",
+                        "Starting instances and their types to keep on the calling field",
+                        "Each starting instance can supply its own list of Wikidata types.", false))));
     }
 
     @Override public String contributionInput(SourceBinding binding) {
@@ -88,12 +88,11 @@ public record RelatedObjectLookup(String id, String displayName, String property
         if (field.mapping().startingSubjects() == null) {
             return "Choose the starting instances and the types to keep.";
         }
-        return "";
+        return field.mapping().limit() < 1 ? "Enter a positive limit per starting instance." : "";
     }
 
-    /** Reduce the call to the existing related-object acquisition rule. This copy
-     * belongs to compilation only, so no caller stores the method's settings. */
-    public GeneratedFieldModel acquisitionField(GeneratedFieldModel field) {
+    /** Apply the method's relationship and eligibility rules over the caller's settings. */
+    GeneratedFieldModel acquisitionField(GeneratedFieldModel field) {
         var copy = field.copy();
         copy.sourceBindings().removeIf(RelatedObjectLookup::namesLookup);
         var mapping = copy.mapping();
@@ -102,7 +101,6 @@ public record RelatedObjectLookup(String id, String displayName, String property
         mapping.direction(direction);
         mapping.qualifierCondition(condition);
         mapping.additionalRelation(additionalRelation);
-        mapping.limit(limit);
         mapping.includeRelatedSubclasses(includeSubclasses);
         mapping.excludedTypeQids().clear();
         mapping.excludedTypeQids().addAll(excludedTypes);

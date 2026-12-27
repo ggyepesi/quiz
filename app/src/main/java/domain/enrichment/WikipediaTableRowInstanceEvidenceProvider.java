@@ -16,12 +16,8 @@ import wikidata.WikidataIds;
 import work.Query;
 import work.QueryContext;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -144,8 +140,9 @@ public final class WikipediaTableRowInstanceEvidenceProvider
                 List<EnrichmentProposal.FieldCandidate> fields = new ArrayList<>();
                 Map<String, Integer> occurrences = new java.util.HashMap<>();
                 for (WikipediaTableRows.SelectedRow row : selection.rows()) {
-                    int occurrence = occurrences.merge(rowKey(row), 1, Integer::sum);
-                    String instanceId = rowInstanceId(request, row, occurrence);
+                    int occurrence = occurrences.merge(WikipediaTableRows.rowKey(row), 1, Integer::sum);
+                    String instanceId = WikipediaTableRows.instanceId(request.subject().type(),
+                            request.subject().targetId(), request.targetField(), row, occurrence);
                     // A contextual entry must remain a row record even when it
                     // names a loaded deity; otherwise the cave number/deed disappears.
                     Viewable existingMember = spec.pairedEntries() ? null : existingMember(
@@ -309,34 +306,6 @@ public final class WikipediaTableRowInstanceEvidenceProvider
         return new SourceRef(article.document().kind(), article.document().sourceId(),
                 revision.isEmpty() ? article.document().url() : revision,
                 semantic, sourceLabel, "structured table row");
-    }
-
-    /**
-     * A row's identity is its owner, target field, configured table and display cell,
-     * plus its occurrence among rows with the same display cell. It deliberately leaves
-     * out the other cells, so an edit to a task or provenance cell in the article keeps
-     * the accepted instance instead of proposing a second one; the occurrence keeps two
-     * rows that share a display label apart. Renaming the display cell is a new row.
-     */
-    private static String rowInstanceId(
-            EnrichmentRequest request,
-            WikipediaTableRows.SelectedRow row,
-            int occurrence) {
-        String material = request.subject().type() + '\0' + request.subject().targetId()
-                + '\0' + request.targetField() + '\0' + rowKey(row) + '\0' + occurrence;
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(material.getBytes(StandardCharsets.UTF_8));
-            return "wikipedia-table-row:" + HexFormat.of().formatHex(digest)
-                    .substring(0, 24);
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException("SHA-256 is unavailable", impossible);
-        }
-    }
-
-    private static String rowKey(WikipediaTableRows.SelectedRow row) {
-        return row.sectionPath() + '\0' + row.table() + '\0' + row.displayColumn()
-                + '\0' + row.displayText();
     }
 
     /** The links the article authored in this row's cells, in the excerpt's order. The

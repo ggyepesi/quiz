@@ -267,6 +267,20 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
     }
 
     @Hidden
+    private final Map<String, List<domain.provenance.TableRowEvidence>> tableRowEvidence = new LinkedHashMap<>();
+
+    public boolean hasTableRowEvidence() { return !tableRowEvidence.isEmpty(); }
+
+    public Map<String, List<domain.provenance.TableRowEvidence>> tableRowEvidence() {
+        return Map.copyOf(tableRowEvidence);
+    }
+
+    public void tableRowEvidence(String field, List<domain.provenance.TableRowEvidence> rows) {
+        if (rows.isEmpty()) tableRowEvidence.remove(field);
+        else tableRowEvidence.put(field, List.copyOf(rows));
+    }
+
+    @Hidden
     @JsonIgnore
     private String referenceLabel;
 
@@ -554,12 +568,10 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         return domain.provenance.WikidataSource.isQid(identifier) ? identifier : "";
     }
 
-    /** A catalogue stores its already-qualified ID; Wikidata stores a bare QID. */
-    public String qualifiedSourceIdentity() {
+    /** Stored source identity, which can also be a local record key. */
+    public String sourceIdentity() {
         String qid = qid();
-        if (!qid.isEmpty()) return EntityRef.WIKIDATA + ":" + qid;
-        int separator = identifier == null ? -1 : identifier.indexOf(':');
-        return separator > 0 && separator < identifier.length() - 1 ? identifier : "";
+        return qid.isEmpty() ? identifier : EntityRef.WIKIDATA + ":" + qid;
     }
 
     public String wikidataUrl() {
@@ -970,6 +982,7 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         copy.populationSources = populationSources;
         copy.qualifierSources = qualifierSources;
         copy.citedText.putAll(citedText);
+        copy.tableRowEvidence.putAll(tableRowEvidence);
         // Provenance is a declared field, but unlike domain references its values are
         // immutable source descriptors. Carry the exact values here; PoolCopy only
         // rewires the dynamic domain-field graph supplied by its caller.

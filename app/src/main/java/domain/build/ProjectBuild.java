@@ -59,6 +59,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -199,6 +200,38 @@ public final class ProjectBuild {
     public static boolean hasMembershipReview(GeneratedProjectModel model) {
         return MembershipBuild.configured(model)
                 || model.groupTemplates().stream().anyMatch(template -> template.groupSource() != null);
+    }
+
+    public record TableReviewRow(domain.provenance.TableRowEvidence evidence,
+            List<WikidataDynamicObject> endpoints, domain.curation.TableRecordCuration.Decision decision) { }
+
+    public static boolean hasTableRowReview(GeneratedProjectModel model) {
+        return domain.config.FieldSourceBindings.collect(model).stream().anyMatch(binding ->
+                domain.datasource.wikipedia.WikipediaTableReferenceFieldOperation.readsReferences(binding)
+                        && !binding.recipe().parameter(
+                                domain.datasource.wikipedia.WikipediaTableReferenceFieldOperation.RECORD_TABLES).isBlank());
+    }
+
+    /** Inspect acquired row evidence and resolve the choices against the saved cards, offline. */
+    public static List<TableReviewRow> tableRowReview(GeneratedProjectModel model, DomainStorage storage,
+            ManualCuration curation) throws Exception {
+        File snapshot = storage.snapshotFile(model.name());
+        if (!snapshot.isFile()) return List.of();
+        var pool = ProjectLoad.project(model, storage, snapshot).objects();
+        var context = TableRowDecisions.context(model, pool);
+        var decisions = curation.tableRecords().decisions().stream().collect(java.util.stream.Collectors.toMap(
+                domain.curation.TableRecordCuration.Decision::site, java.util.function.Function.identity()));
+        var rows = new ArrayList<TableReviewRow>();
+        for (var declaration : TableRowDecisions.declarations(context)) {
+            var endpoints = List.copyOf(WikipediaTableReferenceFieldAcquisition.loadedCards(
+                    context, declaration.map().linkedClass()).values());
+            for (var evidence : TableRowDecisions.rows(declaration)) {
+                var decision = decisions.get(evidence.site());
+                rows.add(new TableReviewRow(evidence, endpoints,
+                        decision != null && decision.matches(evidence) ? decision : null));
+            }
+        }
+        return List.copyOf(rows);
     }
 
     /** The saved state a build starts from: the snapshot read onto the current model, and
@@ -531,12 +564,17 @@ public final class ProjectBuild {
     }
 
     public static boolean canRetryLookups(GeneratedProjectModel model, DomainStorage storage) {
+        return retryLookupCounts(model, storage).isPresent();
+    }
+
+    public static Optional<RankedLookupRecovery.RetryCounts> retryLookupCounts(
+            GeneratedProjectModel model, DomainStorage storage) {
         File file = storage.buildLookupRecoveryFile(model.name());
-        if (!file.isFile()) return false;
+        if (!file.isFile()) return Optional.empty();
         try {
-            return RankedLookupRecovery.canRetry(file, lookupFingerprint(model));
+            return RankedLookupRecovery.retryCounts(file, lookupFingerprint(model));
         } catch (Exception invalidModel) {
-            return false;
+            return Optional.empty();
         }
     }
 
@@ -547,7 +585,7 @@ public final class ProjectBuild {
                         && !field.mapping().relatedRanking().isEmpty());
     }
 
-    private static String lookupFingerprint(GeneratedProjectModel model) throws Exception {
+    static String lookupFingerprint(GeneratedProjectModel model) throws Exception {
         String configuration = new GeneratedProjectModelStore().toJson(model.copy());
         byte[] bytes = (DomainSave.signature(model) + "\n" + configuration).getBytes(StandardCharsets.UTF_8);
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));

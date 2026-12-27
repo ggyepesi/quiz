@@ -24,6 +24,8 @@ public interface ProcessWorkflowAction<R, D> {
      */
     default String subject() { return ""; }
     ProcessWorkflowPlan plan();
+    /** The confirmation button for executing this action's plan. */
+    default String executeLabel() { return "Execute"; }
     /** Subscribe when controls in the plan can change its readiness to execute. */
     default void onPlanChanged(Runnable listener) { }
     /** Optional executable pipeline shown consistently in Plan, Running and Results. */

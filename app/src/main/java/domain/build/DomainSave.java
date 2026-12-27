@@ -1,7 +1,7 @@
 package domain.build;
 
-import domain.config.RelatedObjectLookup;
-import domain.config.WikidataTypeLookup;
+import domain.config.ConfiguredLookup;
+import domain.config.GeneratedFieldModel;
 import domain.config.ClassSourceBindings;
 
 import domain.runtime
@@ -128,17 +128,13 @@ public final class DomainSave {
         try {
             var generationModel = persistedModel(model);
             for (var clazz : generationModel.classes()) {
-                var population = ClassSourceBindings.alternativePopulationSource(clazz);
-                var typeLookup = WikidataTypeLookup.of(model, population);
-                if (typeLookup != null) {
+                var membership = ConfiguredLookup.acquisitionMembership(model, clazz);
+                if (membership != null) {
                     ClassSourceBindings.alternativePopulationSource(clazz, null);
-                    clazz.membership(typeLookup.membership(population));
+                    clazz.membership(membership);
                 }
                 clazz.fields().removeIf(OnDemandFields::isOnDemand);
-                clazz.fields().replaceAll(field -> {
-                    var method = RelatedObjectLookup.of(model, field);
-                    return method == null ? field : method.acquisitionField(field);
-                });
+                resolveLookupFields(model, clazz.fields());
             }
             // Imports that supply runtime datasource methods do not affect saved instances.
             generationModel.imports(generationModel.imports().stream().map(reference ->
@@ -167,6 +163,11 @@ public final class DomainSave {
         } catch (Exception uncompilable) {
             return "";
         }
+    }
+
+    private static void resolveLookupFields(GeneratedProjectModel model, List<GeneratedFieldModel> fields) {
+        fields.replaceAll(field -> ConfiguredLookup.acquisitionField(model, field));
+        fields.forEach(field -> resolveLookupFields(model, field.fields()));
     }
 
     /** The same JSON with every declaration identity removed, at any depth. */

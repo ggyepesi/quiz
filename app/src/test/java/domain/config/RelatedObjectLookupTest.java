@@ -76,12 +76,77 @@ class RelatedObjectLookupTest {
         for (var call : List.of(japan, canada)) verifyCall(changed, call, "P527");
     }
 
+    @Test void eachCallingFieldOwnsItsLimitAndRankingAfterReopen(@TempDir Path temp) throws Exception {
+        var model = new GeneratedProjectModel();
+        var country = model.getOrCreateClass("Country");
+        model.rootClass(country);
+        var territory = model.getOrCreateClass("Territory");
+        var region = model.getOrCreateClass("Region");
+        region.addField("population", FieldType.NUMBER, FieldCardinality.SINGLE).mapping().propertyPid("P1082");
+        model.replaceDatasourceClass(null, declarations("Regions of a country", "P150"));
+        addCall(model, new Call(country.className(), "Q17", "Q50337", "Q1490"));
+        addCall(model, new Call(territory.className(), "Q16", "Q11828004", "Q1904"));
+        var countryMapping = country.fields().getFirst().mapping();
+        var territoryMapping = territory.fields().getFirst().mapping();
+        countryMapping.limit(7);
+        countryMapping.relatedRanking(List.of(RelatedRankCriterion.typeOrder()));
+        territoryMapping.limit(12);
+        var rank = RelatedRankCriterion.value("population", true);
+        territoryMapping.relatedRanking(List.of(rank));
+
+        var signature = DomainSave.signature(model);
+        assertFalse(signature.isBlank());
+        countryMapping.direction(RuleDirection.ITEM_TO_ROOT);
+        assertEquals(signature, DomainSave.signature(model));
+
+        var file = temp.resolve("regions.model.json").toFile();
+        var store = new GeneratedProjectModelStore();
+        store.save(model, file);
+        var reopened = store.load(file);
+        assertEquals(signature, DomainSave.signature(reopened));
+        var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(file);
+        assertFalse(json.path("rootClass").path("fields").get(1).get(0).path("mapping").has("direction"));
+        for (var owner : json.path("classes").get(1)) {
+            for (var field : owner.path("fields").get(1)) {
+                if (field.path("name").asText().equals("regions")) {
+                    assertFalse(field.path("mapping").has("direction"));
+                }
+            }
+        }
+        var method = json.path("datasourceClasses").get(1).get(0).path("configuredLookups").get(1).get(0);
+        assertFalse(method.has("limit"));
+        assertEquals("ROOT_TO_ITEM", method.path("direction").asText());
+
+        var compiled = CompiledPipelineRun.compile(PipelineRequest.generateDomain(reopened)).model();
+        var countryRule = RuleTreeCompiler.compileClass(compiled.findClass("Country").orElseThrow(), compiled)
+                .edges().getFirst().childNode();
+        var territoryRule = RuleTreeCompiler.compileClass(compiled.findClass("Territory").orElseThrow(), compiled)
+                .edges().getFirst().childNode();
+        assertEquals(RuleDirection.ROOT_TO_ITEM, countryRule.direction());
+        assertEquals(RuleDirection.ROOT_TO_ITEM, territoryRule.direction());
+        assertEquals(7, countryRule.limit());
+        assertEquals(12, territoryRule.limit());
+        assertEquals(List.of(RelatedRankCriterion.typeOrder()), countryRule.relatedRanking());
+        assertEquals(List.of(rank), territoryRule.relatedRanking());
+        var editableRule = RuleTreeCompiler.compileClass(reopened.findClass("Territory"), reopened)
+                .edges().getFirst().childNode();
+        assertEquals(territoryRule.limit(), editableRule.limit());
+        assertEquals(territoryRule.relatedRanking(), editableRule.relatedRanking());
+
+        var savedRanking = reopened.findClass("Territory").fields().getFirst().mapping();
+        savedRanking.limit(13);
+        assertNotEquals(signature, DomainSave.signature(reopened));
+        savedRanking.limit(12);
+        savedRanking.relatedRanking(List.of(RelatedRankCriterion.value("population", false)));
+        assertNotEquals(signature, DomainSave.signature(reopened));
+    }
+
     private record Call(String owner, String subject, String type, String result) { }
 
     private static DatasourceClass declarations(String name, String property) {
         var lookup = new RelatedObjectLookup(METHOD, name, property, RuleDirection.ROOT_TO_ITEM,
                 QualifierCondition.absent("P582"), new AdditionalRelation("P131", RuleDirection.ITEM_TO_ROOT, "P576"),
-                200, false, List.of());
+                false, List.of());
         return new DatasourceClass("RegionDiscovery", "wikidata", List.of(), "", List.of(),
                 false, Map.of(), List.of(lookup));
     }

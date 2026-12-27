@@ -60,7 +60,7 @@ public final class WikidataCandidates {
 
         @Override public String structuralIdentity(KeyComponent.Kind kind) {
             return switch (kind) {
-                case SOURCE_IDENTITY -> object.qualifiedSourceIdentity();
+                case SOURCE_IDENTITY -> object.sourceIdentity();
 
                 // A part's identity is composed when it is produced — owner plus the
                 // site that made it — and stored as the object's identifier. Reading it

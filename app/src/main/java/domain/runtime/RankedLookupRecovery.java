@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -33,12 +34,13 @@ public final class RankedLookupRecovery {
         this.answers = new ConcurrentHashMap<>(previous);
     }
 
-    public static boolean canRetry(File file, String fingerprint) {
-        try {
-            return hasFailures(matching(file, fingerprint));
-        } catch (IOException unreadable) {
-            return false;
-        }
+    public record RetryCounts(int reusable, int failed) { }
+
+    /** Read a compatible checkpoint without starting or changing the recovery run. */
+    public static Optional<RetryCounts> retryCounts(File file, String fingerprint) throws IOException {
+        var saved = matching(file, fingerprint);
+        int failed = (int) saved.values().stream().filter(Answer::failed).count();
+        return failed == 0 ? Optional.empty() : Optional.of(new RetryCounts(saved.size() - failed, failed));
     }
 
     /** The caller holds the project's save lock while replacing the previous run marker. */

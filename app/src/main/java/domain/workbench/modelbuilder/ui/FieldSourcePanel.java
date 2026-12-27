@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.config.TableReferenceMaps;
+import domain.datasource.wikipedia.WikipediaTableReferenceFieldOperation;
 import domain.config.RelatedObjectLookup;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -280,6 +282,8 @@ public class FieldSourcePanel extends JPanel {
             fieldDefinitionPanel.cardinalityBox();
     private final JComboBox<FieldRenderMode> renderModeBox =
             fieldDefinitionPanel.renderModeBox();
+    private final JComboBox<String> tableMapKey = new JComboBox<>();
+    private FormRow tableMapKeyRow;
 
     private final JCheckBox requiredBox =
             new JCheckBox("Required (membership filter — drops entities without it)");
@@ -693,11 +697,14 @@ public class FieldSourcePanel extends JPanel {
         refreshAllowedEntityValues();
         boolean relatedObjects = acquired && productionBox.getSelectedItem() == FieldProductionKind.CHILD_OBJECTS
                 && selectedSourceType() == FieldSourceType.SPARQL;
+        boolean relatedLookup = relatedObjects || sharedLookup;
         startingInstances.sharedLookup(sharedLookup);
-        applicable(startingSubjectsRow, relatedObjects || sharedLookup);
-        applicable(relatedLimitRow, relatedObjects && shapeBox.getSelectedItem() == FieldCardinality.COLLECTION);
-        applicable(relatedRankingRow, relatedObjects);
-        applicable(additionalRankedCandidatesRow, relatedObjects && ranksAdditionalCandidates());
+        applicable(startingSubjectsRow, relatedLookup);
+        applicable(relatedLimitRow, relatedLookup && shapeBox.getSelectedItem() == FieldCardinality.COLLECTION);
+        relatedLimit.setToolTipText(sharedLookup ? "Enter a positive limit for each starting instance."
+                : "Maximum results for each starting instance. Leave blank for no limit.");
+        applicable(relatedRankingRow, relatedLookup);
+        applicable(additionalRankedCandidatesRow, relatedLookup && ranksAdditionalCandidates());
         applicable(additionalRelationRow, relatedObjects);
         readsFrom.setEnabled(acquired);
         introductionProjection.setEditingEnabled(acquired);
@@ -1209,6 +1216,13 @@ public class FieldSourcePanel extends JPanel {
 
 
         fieldDefinitionPanel.edit(field.definition());
+        tableMapKey.removeAllItems();
+        tableMapKey.addItem(null);
+        if (projectModel != null) {
+            projectModel.classes().stream().map(GeneratedClassModel::className).distinct().sorted()
+                    .forEach(tableMapKey::addItem);
+        }
+        tableMapKey.setSelectedItem(field.mapKeyClassName().isBlank() ? null : field.mapKeyClassName());
         corroboratedMembership.setSelected(field.corroboratedMembership());
         refreshSourceContexts(previousSite);
         // What is stored, not a guess: a blank class is an unclassed reference to
@@ -1550,7 +1564,11 @@ public class FieldSourcePanel extends JPanel {
         readsFrom.setName("field.source.reads-from");
         datasourceOperationForm.operationChooserVisible(false);
         datasourceOperationForm.wikipediaSectionInstances(this::sourceMembers);
-        datasourceOperationForm.classFields(this::siblingFieldNames);
+        datasourceOperationForm.classFields((operation, parameter) -> {
+            if (!(operation instanceof WikipediaTableReferenceFieldOperation)) return siblingFieldNames();
+            var value = projectModel == null ? null : projectModel.findClass(selectedEntityClass());
+            return TableReferenceMaps.outputPaths(projectModel, value, parameter.key());
+        });
         datasourceOperationForm.ownerImageFields(this::ownerImageFieldNames);
         datasourceOperationForm.onOpenAdvanced(() -> configurationTree().selectDetail(FieldConfigurationProjection.ADVANCED));
         refreshReadingChoices();
@@ -1643,6 +1661,11 @@ public class FieldSourcePanel extends JPanel {
         applicable(manualSourceRow, selectedSourceType() == FieldSourceType.MANUAL);
         applicable(datasourceOperationRow, selectedSourceType() == FieldSourceType.DATASOURCE
                 && selectedRelatedLookup() == null);
+        boolean tableReader = operation instanceof WikipediaTableReferenceFieldOperation;
+        if (tableMapKeyRow != null) {
+            fieldDefinitionPanel.offerDatasourceMap(tableReader);
+            applicable(tableMapKeyRow, tableReader && shapeBox.getSelectedItem() == FieldCardinality.MAP);
+        }
     }
 
     private void refreshAllowedEntityValues() {
@@ -2627,6 +2650,8 @@ public class FieldSourcePanel extends JPanel {
         infoboxTargetRow = FormRow.add(form, c, y++, "Writes to", infoboxTarget);
         infoboxTimingRow = FormRow.add(form, c, y++, "Runs when", infoboxTiming);
         manualSourceRow = FormRow.add(form, c, y++, "", new JLabel("Enter values on individual instances through curation."));
+        tableMapKey.setName("field.source.table-map-key");
+        tableMapKeyRow = FormRow.add(form, c, y++, "Map key class:", tableMapKey);
         datasourceOperationRow = FormRow.add(
                 form, c, y++, "Settings:", datasourceOperationForm);
         refreshReadingRows();
@@ -2682,7 +2707,6 @@ public class FieldSourcePanel extends JPanel {
         additionalRelationRow = FormRow.add(form, c, y++, "Additional relationship:", additionalRelationSettings);
         startingSubjectsRow = FormRow.add(form, c, y++, "Starting instances:", startingInstances);
         relatedLimit.setName("field.source.relatedLimit");
-        relatedLimit.setToolTipText("Maximum results for each starting instance. Leave blank for no limit.");
         relatedLimitRow = FormRow.add(form, c, y++, "Limit per starting instance:", relatedLimit);
         relatedRanking.setName("field.source.relatedRanking");
         relatedRanking.describe(FieldSourcePanel::rankCriterionLabel);
@@ -3030,6 +3054,11 @@ public class FieldSourcePanel extends JPanel {
             refreshPassageInstanceFields(null);
             refreshCandidateEvidenceApplicability();
             refreshAllowedEntityValues();
+            var reading = readsFrom.getSelectedItem();
+            if (!updatingObjectTypeBox && reading != null
+                    && WikipediaTableReferenceFieldOperation.ID.equals(reading.operation())) {
+                datasourceOperationForm.show(datasourceOperationForm.recipe());
+            }
         });
         if (objectTypeBox.getEditor().getEditorComponent() instanceof JTextField targetDraft) {
             targetDraft.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
@@ -3531,26 +3560,39 @@ public class FieldSourcePanel extends JPanel {
         FieldProductionKind pk = (FieldProductionKind) productionBox.getSelectedItem();
         boolean sharedLookup = selectedRelatedLookup() != null;
         boolean relatedObjects = pk == FieldProductionKind.CHILD_OBJECTS && selectedSourceType() == FieldSourceType.SPARQL;
+        boolean relatedLookup = relatedObjects || sharedLookup;
         int limit = field.mapping().limit();
-        var subjects = relatedObjects || sharedLookup ? configuredStartingSubjects() : null;
+        var subjects = relatedLookup ? configuredStartingSubjects() : null;
         try {
             datasourceBinding = selectedSourceType() == FieldSourceType.DATASOURCE
                     ? editedDatasourceBinding() : null;
             filterValue = filter == null ? null : editedNumericFilterValue();
+            if (WikipediaTableReferenceFieldOperation.readsReferences(datasourceBinding)) {
+                var spec = new WikipediaTableReferenceFieldOperation().prepare(datasourceBinding)
+                        .configuration(WikipediaTableReferenceFieldOperation.Spec.class);
+                if (definition.cardinality() == FieldCardinality.MAP || spec.details() != null) {
+                    var draft = field.copy();
+                    draft.definition(definition);
+                    draft.mapKeyClassName(selectedText(tableMapKey));
+                    TableReferenceMaps.require(projectModel, owner, draft, spec.details(), spec.reciprocal());
+                }
+            }
             if (sharedLookup && (pk != FieldProductionKind.CHILD_OBJECTS || subjects == null
                     || definition.type() != FieldType.ENTITY || definition.cardinality() != FieldCardinality.COLLECTION
                     || selectedSourceSite() != null)) {
                 throw new IllegalArgumentException("A related-object lookup needs a list of related objects and starting instances.");
             }
-            if (relatedObjects && (owner == null || !owner.isImported())) {
+            if (relatedLookup && (owner == null || !owner.isImported())) {
                 String entered = relatedLimit.getText().strip();
                 try {
-                    if (!entered.isEmpty() && (limit = Integer.parseInt(entered)) < 1) {
+                    limit = entered.isEmpty() ? 0 : Integer.parseInt(entered);
+                    if (limit < 1 && (sharedLookup || !entered.isEmpty())) {
                         throw new NumberFormatException();
                     }
-                    if (entered.isEmpty() && limit > 0) limit = 0;
                 } catch (NumberFormatException invalid) {
-                    throw new IllegalArgumentException("The limit per starting instance must be a positive whole number or blank.");
+                    throw new IllegalArgumentException(sharedLookup
+                            ? "The limit per starting instance must be a positive whole number."
+                            : "The limit per starting instance must be a positive whole number or blank.");
                 }
             }
         } catch (IllegalArgumentException refused) {
@@ -3587,7 +3629,7 @@ public class FieldSourcePanel extends JPanel {
             source.qualifierDateMode(
                     (QualifierDateMode) qualifierDateModeBox.getSelectedItem());
             source.qualifierItemLabel(configuredQualifierItemLabel());
-            source.direction(sharedLookup ? RuleDirection.ITEM_TO_ROOT : (RuleDirection) directionBox.getSelectedItem());
+            if (!sharedLookup) source.direction((RuleDirection) directionBox.getSelectedItem());
             if (datasourceBinding != null) {
                 OwnedFieldSource override = activeOverride(false);
                 if (override == null) {
@@ -3623,12 +3665,12 @@ public class FieldSourcePanel extends JPanel {
         if (relatedObjects) {
             m.allowedTypeQids().addAll(startingInstances.commonTypes());
             m.excludedTypeQids().addAll(startingInstances.excludedTypes());
-            m.limit(limit);
         }
-        var ranks = relatedObjects ? relatedRanking.chosen() : List.<RelatedRankCriterion>of();
+        if (relatedLookup) m.limit(limit);
+        var ranks = relatedLookup ? relatedRanking.chosen() : List.<RelatedRankCriterion>of();
         m.relatedRanking(ranks);
         m.includeRelatedSubclasses(relatedObjects && startingInstances.includesSubclasses());
-        m.additionalRankedCandidates(!relatedObjects || !ranksAdditionalCandidates() ? "" : additionalRankedCandidates);
+        m.additionalRankedCandidates(!relatedLookup || !ranksAdditionalCandidates() ? "" : additionalRankedCandidates);
         boolean ownedComponent = pk == FieldProductionKind.OWNED_COMPONENT;
         boolean inverse = pk == FieldProductionKind.INVERT;
         boolean union = pk == FieldProductionKind.UNION;
@@ -3669,14 +3711,13 @@ public class FieldSourcePanel extends JPanel {
             m.matchValueField(v == null ? "" : v.toString());
             m.matchRoleField(r == null ? "" : r.toString());
         }
-        if (sourceContext().site() == null) {
-            m.direction((RuleDirection) directionBox.getSelectedItem());
-        }
-
         // autoAdjustFromProperty inspects a WIKIDATA property. A post-extraction source
         // does not name one — "numbermainstars", "Infobox film.country" — so the source
         // itself says whether there is a PID here to inspect.
         field.definition(definition);
+        if (WikipediaTableReferenceFieldOperation.readsReferences(datasourceBinding)) {
+            field.mapKeyClassName(definition.cardinality() == FieldCardinality.MAP ? selectedText(tableMapKey) : "");
+        }
         field.collectionChart(chart);
         field.linkPopulationBound(LinkPopulationBound.supports(definition) ? selectedLinkPopulation() : null);
         field.corroboratedMembership(corroboratedMembership.isSelected());
@@ -4374,8 +4415,8 @@ public class FieldSourcePanel extends JPanel {
 
         if (sourceType == FieldSourceType.DATASOURCE) {
             if (selectedRelatedLookup() != null) {
-                recommendationLabel.setText("Choose the starting instances and types here. "
-                        + "Open the method declaration to see its shared settings.");
+                recommendationLabel.setText("Set starting instances, their types, limit and ranking here. "
+                        + "Open the method declaration to see the shared relationships and filters.");
                 return;
             }
             String description;

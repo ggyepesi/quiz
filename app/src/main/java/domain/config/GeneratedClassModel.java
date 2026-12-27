@@ -516,9 +516,9 @@ public class GeneratedClassModel {
     /** A superclass cycle is the validator's to report; the walk stops where it would repeat. */
     private EntityBound effectiveMembership(GeneratedProjectModel project, java.util.Set<GeneratedClassModel> visited) {
         if (ConfiguredLookup.namesLookup(declaredPopulationSource())) {
-            var lookup = WikidataTypeLookup.of(project, declaredPopulationSource());
             try {
-                return lookup == null ? EntityBound.unbounded() : lookup.membership(declaredPopulationSource());
+                var bound = ConfiguredLookup.acquisitionMembership(project, this);
+                return bound == null ? EntityBound.unbounded() : bound;
             } catch (IllegalArgumentException incomplete) {
                 // The source binding's validator names the missing or invalid arguments.
                 return EntityBound.unbounded();

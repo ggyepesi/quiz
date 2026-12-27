@@ -48,6 +48,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class EnrichScopeTest {
     @TempDir File directory;
 
+    private static GenerationWorkflows.ResultSave resultSave(DomainStorage storage, String name) {
+        return new GenerationWorkflows.ResultSave(domain.persistence.ProjectSaveGuard.newProject(storage, name),
+                GraphDiscoveryState.EMPTY, List.of(), List.of(), () -> { }, (run, result) -> { });
+    }
+
     @Test void addingPopulationShowsARemovableFieldInTheEnrichPlan() throws Exception {
         var storage = DomainStorage.in(new File("../data/wikidata"));
         var model = new GeneratedProjectModelStore().load(storage.modelFile("Countries"));
@@ -58,7 +63,7 @@ class EnrichScopeTest {
 
         SwingUtilities.invokeAndWait(() -> {
             var action = new GenerationWorkflows(run -> { }, () -> { })
-                    .enrich(model, previous, GraphDiscoveryState.EMPTY);
+                    .enrich(model, previous, resultSave(storage, model.name()));
             var scope = (EnrichScopePanel) action.plan().tabs().getFirst().content().get();
             scope.setSize(520, 300);
             var editor = find(scope, OrderedChoiceList.class);
@@ -117,9 +122,10 @@ class EnrichScopeTest {
                 previous.checkpoint(GraphDiscoveryState.EMPTY)));
         assertFalse(compiled.blocked(), compiled.explain());
         var chosen = new AtomicReference<SourceExecutionPlan>();
+        var save = resultSave(DomainStorage.in(directory), model.name());
         SwingUtilities.invokeAndWait(() -> {
             var workflows = new GenerationWorkflows(run -> { }, () -> { });
-            var action = workflows.enrich(model, previous, GraphDiscoveryState.EMPTY);
+            var action = workflows.enrich(model, previous, save);
             var picker = (EnrichScopePanel) action.plan().tabs().getFirst().content().get();
             assertNull(picker.selection());
             assertTrue(action.plan().executable());
@@ -219,7 +225,7 @@ class EnrichScopeTest {
         var previous = new GenerationRun(model, 1, null, List.of(country), null, List.of());
         SwingUtilities.invokeAndWait(() -> {
             var action = new GenerationWorkflows(run -> { }, () -> { })
-                    .enrich(model, previous, GraphDiscoveryState.EMPTY, storage);
+                    .enrich(model, previous, resultSave(storage, model.name()));
             var picker = (EnrichScopePanel) action.plan().tabs().getFirst().content().get();
             assertTrue(picker.relationshipPlan().isEmpty(), "Whole domain retains ordinary Enrich behavior");
             Arrays.stream(allComponents(picker)).filter(JRadioButton.class::isInstance)

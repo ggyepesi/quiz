@@ -91,7 +91,7 @@
   box: Additional population sources
     list
     label: Add:
-    combo: 5 item(s)
+    combo: 6 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -844,7 +844,7 @@ subjects from Person
   label: Name
   text: [Flag color combinations]
   label: Member class
-  combo: 4 item(s)
+  combo: 5 item(s)
   label: Group by saved values of
   combo: 1 item(s)
   label: Group for empty values
@@ -854,7 +854,7 @@ subjects from Person
   label: Parent group
   combo: 5 item(s)
   label: Members from
-  combo: 3 item(s)
+  combo: 1 item(s)
   label: Suggested name prefix
   text: [Territories of]
   button: Edit subgroup names…
@@ -894,7 +894,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 26 item(s)
+    combo: 29 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1180,7 +1180,7 @@ subjects from Person
     label: Alias:
     text: []
     label: Superclass:
-    combo: 21 item(s)
+    combo: 24 item(s)
     label: QuizApp:
     check: Hide as quiz input
     label: Instances:
@@ -1196,7 +1196,7 @@ subjects from Person
   box: Additional population sources
     list
     label: Add:
-    combo: 5 item(s)
+    combo: 6 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -1211,7 +1211,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 24 item(s)
+    combo: 27 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1270,7 +1270,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 24 item(s)
+    combo: 27 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1323,7 +1323,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 26 item(s)
+    combo: 29 item(s)
       text: [(none)]
     check: no class (keep label)
     label: Count:
@@ -1383,7 +1383,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 26 item(s)  (disabled)
+    combo: 29 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1420,7 +1420,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 26 item(s)  (disabled)
+    combo: 29 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1457,7 +1457,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 24 item(s)  (disabled)
+    combo: 27 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1500,7 +1500,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 24 item(s)  (disabled)
+    combo: 27 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1573,7 +1573,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 24 item(s)
+    combo: 27 item(s)
       text: [Geography:BodyOfWater]
     check: no class (keep label)
     label: Count:
@@ -1600,7 +1600,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 26 item(s)
+    combo: 29 item(s)
       text: [Settlement]
     check: no class (keep label)
     label: Count:
@@ -1702,7 +1702,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 24 item(s)
+    combo: 27 item(s)
       text: [Region]
     check: no class (keep label)
     label: Count:
@@ -1718,7 +1718,7 @@ subjects from Person
   label: From:
   button: RegionDiscovery — Regions of a country ▾
   label: Method
-  button: RegionDiscovery.Regions of a country(Item startingInstance, List typesToKeep)
+  button: RegionDiscovery.Regions of a country(Map startingInstances)
   label: Starting instances:
   ids: [Q142 Q159 Q16 Q17 Q183 Q28 Q29 Q38 Q668 Q96]
     text: []
@@ -1735,17 +1735,168 @@ subjects from Person
     list
     button: Remove  (disabled)
     button: Open  (disabled)
+  label: Limit per starting instance:
+  text: [200]
+  label: Rank by:
+  piece: OrderedChoiceList
+    list: []
+    button: Add criterion…
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
+  button: Examples…
+  button: Apply field source
+
+== Country land neighbours - Table reference map ==
+  box: Field settings
+  box: Field definition
+    label: Field name:
+    text: [landNeighbours]
+    label: Holds:
+    combo: 9 item(s)
+    label: Of class:
+    combo: 27 item(s)
+      text: [NeighbourDetails]
+    check: no class (keep label)
+    label: Count:
+    combo: 3 item(s)
+    label: Display:
+    combo: 4 item(s)
+    check: Hide by default
+  label: Keys link to Country instances.
+  label: Load as:
+  combo: 12 item(s)
+  label: Reads
+  label: From:
+  button: Wikipedia — Links from matching table rows ▾
+  label: Map key class:
+  combo: 27 item(s)
+  label: Settings:
+  label: Wikipedia article *:
+  text: [List of countries and territories by land and maritime borders]
+  label: Section path *:
+  text: [List]
+  label: Table caption or name:
+  text: []
+  label: Instance column *:
+  text: [Country or territory (Territories without full sovereignty[a] in italics)]
+  label: Links column *:
+  text: [Neighbouring countries and territories (Territories without full sovereignty[a] in italics) With (L/M) both land and maritime boundaries (L) land-only or (M) maritime-only]
+  label: Keep entries marked:
+  text: [(L) | (L/M)]
+  label: Other recognised markers:
+  text: [(M)]
+  label: Link in both directions:
+  label: Endpoint item:
+  combo: 3 item(s)
+  label: Endpoint linked value:
+  combo: 3 item(s)
+  label: Record evidence:
+  combo: 2 item(s)
+  label: Record tables:
+  button: Edit record tables (3)…
+  label: Wikipedia article: The English Wikipedia article title. Section path: The heading path in Wikipedia Discovery. Table caption or name: Leave blank when the column headings identify the table. Instance column: The first article link identifies the instance for this row. Links column: The first article link on each line supplies a field value. Keep entries marked: Optional exact text markers, separated by |. Leave blank to keep all linked entries. Other recognised markers: Optional exact markers for entries that explicitly belong to a different category. Link in both directions: Use when the field links instances of the same class. If both rows give a recognised marker for a pair, both must match. Endpoint item: Choose the item reference on the record’s endpoint. Endpoint linked value: Choose the linked value on the same endpoint. Record evidence: Choose a text list displayed With sources on the record. Record tables: Map both endpoints from all data rows of a pinned Wikipedia revision.
+  label: Statement qualifier:
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  label: Value language:
+  text: []
+  label: Only statements where:
+  label: qualifier
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  combo: 2 item(s)
+  ids: []
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
+  button: Examples…
+  button: Apply field source
+
+== Country water neighbours - Table reference map ==
+  box: Field settings
+  box: Field definition
+    label: Field name:
+    text: [waterNeighbours]
+    label: Holds:
+    combo: 9 item(s)
+    label: Of class:
+    combo: 27 item(s)
+      text: [NeighbourDetails]
+    check: no class (keep label)
+    label: Count:
+    combo: 3 item(s)
+    label: Display:
+    combo: 4 item(s)
+    check: Hide by default
+  label: Keys link to Country instances.
+  label: Load as:
+  combo: 12 item(s)
+  label: Reads
+  label: From:
+  button: Wikipedia — Links from matching table rows ▾
+  label: Map key class:
+  combo: 27 item(s)
+  label: Settings:
+  label: Wikipedia article *:
+  text: [List of countries and territories by land and maritime borders]
+  label: Section path *:
+  text: [List]
+  label: Table caption or name:
+  text: []
+  label: Instance column *:
+  text: [Country or territory (Territories without full sovereignty[a] in italics)]
+  label: Links column *:
+  text: [Neighbouring countries and territories (Territories without full sovereignty[a] in italics) With (L/M) both land and maritime boundaries (L) land-only or (M) maritime-only]
+  label: Keep entries marked:
+  text: [(M) | (L/M)]
+  label: Other recognised markers:
+  text: [(L)]
+  label: Link in both directions:
+  label: Endpoint item:
+  combo: 3 item(s)
+  label: Endpoint linked value:
+  combo: 3 item(s)
+  label: Record evidence:
+  combo: 2 item(s)
+  label: Record tables:
+  button: Add record tables…
+  label: Wikipedia article: The English Wikipedia article title. Section path: The heading path in Wikipedia Discovery. Table caption or name: Leave blank when the column headings identify the table. Instance column: The first article link identifies the instance for this row. Links column: The first article link on each line supplies a field value. Keep entries marked: Optional exact text markers, separated by |. Leave blank to keep all linked entries. Other recognised markers: Optional exact markers for entries that explicitly belong to a different category. Link in both directions: Use when the field links instances of the same class. If both rows give a recognised marker for a pair, both must match. Endpoint item: Choose the item reference on the record’s endpoint. Endpoint linked value: Choose the linked value on the same endpoint. Record evidence: Choose a text list displayed With sources on the record. Record tables: Map both endpoints from all data rows of a pinned Wikipedia revision.
+  label: Statement qualifier:
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  label: Value language:
+  text: []
+  label: Only statements where:
+  label: qualifier
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  combo: 2 item(s)
+  ids: []
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
   button: Examples…
   button: Apply field source
 
 == Country regions - Shared datasource method ==
-  label: RegionDiscovery.Regions of a country(Item startingInstance, List typesToKeep)
+  label: RegionDiscovery.Regions of a country(Map startingInstances)
   label: Declared in Countries
   box: Arguments
-    label: Item startingInstance
-    label: Selected starting instance
-    label: List typesToKeep
-    label: Wikidata types for this starting instance
+    label: Map startingInstances
+    label: Starting instances and their types to keep on the calling field
   box: Result
     label: Result type
     label: List of Wikidata items
@@ -1760,8 +1911,6 @@ subjects from Person
     label: related item → P131 → starting instance
     label: Additional item without
     label: P576
-    label: Limit per starting instance
-    label: 200
     label: Keep
     label: Selected types
   box: Used by
@@ -1809,7 +1958,7 @@ subjects from Person
     label: Alias:
     text: [Body of water]
     label: Superclass:
-    combo: 21 item(s)
+    combo: 24 item(s)
     label: QuizApp:
     check: Hide as quiz input
     label: Instances:
@@ -1827,7 +1976,7 @@ subjects from Person
   box: Additional population sources
     list
     label: Add:
-    combo: 5 item(s)
+    combo: 6 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -2371,7 +2520,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   box: Additional population sources
     list
     label: Add:
-    combo: 5 item(s)
+    combo: 6 item(s)
     button: Add  (disabled)
     button: Remove
     button: Up  (disabled)
@@ -2759,3 +2908,20 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: Query logs…
   button: Open saved query log…
   button: Save domain…
+
+== Unified Workbench / Retry failed lookups plan ==
+  label: 1 · Plan Retry failed lookups for Places. Reuse 2 completed ranked lookups and retry 1 failed ranked lookup. Build continues through its saved steps.
+  button: 1 · Generate project PENDING
+  label: →
+  button: 2 · Save project PENDING
+  label: →
+  button: Reload PENDING
+  label: 1 · Generate project
+  label: Status: PENDING
+  label: Why
+  label: Build step for Places.
+  label: What happens
+  label: • Project: Places
+  label: • Operation: Generate project
+  button: Cancel
+  button: Retry failed lookups

@@ -2,13 +2,16 @@ package domain.datasource.wikipedia;
 
 import domain.datasource.EntityRef;
 import domain.datasource.api.BindingScope;
+import domain.datasource.api.ConfigurationElement;
 import domain.datasource.api.DatasourceOperation;
+import domain.datasource.api.ModelConfigurationReference;
 import domain.datasource.api.ParameterDescriptor;
 import domain.datasource.api.PreparedSourceOperation;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceValueKind;
 import domain.datasource.api.SourceValueSchema;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +21,10 @@ public final class WikipediaTableReferenceFieldOperation implements DatasourceOp
     public static final String ID = "table-row-references";
     public static final String FAMILY = "wikipedia-table-row-references";
     public static final String LABEL = "Links from matching table rows";
+    public static final String ENDPOINT_ITEM = "endpointItem";
+    public static final String ENDPOINT_VALUE = "endpointValue";
+    public static final String RECORD_SOURCE = "recordSource";
+    public static final String RECORD_TABLES = "recordTables";
 
     @Override public String id() { return ID; }
     @Override public String displayName() { return LABEL; }
@@ -39,11 +46,63 @@ public final class WikipediaTableReferenceFieldOperation implements DatasourceOp
                         "Optional exact markers for entries that explicitly belong to a different category."),
                 new ParameterDescriptor("reciprocal", "Link in both directions", ParameterDescriptor.Kind.BOOLEAN,
                         false, "false", List.of(), "Use when the field links instances of the same class. "
-                                + "If both rows give a recognised marker for a pair, both must match."));
+                                + "If both rows give a recognised marker for a pair, both must match."),
+                new ParameterDescriptor(ENDPOINT_ITEM, "Endpoint item", ParameterDescriptor.Kind.MODEL_FIELD,
+                        false, "", List.of(), "Choose the item reference on the record’s endpoint."),
+                new ParameterDescriptor(ENDPOINT_VALUE, "Endpoint linked value", ParameterDescriptor.Kind.MODEL_FIELD,
+                        false, "", List.of(), "Choose the linked value on the same endpoint."),
+                new ParameterDescriptor(RECORD_SOURCE, "Record evidence", ParameterDescriptor.Kind.MODEL_FIELD,
+                        false, "", List.of(), "Choose a text list displayed With sources on the record."),
+                new ParameterDescriptor(RECORD_TABLES, "Record tables", ParameterDescriptor.Kind.WIKIPEDIA_PAIR_TABLES,
+                        false, "", List.of(), "Map both endpoints from all data rows of a pinned Wikipedia revision."));
     }
 
     private static ParameterDescriptor text(String key, String label, boolean required, String help) {
         return new ParameterDescriptor(key, label, ParameterDescriptor.Kind.TEXT, required, "", List.of(), help);
+    }
+
+    public static boolean readsReferences(SourceBinding binding) {
+        return binding != null && WikipediaDatasourceProvider.ID.equals(binding.recipe().providerId())
+                && ID.equals(binding.recipe().operationId());
+    }
+
+    @Override public List<ModelConfigurationReference> configurationReferences(SourceBinding binding) {
+        var references = new ArrayList<ModelConfigurationReference>();
+        for (var parameter : parameters()) {
+            if (parameter.kind() != ParameterDescriptor.Kind.MODEL_FIELD) continue;
+            var name = binding.recipe().parameter(parameter.key());
+            if (!name.isBlank()) {
+                references.add(ModelConfigurationReference.bindingTargetField(name, parameter.label(), true));
+            }
+        }
+        return List.copyOf(references);
+    }
+
+    @Override public List<ModelConfigurationReference> modelFieldInputs(SourceBinding binding) {
+        // These are destinations on the details class, resolved by the model's map validator.
+        return List.of();
+    }
+
+    @Override public List<ConfigurationElement> configurationElements(SourceBinding binding) {
+        if (binding == null) return List.of();
+        var elements = new ArrayList<ConfigurationElement>();
+        for (var element : DatasourceOperation.super.configurationElements(binding)) {
+            if (!RECORD_TABLES.equals(element.key())) elements.add(element);
+        }
+        try {
+            var tables = WikipediaPairRecordTable.read(binding.recipe().parameter(RECORD_TABLES));
+            if (!tables.isEmpty()) {
+                elements.add(new ConfigurationElement(RECORD_TABLES, "Record tables", tables.stream()
+                        .map(table -> new ConfigurationElement(table.section(), table.article() + " · " + table.section(),
+                                List.of(new ConfigurationElement("ends", table.firstColumn() + " → " + table.secondColumn()),
+                                        new ConfigurationElement("revision", "Revision " + table.revision()),
+                                        new ConfigurationElement("rows", "All data rows"))))
+                        .toList()));
+            }
+        } catch (IllegalArgumentException invalid) {
+            elements.add(new ConfigurationElement(RECORD_TABLES, "Invalid record tables"));
+        }
+        return List.copyOf(elements);
     }
 
     @Override public String summary(SourceBinding binding) {
@@ -55,8 +114,18 @@ public final class WikipediaTableReferenceFieldOperation implements DatasourceOp
         var table = new Table(recipe.parameter("article"), recipe.parameter("section"),
                 recipe.parameter("table"), recipe.parameter("ownerColumn"), recipe.parameter("valueColumn"));
         var markers = markers(recipe.parameter("markers"));
+        String item = recipe.parameter(ENDPOINT_ITEM);
+        String value = recipe.parameter(ENDPOINT_VALUE);
+        String source = recipe.parameter(RECORD_SOURCE);
+        var recordTables = WikipediaPairRecordTable.read(recipe.parameter(RECORD_TABLES));
+        boolean hasDetails = !item.isBlank() || !value.isBlank() || !source.isBlank()
+                || !recordTables.isEmpty();
+        if (hasDetails && (item.isBlank() || value.isBlank() || source.isBlank())) {
+            throw new IllegalArgumentException("Choose both endpoint fields and the evidence field for the linked records.");
+        }
+        var details = hasDetails ? new Details(item, value, source, recordTables) : null;
         var spec = new Spec(table, markers, markers(recipe.parameter("otherMarkers")),
-                Boolean.parseBoolean(recipe.parameter("reciprocal")));
+                Boolean.parseBoolean(recipe.parameter("reciprocal")), details);
         String selection = markers.isEmpty() ? "all linked entries" : "entries marked " + String.join(" or ", markers);
         return new PreparedSourceOperation(FAMILY, LABEL, PreparedSourceOperation.Execution.ACQUIRE,
                 summary(binding) + " · " + selection, Map.of(
@@ -72,7 +141,10 @@ public final class WikipediaTableReferenceFieldOperation implements DatasourceOp
     }
 
     public record Table(String article, String section, String caption, String ownerColumn, String valueColumn) { }
-    public record Spec(Table table, List<String> markers, List<String> otherMarkers, boolean reciprocal) {
+    public record Details(String endpointItem, String endpointValue, String recordSource,
+                          List<WikipediaPairRecordTable> recordTables) { }
+
+    public record Spec(Table table, List<String> markers, List<String> otherMarkers, boolean reciprocal, Details details) {
         public boolean matches(String text) {
             return markers.isEmpty() || markers.stream().anyMatch(text::contains);
         }

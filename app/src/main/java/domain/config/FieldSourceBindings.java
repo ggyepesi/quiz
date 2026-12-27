@@ -477,6 +477,10 @@ public final class FieldSourceBindings {
             bindings.removeIf(binding -> binding.target().slot()
                     == SourceBindingSlot.PRIMARY_FIELD_VALUE
                     && registryOnly(binding.recipe()));
+        } else if (bindings.stream().anyMatch(binding ->
+                binding.target().slot() == SourceBindingSlot.PRIMARY_FIELD_VALUE
+                        && RelatedObjectLookup.namesLookup(binding))) {
+            mapping.direction(null);
         }
     }
 
@@ -558,6 +562,7 @@ public final class FieldSourceBindings {
             primary.sourceType(FieldSourceType.DATASOURCE);
             primary.propertyPid("");
             primary.propertyLabel("");
+            if (RelatedObjectLookup.namesLookup(binding)) primary.direction(null);
             return;
         }
         // The category slot has its own legacy form, independent of any source type.

@@ -1,5 +1,6 @@
 package domain.build;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import dataset.DomainStorage;
 import domain.config.BuildOperation;
 import domain.config.FieldCardinality;
@@ -30,15 +31,21 @@ import process.ProcessOutcome;
 import process.ProcessRunner;
 import process.ProcessStatus;
 import process.ProcessWorkflowPipeline;
+import process.swing.SwingProcessRunner;
+import process.swing.workflow.SwingProcessWorkflow;
 import work.CancellationToken;
 import work.LogText;
+import work.QueryContext;
 
 import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreePath;
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.net.http.HttpTimeoutException;
@@ -60,8 +67,37 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Reopening an incomplete Build must not repeat ranked lookups that already answered. */
-class RetryRankedLookupsTest {
+public class RetryRankedLookupsTest {
     @TempDir Path root;
+
+    @Test void retryPlanShowsCompletedAndFailedCountsBeforeConfirmation() throws Exception {
+        var plan = retryPlanPanel(root);
+        assertRetryConfirmation(plan);
+    }
+
+    /** A saved checkpoint fixture used by the layout check. Opening the plan runs no process. */
+    public static JPanel retryPlanPanel(Path directory) throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var model = project();
+        var checkpoint = storage.buildLookupRecoveryFile(model.name()).toPath();
+        Files.createDirectories(checkpoint.getParent());
+        new ObjectMapper().writeValue(checkpoint.toFile(), Map.of(
+                "version", 1, "runId", "fixture", "fingerprint", ProjectBuild.lookupFingerprint(model),
+                "answers", Map.of(
+                        "populated", Map.of("rows", List.of(Map.of("value", "http://www.wikidata.org/entity/Q11")), "failure", ""),
+                        "empty", Map.of("rows", List.of(), "failure", ""),
+                        "failed", Map.of("rows", List.of(), "failure", "request timed out"))));
+        var canvas = new JPanel(new BorderLayout());
+        SwingUtilities.invokeAndWait(() -> {
+            var action = BuildProjectWorkflow.action(canvas, model, storage.modelFile(model.name()),
+                    storage, null, "Reload", ignored -> new BuildProjectWorkflow.Loaded<>(null, ""),
+                    ignored -> {}, "", "", ignored -> {}, () -> {}, null, false, true, null);
+            var runner = new SwingProcessRunner(new QueryContext(), null, null);
+            SwingProcessWorkflow.embed(runner, action, new SwingProcessWorkflow.Embedded(canvas,
+                    () -> false, () -> {}, JTabbedPane::new, ignored -> {}));
+        });
+        return canvas;
+    }
 
     @Test void incompleteBuildOffersRetryInTheSameWorkbench() throws Exception {
         var storage = DomainStorage.in(root.toFile());
@@ -159,8 +195,8 @@ class RetryRankedLookupsTest {
                     false, false, () -> retryPlanOpened.set(true));
             var notice = workflow.completionError(ProcessOutcome.partial(incomplete, null, ""));
             assertEquals("Retry failed lookups", notice.action().label());
-            assertTrue(notice.message().contains("reuses completed lookups"));
-            assertTrue(notice.message().contains("when you choose Execute"));
+            assertTrue(notice.message().contains("will be reused and how many will be retried"));
+            assertFalse(notice.message().contains("choose Execute"));
             assertFalse(retryPlanOpened.get());
             notice.action().open().run();
             assertTrue(retryPlanOpened.get());
@@ -364,7 +400,7 @@ class RetryRankedLookupsTest {
                 var retry = button(panel, "Retry failed lookups").orElseThrow();
                 assertTrue(retry.isEnabled());
                 retry.doClick();
-                assertTrue(button(panel, "Execute").isPresent());
+                assertRetryConfirmation(panel);
             }
         });
     }
@@ -384,10 +420,18 @@ class RetryRankedLookupsTest {
 
     private static void openAndCancelRetryPlan(UnifiedWorkbenchPanel panel) {
         button(panel, "Retry failed lookups").orElseThrow().doClick();
-        var execute = button(panel, "Execute").orElseThrow();
-        assertTrue(execute.isEnabled());
+        assertRetryConfirmation(panel);
         assertTrue(button(panel, "Close").isEmpty());
-        button(execute.getParent(), "Cancel").orElseThrow().doClick();
+        button(panel, "Cancel").orElseThrow().doClick();
+    }
+
+    private static void assertRetryConfirmation(Container panel) {
+        var cancel = button(panel, "Cancel").orElseThrow();
+        var confirmation = button(cancel.getParent(), BuildProjectWorkflow.RETRY_FAILED_LOOKUPS).orElseThrow();
+        assertTrue(confirmation.isEnabled());
+        assertTrue(button(panel, "Execute").isEmpty());
+        assertTrue(components(panel).filter(JLabel.class::isInstance).map(JLabel.class::cast)
+                .anyMatch(label -> label.getText().contains("Reuse 2 completed ranked lookups and retry 1 failed ranked lookup.")));
     }
 
     /** An incomplete Build first offers the retry in a modal dialog, which keeps the workbench

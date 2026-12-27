@@ -99,6 +99,7 @@ import java.util.List;
 import java.io.File;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /** One opened project for field acquisition, local transformations and builds. */
@@ -371,8 +372,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 () -> startGeneration("remapping instances", () -> generationWorkflows.remap(
                         project.projectModel(), runState.current(), runState.graphLedger())),
                 () -> startGeneration("enriching instances", () -> generationWorkflows.enrich(
-                        project.projectModel(), runState.current(), runState.graphLedger(),
-                        project.saveGuard() == null ? null : project.saveGuard().storage())),
+                        project.projectModel(), runState.current(), generationResultSave(false))),
                 null,
                 () -> GenerationWorkflows.showReport(this, generationRunner, project.projectName(),
                         runState.workflowSubject(), runState.current()),
@@ -533,27 +533,36 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             saveStatus.setText(problem);
             return null;
         }
+        return generationWorkflows.generateClass(live, clazz, runSection.depth(), runState.current(),
+                append, generationResultSave(true));
+    }
+
+    private GenerationWorkflows.ResultSave generationResultSave(boolean classUpdate) {
         var owner = project;
-        String signature = DomainSave.signature(live);
+        String signature = DomainSave.signature(owner.projectModel());
         String subject = runState.workflowSubject();
+        var previous = runState.current();
         var ledger = runState.graphLedger();
-        var save = new GenerationWorkflows.ClassSave(owner.saveGuard(), ledger, graphReview.annotations(),
-                List.of(), () -> {
-                    if (busy() || owner != project || runState.hasUnsavedInstances() || !subject.equals(runState.workflowSubject())
-                            || !signature.equals(DomainSave.signature(project.projectModel()))
-                            || ledger != runState.graphLedger() || configuration.hasUnappliedEdits() || hasPendingCuration()
-                            || !editedGroupTypes.isEmpty() || !graphReview.editedFiles().isEmpty()) {
-                        throw new IllegalStateException("The project changed. Generate the class again to review the current changes.");
-                    }
-                }, (run, result) -> {
-                    project.modelSaved();
-                    graphReview.saved();
-                    editedGroupTypes.clear();
-                    result.report().forEach(queries::info);
-                    instancesWindow.savedRelationshipsChanged();
-                    installAcceptedRun(run, true, true);
-                });
-        return generationWorkflows.generateClass(live, clazz, runSection.depth(), runState.current(), append, save);
+        var annotations = graphReview.annotations();
+        var editedTypes = Set.copyOf(editedGroupTypes);
+        var groups = transform.editedGroupRoots(editedTypes);
+        return new GenerationWorkflows.ResultSave(owner.saveGuard(), ledger, annotations, groups, () -> {
+            if (busy() || owner != project || previous != runState.current() || !subject.equals(runState.workflowSubject())
+                    || !signature.equals(DomainSave.signature(project.projectModel()))
+                    || ledger != runState.graphLedger() || configuration.hasUnappliedEdits() || hasPendingCuration()
+                    || !annotations.equals(graphReview.annotations())
+                    || !editedTypes.equals(editedGroupTypes)
+                    || classUpdate && runState.hasUnsavedInstances()) {
+                throw new IllegalStateException("The project changed. Run the action again to review the current changes.");
+            }
+        }, (run, result) -> {
+            project.modelSaved();
+            graphReview.saved();
+            editedGroupTypes.clear();
+            result.report().forEach(queries::info);
+            instancesWindow.savedRelationshipsChanged();
+            installAcceptedRun(run, true, true);
+        });
     }
 
     private GenerationWorkflows.Action generateDomain() {
@@ -915,8 +924,11 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                                 .filter(step -> step.kind() == BuildOperation.Kind.APPLY_GRAPH_DECISIONS)
                                 .map(step -> step.target(project.projectModel()))
                                 .filter(Objects::nonNull).findFirst().orElse(null);
-                    }, () -> sessionGuard.acceptWritesFrom(guard), configuration::openSavedFieldConfiguration,
-                    false, retryLookups, () -> planBuild(true));
+                    }, () -> {
+                        if (modelFile.equals(project.modelFile())) project.saveGuard().acceptWritesFrom(guard);
+                    }, configuration::openSavedFieldConfiguration, false, retryLookups, () -> planBuild(true),
+                    this::installTableRowReview,
+                    () -> modelFile.equals(project.modelFile()) && buildReady("reviewing table rows"));
             actionTabs.setSelectedComponent(buildActions);
             buildActions.selectAction(buildAction);
             resetBuild("");
@@ -1158,8 +1170,20 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         builtDomain = loaded.domain();
     }
 
+    private void installTableRowReview(LoadedInstances loaded) {
+        installLoadedDomain(loaded, true);
+        updateInstances(domain, false);
+        refreshCuration();
+        updateSave();
+    }
+
     /** Makes a freshly read project the open one, keeping the reader's place in it. */
     private void installLoadedDomain(LoadedInstances result) {
+        installLoadedDomain(result, false);
+    }
+
+    private void installLoadedDomain(LoadedInstances result, boolean keepWorkingEdits) {
+        var editedGroups = keepWorkingEdits ? transform.editedGroupRoots(editedGroupTypes) : List.<LoadedGroupRoot>of();
         if (membershipReviewWindow != null) membershipReviewWindow.dispose();
         var loaded = result.domain();
         var loadedProject = Objects.requireNonNull(loaded.capability(ProjectBacking.class),
@@ -1172,13 +1196,14 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         closeMergePanel();
         domain = loaded;
         project = loadedProject;
-        graphReview.reset(project, result.graphs());
+        if (keepWorkingEdits) graphReview.useProject(project);
+        else graphReview.reset(project, result.graphs());
         runState.restoreGraphLedger(result.run().projection().graphDiscovery());
         runState.accept(result.run().run(), true);
         if (result.run().stale()) queries.info(result.run().staleWarning());
         runState.refreshNameCollisions();
         instancesWindow.useProject(project.projectModel(), null);
-        transform.replaceLoadedDomain(loaded);
+        transform.replaceLoadedDomain(loaded, editedGroups);
         if (mergeSelected) showMerge();
         discardTransformPanels();
         if (filterGroupsSelected || transformClassesSelected) showTransformPanels();

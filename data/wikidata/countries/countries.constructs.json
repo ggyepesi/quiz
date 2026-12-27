@@ -61,8 +61,58 @@
     "kind" : "CLASS",
     "artifact" : "countries.snapshot.json"
   }, {
+    "declarationId" : "decl:c349fa03-82df-4d4d-a029-3f5ea22869c7",
+    "name" : "CountryGeography",
+    "kind" : "CLASS",
+    "artifact" : "countries.snapshot.json"
+  }, {
+    "declarationId" : "decl:5cfb2cf2-4c8f-43dd-aa3a-601dcb37563b",
+    "name" : "NeighbourDetails",
+    "kind" : "CLASS",
+    "artifact" : "countries.snapshot.json"
+  }, {
+    "declarationId" : "decl:336a0d77-e464-4511-8b2d-2f15b85fd4f5",
+    "name" : "BorderCrossing",
+    "kind" : "CLASS",
+    "artifact" : "countries.snapshot.json"
+  }, {
+    "declarationId" : "decl:85546f30-e10c-4a97-8e33-ea0eae3632cd",
+    "name" : "BorderCrossingEndpoint",
+    "kind" : "CLASS",
+    "artifact" : "countries.snapshot.json"
+  }, {
     "declarationId" : "decl:6835e996-94ef-3df9-89e1-cca5eaaebd9e",
     "name" : "Languages:Language",
+    "kind" : "CLASS",
+    "artifact" : "countries.snapshot.json"
+  }, {
+    "declarationId" : "decl:17e9e748-5ef3-3cc6-bde0-fece5419397d",
+    "name" : "Geography:BodyOfWater",
+    "kind" : "CLASS",
+    "artifact" : "countries.snapshot.json"
+  }, {
+    "declarationId" : "decl:5543effe-054f-39d9-ab14-5c22adaeac10",
+    "name" : "Geography:Harbour",
+    "kind" : "CLASS",
+    "artifact" : "countries.snapshot.json"
+  }, {
+    "declarationId" : "decl:38a6d95f-97f2-3928-9616-aafbbc19a6bf",
+    "name" : "Geography:River",
+    "kind" : "CLASS",
+    "artifact" : "countries.snapshot.json"
+  }, {
+    "declarationId" : "decl:5a6a027c-88cd-3b20-b0fc-48d8e7b16ace",
+    "name" : "Geography:Peak",
+    "kind" : "CLASS",
+    "artifact" : "countries.snapshot.json"
+  }, {
+    "declarationId" : "decl:3e0d4d01-08e2-35f9-a0aa-4656481b81bb",
+    "name" : "Geography:MountainRange",
+    "kind" : "CLASS",
+    "artifact" : "countries.snapshot.json"
+  }, {
+    "declarationId" : "decl:5d9b8afc-04f3-3cad-9d48-784354f5a2b8",
+    "name" : "Geography:Desert",
     "kind" : "CLASS",
     "artifact" : "countries.snapshot.json"
   }, {
@@ -73,6 +123,11 @@
   }, {
     "declarationId" : "decl:0ce9ff5e-ed7c-3f34-b3da-f2ea8cda183f",
     "name" : "Languages:LanguageFamily",
+    "kind" : "CLASS",
+    "artifact" : "countries.snapshot.json"
+  }, {
+    "declarationId" : "decl:8d835a0d-125a-3f23-bcca-970ba4e496c4",
+    "name" : "Geography:RiverBankLengths",
     "kind" : "CLASS",
     "artifact" : "countries.snapshot.json"
   }, {
@@ -1626,5 +1681,5 @@
     "kind" : "GROUP_TEMPLATE",
     "artifact" : "countries.model.json"
   } ],
-  "snapshotSignature" : "model-v2:fced51bab8503c3c2940eedb7653e5965895caa6c4b95a96734bdd3b5bcacf4f"
+  "snapshotSignature" : "model-v2:d49e684c88b786dde50d8608dd30e2849ea83d07f9b710cca3d23d702aa81b3b"
 }

@@ -73,7 +73,7 @@ public final class GenerationWorkflows {
     public enum RecoveryChoice { RESUME, GENERATE, CANCEL }
 
     /** The owning project's save inputs and its continuation after a successful write. */
-    public record ClassSave(ProjectSaveGuard guard, GraphDiscoveryState ledger,
+    public record ResultSave(ProjectSaveGuard guard, GraphDiscoveryState ledger,
                             List<GraphDiscoveryResultStore.Artifact> annotations,
                             List<LoadedGroupRoot> groups, Runnable validate,
                             BiConsumer<GenerationRun, ProjectSave.Result> installed) { }
@@ -139,7 +139,8 @@ public final class GenerationWorkflows {
                     + MembershipPattern.describe(c, projectModel)
                     + ". Use Generate domain; it has no independent query.";
         }
-        if (ClassSourceBindings.alternativePopulationSource(c) != null) return null;
+        if (ClassSourceBindings.alternativePopulationSource(c) != null
+                || !ClassSourceBindings.additionalPopulationSources(c).isEmpty()) return null;
         EntityBound membership = c.effectiveMembership(projectModel);
         if (!membership.qids().isEmpty() || membership.qualifierCondition() != null
                 || !c.seedQids().isEmpty()) {
@@ -207,7 +208,7 @@ public final class GenerationWorkflows {
 
     /** Generates {@code selected} from a detached copy of {@code model} rooted at that class. */
     public Action generateClass(GeneratedProjectModel model, GeneratedClassModel selected, int depth,
-            GenerationRun previous, boolean append, ClassSave save) {
+            GenerationRun previous, boolean append, ResultSave save) {
         GeneratedProjectModel rooted = model.copyWithRoot(selected);
         String className = rooted.rootClass().className();
         String phase = append ? "generate-class-to-add" : "generate-class";
@@ -215,7 +216,7 @@ public final class GenerationWorkflows {
         var compiled = CompiledPipelineRun.compile(
                 PipelineRequest.generateClassPreview(rooted, className, depth));
         var pipeline = new ProcessWorkflowPipeline(List.of(
-                new ProcessWorkflowPipeline.Phase(phase, "Generate selected class",
+                new ProcessWorkflowPipeline.Phase(phase, "Generate " + className,
                         append ? "Generate the selected class and prepare it for addition to the loaded instances."
                                : "Discover and materialize the selected class with its configured depth and fields.",
                         List.of(className, "Depth " + depth))));
@@ -231,6 +232,7 @@ public final class GenerationWorkflows {
                     scope.put("Depth", depth);
                 });
         action.classUpdate = classUpdate;
+        action.resultSave = classUpdate.resultSave;
         return action;
     }
 
@@ -256,7 +258,7 @@ public final class GenerationWorkflows {
 
         var pipeline = GenerateDomainPipeline.configured(compiled);
         var settings = new GenerationExecutionSettings();
-        var process = new GenerateDomainProcess(compiled, pipeline, settings, recovery);
+        var process = new GenerateDomainProcess(compiled, pipeline, settings, recovery, storage);
         List<Viewable> classCards = snapshot.classes().stream().<Viewable>map(clazz -> {
             var card = new DynamicViewable(clazz.className(), clazz.className());
             card.type(GENERATED_CLASS);
@@ -318,12 +320,9 @@ public final class GenerationWorkflows {
 
     /** Additive: a field declared since the download needs its property fetched for the
      * entities already here, not a new extraction. */
-    public Action enrich(GeneratedProjectModel model, GenerationRun previous, GraphDiscoveryState ledger) {
-        return enrich(model, previous, ledger, null);
-    }
-
-    public Action enrich(GeneratedProjectModel model, GenerationRun previous, GraphDiscoveryState ledger,
-                         DomainStorage storage) {
+    public Action enrich(GeneratedProjectModel model, GenerationRun previous, ResultSave save) {
+        var ledger = save.ledger();
+        var storage = save.guard().storage();
         GeneratedProjectModel snapshot = model.copy();
         var settings = new GenerationExecutionSettings();
         var compiled = CompiledPipelineRun.compile(
@@ -339,15 +338,24 @@ public final class GenerationWorkflows {
         String title = "Enrich domain";
         String description = "Whole domain fills configured fields on the loaded instances. "
                 + "Use Selected fields to narrow the reads or refresh relationship maps and their backlinks. "
-                + "Review the instance changes before accepting.";
+                + "Review the instance changes before accepting and saving.";
+        var resultSave = new PreparedSave(snapshot, save);
         var query = new EnrichInstancesQuery(previous, compiled, settings, RunSteps.of(pipeline),
-                scope::selection, scope::relationshipFields, storage);
+                scope::selection, scope::relationshipFields, storage) {
+            @Override public GenerationRun execute(QueryContext context) throws Exception {
+                var run = super.execute(context);
+                resultSave.prepare(run, ledger);
+                return run;
+            }
+        };
         var process = new GenerationOperationProcess(title, description, "enrich", query, pipeline,
                 settings, true, previous);
-        return new Action("enrich", title, "enrich", snapshot.name(), pipeline, settings, true,
+        var action = new Action("enrich", title, "enrich", snapshot.name(), pipeline, settings, true,
                 WikidataLinks.valueLinker(), process, () -> new ProcessWorkflowPlan(title, description,
                         List.of(ProcessWorkflowPlan.Tab.component("Scope", () -> scope, true)),
                         scope.executable(), "Select fields to enrich"), scope);
+        action.resultSave = resultSave;
+        return action;
     }
 
     private Action operation(String title, String description, String phase, Query<GenerationRun> query,
@@ -407,24 +415,18 @@ public final class GenerationWorkflows {
         private final String selected;
         private final GenerationRun previous;
         private final boolean append;
-        private final ClassSave save;
-        private final ProjectSaveGuard guard;
-        private GenerationRun staged;
+        final PreparedSave resultSave;
         private GenerationChanges changes;
         private boolean complete;
-        private GraphDiscoveryState ledger;
-        private ProjectSave plan;
-        private String planProblem = "";
 
         ClassUpdateQuery(Query<GenerationRun> generation, GeneratedProjectModel model, String selected,
-                GenerationRun previous, boolean append, ClassSave save) {
+                GenerationRun previous, boolean append, ResultSave save) {
             this.generation = generation;
             this.model = model;
             this.selected = selected;
             this.previous = previous;
             this.append = append;
-            this.save = save;
-            guard = save.guard().copy();
+            resultSave = new PreparedSave(model, save);
         }
 
         @Override public String purpose() { return generation.purpose(); }
@@ -432,28 +434,25 @@ public final class GenerationWorkflows {
         @Override public Map<String, String> parameters() { return generation.parameters(); }
 
         @Override public GenerationRun execute(QueryContext context) throws Exception {
+            var guard = resultSave.guard;
             guard.check();
             var storage = guard.storage();
             var snapshot = storage.snapshotFile(model.name());
             var loaded = snapshot.isFile() ? ProjectLoad.load(model, storage, snapshot, context::message) : null;
             GenerationRun saved = loaded == null
                     ? new GenerationRun(model, 1, null, List.of(), null, List.of()) : loaded.run();
-            ledger = loaded != null && previous == null ? loaded.projection().graphDiscovery() : save.ledger();
+            var ledger = loaded != null && previous == null
+                    ? loaded.projection().graphDiscovery() : resultSave.save.ledger();
             try {
                 var generated = generation.execute(context);
                 try {
                     var combined = append ? GenerationRuns.appendClass(model, saved, generated)
                             : GenerationRuns.replaceClass(model, selected, saved, generated);
-                    staged = combined;
                     var inventory = ConstructInventory.of(model);
                     changes = GenerationChanges.between(inventory.visibleInstances(saved.instances()),
                             inventory.visibleInstances(combined.instances()));
                     complete = combined.quality().complete();
-                    try {
-                        if (complete) plan = plan(combined);
-                    } catch (Exception failure) {
-                        planProblem = Objects.toString(failure.getMessage(), failure.getClass().getSimpleName());
-                    }
+                    resultSave.prepare(combined, ledger);
                     return combined;
                 } finally {
                     GenerationRuns.handOver(generated, null);
@@ -463,21 +462,59 @@ public final class GenerationWorkflows {
             }
         }
 
-        ProjectSave savePlan(GenerationRun run) throws Exception {
-            if (run != staged || !complete) throw new IllegalStateException("Review a complete class result before saving.");
-            return plan == null ? plan(run) : plan;
+        @Override public int rowCount(GenerationRun run) { return run.size(); }
+        @Override public String summary(GenerationRun run) { return changes.summary(); }
+    }
+
+    /** Plans a guarded write on the worker, then retains the reviewed result for a retry. */
+    static final class PreparedSave {
+        private final GeneratedProjectModel model;
+        private final ResultSave save;
+        private final ProjectSaveGuard guard;
+        private GenerationRun staged;
+        private GraphDiscoveryState ledger;
+        private ProjectSave plan;
+        private String problem = "";
+
+        PreparedSave(GeneratedProjectModel model, ResultSave save) {
+            this.model = model;
+            this.save = save;
+            guard = save.guard().copy();
+        }
+
+        void prepare(GenerationRun run, GraphDiscoveryState ledger) {
+            if (!run.quality().complete()) return;
+            staged = run;
+            this.ledger = ledger;
+            try {
+                plan = plan(run);
+            } catch (Exception failure) {
+                problem = Objects.toString(failure.getMessage(), failure.getClass().getSimpleName());
+            }
         }
 
         private ProjectSave plan(GenerationRun run) throws Exception {
             var raw = new ProjectSave.Run(PoolCopy.deepCopy(run.dynamicObjects()),
                     run.loadedDeclarations(), run.selfReferenceAudit().ledger(), run.modelSnapshot(),
                     run.generatedFromSignature(), run.templateGroups());
-            return ProjectSave.planClassUpdate(new ProjectSave.Input(model.copy(), raw,
-                    ledger, save.annotations(), List.of(), save.groups()), guard.storage(), guard);
+            var input = new ProjectSave.Input(model.copy(), raw, ledger, save.annotations(), List.of(), save.groups());
+            return ProjectSave.planReviewedRun(input, guard.storage(), guard);
         }
 
-        @Override public int rowCount(GenerationRun run) { return run.size(); }
-        @Override public String summary(GenerationRun run) { return changes.summary(); }
+        ProjectSave.Result write(GenerationRun run) throws Exception {
+            if (run != staged) throw new IllegalStateException("Review a complete result before saving.");
+            if (plan == null) plan = plan(run);
+            var result = plan.write();
+            save.guard().acceptWritesFrom(guard);
+            return result;
+        }
+
+        String confirmation(String projectName) {
+            return plan == null ? "Save the accepted instances to " + guard.storage().snapshotFile(projectName)
+                    : String.join("\n", plan.planLines()) + plan.warnings().stream()
+                            .map(warning -> "\n\n" + warning.message())
+                            .collect(java.util.stream.Collectors.joining());
+        }
     }
 
     /** The common workflow adapter for both query-backed operations and full generation. */
@@ -494,8 +531,10 @@ public final class GenerationWorkflows {
         private final Supplier<ProcessWorkflowPlan> plan;
         private final EnrichScopePanel enrichScope;
         private ClassUpdateQuery classUpdate;
-        private GenerationRun savedClassRun;
-        private ProjectSave.Result savedClassResult;
+        PreparedSave resultSave;
+        private boolean saveOnApply;
+        private GenerationRun savedRun;
+        private ProjectSave.Result saveResult;
 
         private Action(String id, String title, String resultPhase, String projectName,
                 ProcessWorkflowPipeline pipeline, GenerationExecutionSettings settings,
@@ -566,14 +605,19 @@ public final class GenerationWorkflows {
             if (enrichScope != null) {
                 summary.append("\nScope: ").append(process.plan().parameters().get("Scope"));
             }
-            if (classUpdate != null && !classUpdate.planProblem.isEmpty()) {
-                summary.append("\nCould not prepare the save. ").append(classUpdate.planProblem);
+            boolean completeSave = resultSave != null && outcome.status() == ProcessStatus.SUCCEEDED
+                    && run.quality().complete();
+            saveOnApply = completeSave;
+            if (completeSave && !resultSave.problem.isEmpty()) {
+                summary.append("\nCould not prepare the save. ").append(resultSave.problem);
             }
             if (classUpdate != null && !classUpdate.complete) {
                 summary.append("\nAccept and save requires a complete class result.");
             }
             if (classUpdate != null) changes.byClass().forEach(line -> summary.append('\n').append(line));
-            if (classUpdate == null && applyAllowed(outcome.status())) {
+            if (classUpdate == null && completeSave) {
+                summary.append("\nAccept and save writes the result after you confirm the file changes.");
+            } else if (classUpdate == null && applyAllowed(outcome.status())) {
                 String save = run.modelSnapshot().isModel() ? "Save model" : "Save domain";
                 summary.append("\nAccept applies the entire result to the loaded instances. Choose ")
                         .append(save).append(" to write the snapshot.");
@@ -592,51 +636,46 @@ public final class GenerationWorkflows {
             if (classUpdate == null) {
                 tabs.addAll(effectTabs(run, pipeline));
                 tabs.add(new ProcessWorkflowResults.Tab<>("All objects", instanceCards(run.instances())));
-                return new ProcessWorkflowResults<>(title + " — results", summary.toString(), "Accept", tabs,
-                        () -> run, "Close without applying");
-            }
-            if (tabs.isEmpty()) {
+            } else if (tabs.isEmpty()) {
                 var selectedCards = run.instances().stream()
                         .filter(card -> card.directClassNames().contains(classUpdate.selected)).toList();
                 tabs.add(new ProcessWorkflowResults.Tab<>(classUpdate.selected, instanceCards(selectedCards)));
             }
-            var plan = classUpdate.plan;
-            String confirmation = changes.summary() + "\n" + String.join("\n", changes.byClass()) + "\n\n" + (plan == null
-                    ? "Save the accepted instances to " + classUpdate.save.guard().storage().snapshotFile(projectName)
-                    : String.join("\n", plan.planLines()) + plan.warnings().stream()
-                            .map(warning -> "\n\n" + warning.message()).collect(java.util.stream.Collectors.joining()));
+            if (classUpdate == null && !completeSave) {
+                return new ProcessWorkflowResults<>(title + " — results", summary.toString(), "Accept", tabs,
+                        () -> run, "Close without applying");
+            }
+            String confirmation = changes.summary() + "\n" + String.join("\n", changes.byClass())
+                    + "\n\n" + resultSave.confirmation(projectName);
             return new ProcessWorkflowResults<>(title + " — results", summary.toString(), "Accept and save", tabs,
-                    () -> run.quality().complete() ? run : null, "Close without saving", confirmation);
+                    () -> completeSave ? run : null, "Close without saving", confirmation);
         }
-        @Override public boolean appliesInBackground() { return classUpdate != null; }
+
+        @Override public boolean appliesInBackground() { return saveOnApply; }
         @Override public void apply(List<GenerationRun> decisions) {
             if (decisions.isEmpty()) return;
-            if (classUpdate != null) {
-                throw new IllegalStateException("Use Accept and save for a class result.");
+            if (saveOnApply || classUpdate != null) {
+                throw new IllegalStateException("Use Accept and save for a complete result.");
             }
             acceptRun.accept(decisions.getFirst());
         }
 
-        private void writeClass(GenerationRun run) throws Exception {
-            var plan = classUpdate.savePlan(run);
-            savedClassResult = plan.write();
-            classUpdate.save.guard().acceptWritesFrom(classUpdate.guard);
-            savedClassRun = run;
-        }
         @Override public void apply(List<GenerationRun> decisions, Consumer<Exception> complete) {
-            if (classUpdate == null) {
+            if (!saveOnApply) {
                 ProcessWorkflowAction.super.apply(decisions, complete);
                 return;
             }
             try {
-                classUpdate.save.validate().run();
+                resultSave.save.validate().run();
             } catch (RuntimeException failure) {
                 complete.accept(failure);
                 return;
             }
             new SwingWorker<Void, Void>() {
                 @Override protected Void doInBackground() throws Exception {
-                    writeClass(decisions.getFirst());
+                    var run = decisions.getFirst();
+                    saveResult = resultSave.write(run);
+                    savedRun = run;
                     return null;
                 }
                 @Override protected void done() {
@@ -655,8 +694,8 @@ public final class GenerationWorkflows {
             }.execute();
         }
         @Override public void afterApply() {
-            if (classUpdate != null) {
-                classUpdate.save.installed().accept(savedClassRun, savedClassResult);
+            if (saveOnApply && savedRun != null) {
+                resultSave.save.installed().accept(savedRun, saveResult);
                 return;
             }
             // Reveal only after the workflow closes, so macOS does not steal focus back.

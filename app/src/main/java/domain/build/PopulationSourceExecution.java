@@ -7,6 +7,7 @@ import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.api.acquisition.AcquiredPopulation;
 import domain.datasource.api.acquisition.PopulationAcquisition;
 import domain.datasource.api.acquisition.PopulationRequest;
+import domain.datasource.api.acquisition.ClassPopulationOperation;
 import wikidata.WikidataIds;
 import domain.config.RuleDirection;
 import domain.config.GeneratedClassModel;
@@ -126,6 +127,9 @@ public final class PopulationSourceExecution {
 
     private static AcquiredPopulation acquirePopulation(SourceExecutionPlan.Step step, work.QueryContext context,
             domain.runtime.GenerationLog log) throws Exception {
+        if (step != null && step.operation() instanceof ClassPopulationOperation declared && declared.suppliesExplicitMembers()) {
+            return new AcquiredPopulation(declared.selection(step.recipe()).values(), List.of());
+        }
         PopulationAcquisition acquisition = step == null ? null
                 : step.prepared().configuration(PopulationAcquisition.class);
         if (acquisition == null) {

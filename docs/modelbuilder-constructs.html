@@ -474,9 +474,11 @@ statement filter, additional relationship, and <strong>Used by</strong> links. I
 without changing the fields bound to it. To author one, edit a Wikidata datasource
 class and add a related-object lookup. A saved model can share the class through
 <strong>Import class</strong>, where the imported declaration is read-only.</p>
-<p>In a related-object field, choose the method under <strong>From</strong>. The field supplies the
-starting instances and the types to keep for each one. Under <strong>Starting instances</strong>,
-choose <strong>Choose instance and preview types…</strong> and search the loaded cards by name.
+<p>In a related-object field, choose the method under <strong>From</strong>. The method takes its
+input from the calling field's <strong>Starting instances</strong>, including the types to keep
+for each instance. Set <strong>Limit per starting instance</strong> and <strong>Rank by</strong> on that field.
+Under <strong>Starting instances</strong>, choose <strong>Choose instance and preview types…</strong> and
+search the loaded cards by name.
 The preview shows candidates and their direct Wikidata types using the same
 relationships and exclusions as Generate. Add the types to the draft, then apply
 the field settings. Countries keeps separate choices for each country.</p>
@@ -565,6 +567,9 @@ classes in the saved project. <strong>Generate class to add</strong> keeps exist
 ones. The result lists added, removed and updated instances by class. <strong>Accept and save</strong>
 writes the same project files as <strong>Save domain</strong> and refreshes the linked views. If the save
 fails, the result stays open.</p>
+<p>For a complete <strong>Enrich</strong> result, <strong>Accept and save</strong> lists the files it will change and writes
+them after confirmation. If the save fails, retry from the same result. If you allow a partial
+Enrich result, <strong>Accept</strong> applies it in memory and <strong>Save domain</strong> writes it separately.</p>
 <p>Class, graph, population and vocabulary selection share one persistence lifecycle despite
 their different data shapes. The working project's construct inventory is the authority for
 Load instances, Show instances and Save model/domain. Removing one changes memory only; Save

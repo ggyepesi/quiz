@@ -20,6 +20,7 @@ public record ParameterDescriptor(
         /** A finite ordered list of graph routes, edited structurally rather than as JSON. */
         RELATION_ROUTES,
         SECTION_PATHS,
+        WIKIPEDIA_PAIR_TABLES,
         /** Another field of the class that owns the binding, chosen from its declared fields. */
         MODEL_FIELD,
         /** An image field on the instance that produces this owned component. */

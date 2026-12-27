@@ -91,14 +91,30 @@ public final class FieldDefinitionPanel extends JPanel {
         name.setText(value.name());
         type.setSelectedItem(value.type());
         targetType.setSelectedItem(value.entityClassName());
-        cardinality.removeItem(FieldCardinality.MAP);
-        if (value.cardinality() == FieldCardinality.MAP) cardinality.addItem(FieldCardinality.MAP);
-        cardinality.setSelectedItem(value.cardinality());
+        setCardinalities(value.cardinality() == FieldCardinality.MAP, value.cardinality());
         cardinality.setEnabled(value.cardinality() != FieldCardinality.MAP);
         preferredRenderMode = value.renderMode();
         hiddenByDefault.setSelected(value.hiddenByDefault());
         unclassedEntity.setSelected(value.unclassedEntity());
         refreshEnabled();
+    }
+
+    /** A datasource that fills typed maps can offer the same map shape as relationship fields. */
+    public void offerDatasourceMap(boolean offered) {
+        var selected = (FieldCardinality) cardinality.getSelectedItem();
+        boolean includeMap = offered || selected == FieldCardinality.MAP;
+        if (includeMap != (cardinality.getItemCount() > 2)) {
+            setCardinalities(includeMap, selected);
+        }
+    }
+
+    private void setCardinalities(boolean includeMap, FieldCardinality selected) {
+        var model = new javax.swing.DefaultComboBoxModel<>(new FieldCardinality[] {
+                FieldCardinality.SINGLE, FieldCardinality.COLLECTION
+        });
+        if (includeMap) model.addElement(FieldCardinality.MAP);
+        model.setSelectedItem(selected);
+        cardinality.setModel(model);
     }
 
     /** The source editor supplies the qualifier role. Shape comes from this field's draft. */

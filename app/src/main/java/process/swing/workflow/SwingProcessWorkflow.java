@@ -277,11 +277,11 @@ public final class SwingProcessWorkflow {
             panel.add(planTabs, BorderLayout.CENTER);
             JButton cancel = new JButton("Cancel");
             JButton execute = new JButton(plan.executable()
-                    ? "Execute" : plan.noWorkMessage());
+                    ? action.executeLabel() : plan.noWorkMessage());
             execute.setEnabled(plan.executable());
             action.onPlanChanged(() -> {
                 var current = action.plan();
-                execute.setText(current.executable() ? "Execute" : current.noWorkMessage());
+                execute.setText(current.executable() ? action.executeLabel() : current.noWorkMessage());
                 execute.setEnabled(current.executable());
             });
             cancel.addActionListener(e -> dismiss());

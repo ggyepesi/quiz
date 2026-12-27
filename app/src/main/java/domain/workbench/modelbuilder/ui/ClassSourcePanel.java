@@ -37,7 +37,7 @@ import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
-import domain.datasource.api.acquisition.AcquiringClassPopulationOperation;
+import domain.datasource.api.acquisition.ClassPopulationOperation;
 import domain.workbench.ui.DatasourceOperationForm;
 import domain.workbench.ui.ExploreByExamplePanel;
 import domain.transform.pipeline.ui.TransformationConfigurationEditor;
@@ -137,7 +137,8 @@ public class ClassSourcePanel extends JPanel {
     private final DatasourceOperationForm additionalPopulation =
             new DatasourceOperationForm(Datasources.standard(), BindingScope.CLASS_POPULATION,
                     recipe -> Datasources.standard().operation(recipe.providerId(), recipe.operationId(),
-                            AcquiringClassPopulationOperation.class).isPresent());
+                            domain.datasource.api.DatasourceOperation.class)
+                            .filter(ClassPopulationOperation::suppliesAdditionalCandidates).isPresent());
     private FormRow populationSourceRow;
     private final JLabel populationReplaces = new JLabel();
     private FormRow allowedTypesRow;

@@ -88,6 +88,7 @@ public class FieldSourceMapping {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private RoleKind roleKind;
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private RuleDirection direction = RuleDirection.ITEM_TO_ROOT;
     private boolean requireLabel = true;
     private String labelLanguage = wikidata.WikidataLanguageDefaults.CODE;
@@ -275,13 +276,11 @@ public class FieldSourceMapping {
     }
 
     public RuleDirection direction() {
-        return direction;
+        return direction == null ? RuleDirection.ITEM_TO_ROOT : direction;
     }
 
     public void direction(RuleDirection direction) {
-        this.direction = direction == null
-                ? RuleDirection.ITEM_TO_ROOT
-                : direction;
+        this.direction = direction;
     }
 
     public boolean requireLabel() {

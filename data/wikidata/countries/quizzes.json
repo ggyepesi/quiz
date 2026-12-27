@@ -59,7 +59,7 @@
   "queryFields" : [ "@view:display" ],
   "answerFields" : [ ],
   "size" : 10,
-  "connectionFields" : [ "landNeighbours" ],
+  "connectionFields" : [ "landNeighbours.@view:map-key" ],
   "hideQueryLinks" : true,
   "hideAnswerLinks" : true
 }, {
@@ -81,7 +81,7 @@
   "queryFields" : [ "@view:display" ],
   "answerFields" : [ ],
   "size" : 10,
-  "connectionFields" : [ "landNeighbours" ],
+  "connectionFields" : [ "landNeighbours.@view:map-key" ],
   "hideQueryLinks" : true
 }, {
   "name" : "Land and maritime border chains",
@@ -91,7 +91,7 @@
   "queryFields" : [ "@view:display" ],
   "answerFields" : [ ],
   "size" : 10,
-  "connectionFields" : [ "landNeighbours", "waterNeighbours" ],
+  "connectionFields" : [ "landNeighbours.@view:map-key", "waterNeighbours.@view:map-key" ],
   "hideQueryLinks" : true
 }, {
   "name" : "openmap",

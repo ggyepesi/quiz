@@ -47,6 +47,7 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
     private final process.ProcessWorkflowPipeline pipelineProgress;
     private final domain.build.GenerationExecutionSettings executionSettings;
     private final domain.build.GenerationRecoveryStore recovery;
+    private final dataset.DomainStorage storage;
 
     public GenerateDomainQuery(GeneratedProjectModel project) {
         this(domain.build.CompiledPipelineRun.compile(
@@ -66,6 +67,12 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
             process.ProcessWorkflowPipeline pipelineProgress,
             domain.build.GenerationExecutionSettings executionSettings,
             domain.build.GenerationRecoveryStore recovery) {
+        this(compiledRun, pipelineProgress, executionSettings, recovery, null);
+    }
+
+    public GenerateDomainQuery(domain.build.CompiledPipelineRun compiledRun,
+            process.ProcessWorkflowPipeline pipelineProgress, domain.build.GenerationExecutionSettings executionSettings,
+            domain.build.GenerationRecoveryStore recovery, dataset.DomainStorage storage) {
         if (compiledRun == null) throw new IllegalArgumentException("No compiled pipeline run");
         this.compiledRun = compiledRun;
         this.project = compiledRun.request().model();
@@ -74,6 +81,7 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                 ? new domain.build.GenerationExecutionSettings()
                 : executionSettings;
         this.recovery = recovery;
+        this.storage = storage;
     }
 
     private boolean explicitPopulation() {
@@ -160,8 +168,8 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                     FactDemandPlan factDemandPlan =
                             domain.build.GenerationFactDemandPlan.compile(
                                     project, sourcePlan);
-                    dataset.DomainStorage domainStorage = context.optional(
-                            dataset.DomainStorage.class);
+                    dataset.DomainStorage domainStorage = storage == null
+                            ? context.optional(dataset.DomainStorage.class) : storage;
                     domain.build.ImportedMaterializedPopulationInputs
                             materializedInputs =
                             domain.build.ImportedMaterializedPopulationInputs
@@ -425,7 +433,8 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                                             .services(WikidataAccess.sparql(
                                                     context, Datasource.WIKIDATA),
                                                     WikidataAccess.sparql(
-                                                    context, Datasource.DBPEDIA), entityApi, context),
+                                                    context, Datasource.DBPEDIA), entityApi,
+                                                    context.with(dataset.DomainStorage.class, domainStorage)),
                                     genLog, context.cancellation(),
                                     domain.build.ExternalSourceAcquisition
                                             .FailurePolicy.STRICT,

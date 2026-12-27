@@ -197,8 +197,10 @@ public final class DatasourceOperationForm extends JPanel {
         Map<String, String> values = new LinkedHashMap<>();
         for (ParameterDescriptor parameter : choice.operation().parameters()) {
             String key = parameter.key();
-            String edited = value(inputs.get(key));
+            JComponent input = inputs.get(key);
+            String edited = value(input);
             String stored = storedParameters.get(key);
+            if (input instanceof TableSourceListInput<?> && edited.isEmpty()) continue;
             if (editingSavedRecipe && parameter.advanced()
                     && parameter.usesDefault(edited) && parameter.usesDefault(stored)) {
                 if (stored != null) values.put(key, stored);
@@ -338,6 +340,7 @@ public final class DatasourceOperationForm extends JPanel {
                     value, sectionInstances, changed);
             case RELATION_ROUTES -> new RelationRoutesInput(
                     providerId, value, this::parameterChanged);
+            case WIKIPEDIA_PAIR_TABLES -> TableSourceListInput.recordTables(value, this::parameterChanged);
             default -> {
                 JTextField field = new JTextField(value, 16);
                 field.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
@@ -365,6 +368,7 @@ public final class DatasourceOperationForm extends JPanel {
         if (input instanceof JTextField field) return field.getText().trim();
         if (input instanceof WikipediaSectionPathsInput sections) return sections.value();
         if (input instanceof RelationRoutesInput routes) return routes.value();
+        if (input instanceof TableSourceListInput<?> pairs) return pairs.value();
         return "";
     }
 

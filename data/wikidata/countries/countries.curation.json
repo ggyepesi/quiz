@@ -6758,5 +6758,185 @@
       "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1390259286",
       "evidence" : [ ]
     }
-  } ]
+  } ],
+  "sourcedTableRecords" : [
+    {
+      "ownerDeclaration" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+      "field" : "waterNeighbours",
+      "record" : {
+        "id" : "Q892615",
+        "firstItem" : "Q833",
+        "firstValue" : "Q231318",
+        "secondItem" : "Q334",
+        "secondValue" : "Q49755161",
+        "label" : "Johor–Singapore Causeway",
+        "citations" : [
+          {
+            "value" : "Johor–Singapore Causeway",
+            "source" : "Woodlands Checkpoint · Singapore ICA",
+            "url" : "https://www.ica.gov.sg/about-ica/news-and-publications/media-room/update-on-the-redevelopment-and-extension-of-woodlands-checkpoint",
+            "excerpt" : ""
+          }
+        ]
+      }
+    },
+    {
+      "ownerDeclaration" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+      "field" : "waterNeighbours",
+      "record" : {
+        "id" : "Q1083571",
+        "firstItem" : "Q833",
+        "firstValue" : "Q7683421",
+        "secondItem" : "Q334",
+        "secondValue" : "Q7850658",
+        "label" : "Malaysia–Singapore Second Link",
+        "citations" : [
+          {
+            "value" : "Malaysia–Singapore Second Link",
+            "source" : "The Making of the Causeway · National Library Board, Singapore",
+            "url" : "https://biblioasia.nlb.gov.sg/all-sections/vol-20-issue-2-jul-sep-2024-singapore-malaysia-johor-causeway/",
+            "excerpt" : ""
+          },
+          {
+            "value" : "Malaysia–Singapore Second Link",
+            "source" : "Second Crossing opening address · Prime Minister’s Office of Malaysia",
+            "url" : "https://www.pmo.gov.my/ucapan/?id=1448&m=p&p=mahathir",
+            "excerpt" : ""
+          }
+        ]
+      }
+    }
+  ],
+  "tableRowDecisions" : [
+  {
+    "site" : {
+      "ownerDeclaration" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+      "field" : "landNeighbours",
+      "rowId" : "wikipedia-table-row:c63b4ec997099b6ad732d39c"
+    },
+    "proof" : {
+      "sourceUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1392895142#Land_ports_of_entry:~:text=Cannon%20Corners%E2%80%93Covey%20Hill",
+      "recordId" : "",
+      "first" : {
+        "ownerId" : "Q16",
+        "text" : "R-203\n[Havelock]",
+        "linkedIds" : []
+      },
+      "second" : {
+        "ownerId" : "Q30",
+        "text" : "CR 10\n[Mooers Forks]",
+        "linkedIds" : []
+      }
+    },
+    "action" : "REVIEW",
+    "firstValue" : null,
+    "secondValue" : null,
+    "useRecordId" : false,
+    "note" : "The linked municipality is broader than Mooers Forks."
+  },
+  {
+    "site" : {
+      "ownerDeclaration" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+      "field" : "landNeighbours",
+      "rowId" : "wikipedia-table-row:e667f4e2477bc27f119622ba"
+    },
+    "proof" : {
+      "sourceUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1392895142#Rail_crossings:~:text=Rainy%20River,Baudette",
+      "recordId" : "",
+      "first" : {
+        "ownerId" : "Q16",
+        "text" : "Rainy River",
+        "linkedIds" : []
+      },
+      "second" : {
+        "ownerId" : "Q30",
+        "text" : "Baudette",
+        "linkedIds" : []
+      }
+    },
+    "action" : "REVIEW",
+    "firstValue" : null,
+    "secondValue" : null,
+    "useRecordId" : false,
+    "note" : "Check the rail bridge identity separately from the nearby highway bridge."
+  },
+  {
+    "site" : {
+      "ownerDeclaration" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+      "field" : "landNeighbours",
+      "rowId" : "wikipedia-table-row:ab6f58e685d0a60d58f21193"
+    },
+    "proof" : {
+      "sourceUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1392895142#Rail_crossings:~:text=Paul%20M.%20Tellier%20Tunnel",
+      "recordId" : "",
+      "first" : {
+        "ownerId" : "Q16",
+        "text" : "Sarnia",
+        "linkedIds" : []
+      },
+      "second" : {
+        "ownerId" : "Q30",
+        "text" : "Port Huron",
+        "linkedIds" : []
+      }
+    },
+    "action" : "REVIEW",
+    "firstValue" : null,
+    "secondValue" : null,
+    "useRecordId" : false,
+    "note" : "The linked Wikidata item describes the older St. Clair tunnel. Verify the newer tunnel separately."
+  },
+  {
+    "site" : {
+      "ownerDeclaration" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+      "field" : "landNeighbours",
+      "rowId" : "wikipedia-table-row:f22aeb501247b40ea7b67bff"
+    },
+    "proof" : {
+      "sourceUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1392895142#Rail_crossings:~:text=Sainte%2DAgn%C3%A8s%2Dde%2DDundee,Fort%20Covington",
+      "recordId" : "",
+      "first" : {
+        "ownerId" : "Q16",
+        "text" : "Sainte-Agnès-de-Dundee",
+        "linkedIds" : []
+      },
+      "second" : {
+        "ownerId" : "Q30",
+        "text" : "Fort Covington",
+        "linkedIds" : []
+      }
+    },
+    "action" : "REVIEW",
+    "firstValue" : null,
+    "secondValue" : null,
+    "useRecordId" : false,
+    "note" : "The linked municipality is broader than Sainte-Agnès-de-Dundee."
+  },
+  {
+    "site" : {
+      "ownerDeclaration" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+      "field" : "landNeighbours",
+      "rowId" : "wikipedia-table-row:4c124144fd3b913582f797ed"
+    },
+    "proof" : {
+      "sourceUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1392895142#Rail_crossings:~:text=Glen%20Sutton,East%20Richford",
+      "recordId" : "",
+      "first" : {
+        "ownerId" : "Q16",
+        "text" : "Glen Sutton",
+        "linkedIds" : []
+      },
+      "second" : {
+        "ownerId" : "Q30",
+        "text" : "East Richford",
+        "linkedIds" : []
+      }
+    },
+    "action" : "REVIEW",
+    "firstValue" : null,
+    "secondValue" : null,
+    "useRecordId" : false,
+    "note" : "The linked municipality is broader than Glen Sutton."
+  }
+]
 }

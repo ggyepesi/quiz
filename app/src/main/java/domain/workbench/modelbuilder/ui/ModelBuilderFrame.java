@@ -754,16 +754,24 @@ public class ModelBuilderFrame extends JFrame {
             warnNothingToGenerate(problem);
             return null;
         }
+        return generationWorkflows.generateClass(projectModel, selected, runSection.depth(), runState.current(),
+                append, generationResultSave(true));
+    }
+
+    private GenerationWorkflows.ResultSave generationResultSave(boolean classUpdate) {
         var guard = activeSaveGuard();
         String signature = modelSignature(projectModel);
         String subject = runState.workflowSubject();
+        var previous = runState.current();
         var ledger = runState.graphLedger();
-        var save = new GenerationWorkflows.ClassSave(guard, ledger, graphResults.all(), List.of(), () -> {
+        var annotations = graphResults.all();
+        return new GenerationWorkflows.ResultSave(guard, ledger, annotations, List.of(), () -> {
             sourceWorkbench.applyEdits();
-            if (processRunner.isRunning() || querySession.runner().isRunning() || runState.hasUnsavedInstances()
+            if (processRunner.isRunning() || querySession.runner().isRunning() || previous != runState.current()
                     || !subject.equals(runState.workflowSubject()) || !signature.equals(modelSignature(projectModel))
-                    || ledger != runState.graphLedger()) {
-                throw new IllegalStateException("The project changed. Generate the class again to review the current changes.");
+                    || ledger != runState.graphLedger() || !annotations.equals(graphResults.all())
+                    || classUpdate && runState.hasUnsavedInstances()) {
+                throw new IllegalStateException("The project changed. Run the action again to review the current changes.");
             }
         }, (run, result) -> {
             markSaved(storage.modelFile(run.modelSnapshot().name()), guard);
@@ -773,7 +781,6 @@ public class ModelBuilderFrame extends JFrame {
             acceptGenerationRun(run, true);
             SwingUtilities.invokeLater(instancesWindow::show);
         });
-        return generationWorkflows.generateClass(projectModel, selected, runSection.depth(), runState.current(), append, save);
     }
 
     private GenerationWorkflows.Action prepareRemap() {
@@ -791,7 +798,7 @@ public class ModelBuilderFrame extends JFrame {
             warnNothingToGenerate("Nothing to enrich yet — run Generate domain (or instances) first.");
             return null;
         }
-        return generationWorkflows.enrich(projectModel, runState.current(), runState.graphLedger(), storage);
+        return generationWorkflows.enrich(projectModel, runState.current(), generationResultSave(false));
     }
 
     private GenerationWorkflows.Action prepareDomainGeneration() {
@@ -891,7 +898,10 @@ public class ModelBuilderFrame extends JFrame {
                                     .fileForSnapshot(builtSnapshot).getPath())) {
                         sessionGuard.acceptWritesFrom(buildGuard);
                     }
-                }, () -> sessionGuard.acceptWritesFrom(buildGuard), sourceWorkbench::openSavedFieldConfiguration);
+                }, () -> sessionGuard.acceptWritesFrom(buildGuard), sourceWorkbench::openSavedFieldConfiguration,
+                read -> installSavedInstances(read.snapshot(), read.loaded(), false),
+                () -> modelFile.equals(modelFile()) && !processRunner.isRunning() && !querySession.runner().isRunning()
+                        && !hasUnsavedChanges() && !runState.hasUnsavedInstances());
         logWindow.registerPipeline("Build project — " + saved.name(), action.pipeline(),
                 saved.name(), storage.snapshotFile(saved.name()).getParentFile().toPath());
         process.swing.workflow.SwingProcessWorkflow.start(this, processRunner, action);

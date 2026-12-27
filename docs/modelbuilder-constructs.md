@@ -415,9 +415,11 @@ without changing the fields bound to it. To author one, edit a Wikidata datasour
 class and add a related-object lookup. A saved model can share the class through
 **Import class**, where the imported declaration is read-only.
 
-In a related-object field, choose the method under **From**. The field supplies the
-starting instances and the types to keep for each one. Under **Starting instances**,
-choose **Choose instance and preview types…** and search the loaded cards by name.
+In a related-object field, choose the method under **From**. The method takes its
+input from the calling field's **Starting instances**, including the types to keep
+for each instance. Set **Limit per starting instance** and **Rank by** on that field.
+Under **Starting instances**, choose **Choose instance and preview types…** and
+search the loaded cards by name.
 The preview shows candidates and their direct Wikidata types using the same
 relationships and exclusions as Generate. Add the types to the draft, then apply
 the field settings. Countries keeps separate choices for each country.
@@ -514,6 +516,10 @@ classes in the saved project. **Generate class to add** keeps existing instances
 ones. The result lists added, removed and updated instances by class. **Accept and save**
 writes the same project files as **Save domain** and refreshes the linked views. If the save
 fails, the result stays open.
+
+For a complete **Enrich** result, **Accept and save** lists the files it will change and writes
+them after confirmation. If the save fails, retry from the same result. If you allow a partial
+Enrich result, **Accept** applies it in memory and **Save domain** writes it separately.
 
 Class, graph, population and vocabulary selection share one persistence lifecycle despite
 their different data shapes. The working project's construct inventory is the authority for

@@ -161,21 +161,21 @@ public final class ProjectSave {
     private final List<Warning> warnings;
     private final List<File> removals;
     private final boolean writeSnapshot;
-    private final boolean classUpdate;
+    private final boolean reviewedRun;
 
     private ProjectSave(Input input, DomainStorage storage, ProjectSaveGuard guard,
                         List<WikidataDynamicObject> roots,
                         List<LoadedDeclaration> loadedDeclarations,
                         GraphDiscoveryState graphDiscovery, SelfReferenceLedger selfReferences,
                         Set<String> savedRootTypes, List<LoadedGroupRoot> savedGroups,
-                        List<TemplateGroupSnapshot> savedTemplates, boolean classUpdate) {
+                        List<TemplateGroupSnapshot> savedTemplates, boolean reviewedRun) {
         this.input = input;
         this.guard = guard;
         this.storage = storage;
         this.inventory = ConstructInventory.of(input.model());
         this.roots = List.copyOf(roots);
-        this.classUpdate = classUpdate;
-        writeSnapshot = classUpdate || !roots.isEmpty();
+        this.reviewedRun = reviewedRun;
+        writeSnapshot = reviewedRun || !roots.isEmpty();
         if (!input.editedGroups().isEmpty() && !writeSnapshot) {
             throw new IllegalStateException("Load instances before saving groups.");
         }
@@ -268,15 +268,15 @@ public final class ProjectSave {
         return plan(input, storage, guard, false);
     }
 
-    /** A reviewed class result can deliberately leave an empty domain. */
-    public static ProjectSave planClassUpdate(Input input, DomainStorage storage, ProjectSaveGuard guard)
+    /** A confirmed result can deliberately leave an empty snapshot and keeps other recovery runs. */
+    public static ProjectSave planReviewedRun(Input input, DomainStorage storage, ProjectSaveGuard guard)
             throws Exception {
-        Objects.requireNonNull(input.run(), "A class update needs a prepared result");
+        Objects.requireNonNull(input.run(), "Saving a reviewed run needs a prepared result");
         return plan(input, storage, guard, true);
     }
 
     private static ProjectSave plan(Input input, DomainStorage storage, ProjectSaveGuard guard,
-            boolean classUpdate) throws Exception {
+            boolean reviewedRun) throws Exception {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(storage, "storage");
         GeneratedProjectModel model = input.model();
@@ -307,7 +307,7 @@ public final class ProjectSave {
         List<LoadedGroupRoot> groups = List.of();
         Set<String> savedRootTypes = new LinkedHashSet<>();
         var savedTemplates = run.templateGroups();
-        if ((classUpdate || !roots.isEmpty()) && snapshot.isFile()) {
+        if ((reviewedRun || !roots.isEmpty()) && snapshot.isFile()) {
             try {
                 var saved = ProjectLoad.read(snapshot);
                 if (savedTemplates == null) savedTemplates = saved.templateGroups();
@@ -324,7 +324,7 @@ public final class ProjectSave {
         }
         return new ProjectSave(input, storage, guard, roots,
                 GenerationRuns.renamedDeclarations(run.loadedDeclarations(), renames),
-                input.graphDiscovery(), run.selfReferences(), savedRootTypes, groups, savedTemplates, classUpdate);
+                input.graphDiscovery(), run.selfReferences(), savedRootTypes, groups, savedTemplates, reviewedRun);
     }
 
     public List<Warning> warnings() { return warnings; }
@@ -377,7 +377,7 @@ public final class ProjectSave {
         Result result = guard.write(this::writeFiles);
         // Keep the finalized generation graph until a save publishes its generated run.
         Run run = input.run();
-        if (!classUpdate && run != null && result.instancesWritten() > 0) {
+        if (!reviewedRun && run != null && result.instancesWritten() > 0) {
             GenerationRecoveryStore recovery = GenerationRecoveryStore.in(storage, name());
             if (recovery.matches(run.modelSignature())) recovery.clear();
         }
