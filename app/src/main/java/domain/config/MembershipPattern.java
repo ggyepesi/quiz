@@ -33,6 +33,8 @@ public enum MembershipPattern {
     GRAPH("Graph constraint"),
     MATERIALIZED_TRANSFORM("Materialized by saved transformation"),
     POPULATION("Saved population"),
+    /** A datasource operation independently acquires the class's members. */
+    DATASOURCE("Datasource population"),
     /** A referenced-only ("identity holder") class: it has no membership rule of its
      *  own — its members are DERIVED as the range of a field that targets it (an
      *  entity at the value-end of that field's property). Complete the moment a field
@@ -490,9 +492,13 @@ public enum MembershipPattern {
             return AGGREGATED;
         }
         if (clazz.classKind() == ClassKind.GRAPH) return GRAPH;
-        if (ConfiguredLookup.namesLookup(clazz.declaredPopulationSource())) {
-            int types = WikidataTypeLookup.types(clazz.declaredPopulationSource()).size();
-            return types > 1 ? MULTI_TYPE : types == 1 ? SINGLE_TYPE : UNCONFIGURED;
+        var source = clazz.declaredPopulationSource();
+        if (PopulationSourceBindings.ownsPopulation(source)) {
+            if (ConfiguredLookup.namesLookup(source)) {
+                int types = WikidataTypeLookup.types(source).size();
+                return types > 1 ? MULTI_TYPE : types == 1 ? SINGLE_TYPE : UNCONFIGURED;
+            }
+            return DATASOURCE;
         }
         EntityBound membership = clazz.membership();
         String pid = clean(membership.relationPid());
@@ -531,6 +537,9 @@ public enum MembershipPattern {
         var lookup = clazz == null ? null : WikidataTypeLookup.of(project, clazz.declaredPopulationSource());
         if (lookup != null) return lookup.displayName();
         MembershipPattern pattern = of(clazz, project);
+        if (pattern == DATASOURCE) {
+            return ClassConfigurationProjection.operationName(project, clazz.declaredPopulationSource());
+        }
         if (pattern == OWNED_COMPONENT) {
             // What the CLASS is, then where it is produced. "Owned by Person.fullname"
             // read as though the class belonged to that owner; a field is a production
@@ -614,7 +623,7 @@ public enum MembershipPattern {
                         : graph.startNode().populationSelection();
                 yield "Graph constraint (" + start + " → " + graph.outputClassName() + ")";
             }
-            case POPULATION, MATERIALIZED_TRANSFORM -> p.label;
+            case DATASOURCE, POPULATION, MATERIALIZED_TRANSFORM -> p.label;
             // REFERENCED needs project context to name its deriving field, so it is
             // only produced by of(clazz, project); reached here only if a caller uses
             // the single-arg path, where the bare label is the best we can say.

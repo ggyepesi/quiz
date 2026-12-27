@@ -131,17 +131,12 @@ public final class ClassConfigurationProjection {
                 // The membership pattern is the one answer to how a class gets members;
                 // a catalogue recipe is only one of them. Subclass conditions, seeds and
                 // classes filled by being referenced are configured populations too.
-                // A declared non-Wikidata population (a Wikipedia category, a REST search)
-                // IS the class's population, as PopulationSourceBindings decides first.
-                // MembershipPattern does not classify it yet (#575), so it is named here.
-                var declared = clazz == null ? null : clazz.declaredPopulationSource();
-                if (declared != null && !domain.datasource.wikidata.WikidataDatasourceProvider.ID
-                        .equals(declared.providerId())) {
-                    yield section(clazz, PRODUCTION, "Population: " + operationName(project, declared),
+                MembershipPattern pattern = MembershipPattern.of(clazz, project);
+                if (pattern == MembershipPattern.DATASOURCE) {
+                    yield section(clazz, PRODUCTION, "Population: " + MembershipPattern.describe(clazz, project),
                             STORED_CONFIGURATION);
                 }
                 if (clazz != null && project != null) {
-                    MembershipPattern pattern = MembershipPattern.of(clazz, project);
                     yield pattern == MembershipPattern.UNCONFIGURED
                             ? wikidataPopulation(clazz, "+ Configure population source",
                                     AVAILABLE_SLOT)

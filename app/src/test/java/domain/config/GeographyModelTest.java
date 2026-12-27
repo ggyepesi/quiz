@@ -16,6 +16,7 @@ import domain.build.SemanticConvergence;
 import domain.compile.rule.RuleTreeCompiler;
 import domain.compile.ProjectModelCompiler;
 import domain.compile.transform.EntityFieldTypeConstraints;
+import domain.compile.transform.ReferencedClassMembers;
 import domain.curation.ManualCuration;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.SourceBindingSlot;
@@ -57,6 +58,7 @@ import javax.swing.SwingUtilities;
 import java.awt.event.MouseEvent;
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -203,6 +205,19 @@ class GeographyModelTest {
             var declaration = OpenMapBinding.declaration(model, calls.getFirst().binding());
             assertEquals("Datasources", declaration.owner().importedFrom());
         }
+    }
+
+    @Test void landformsAdmittedByTheirDatasourceStayAsRootCardsWithoutIncomingLinks() throws Exception {
+        var model = load();
+        var landforms = List.of(item("Q20155858", "Hamada du Draa", "Desert"),
+                item("Q513", "Mount Everest", "Peak"), item("Q5451", "Himalayas", "MountainRange"));
+        var pool = new ArrayList<>(landforms);
+
+        var removed = ReferencedClassMembers.retainReachable(model, pool);
+
+        assertTrue(removed.isEmpty(), () -> "Removed acquired landforms: "
+                + removed.stream().map(WikidataDynamicObject::getDisplayName).toList());
+        assertEquals(landforms, ConstructInventory.of(model).memberRoots(pool));
     }
 
     @Test void selectedMountainFieldsLinkEverestAndTheHimalayasAfterReopen() throws Exception {

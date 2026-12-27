@@ -5,7 +5,6 @@ import domain.compile.CompiledClass;
 import domain.compile.CompiledProjectModel;
 import domain.compile.ProjectModelCompiler;
 import domain.config.BuildOperation;
-import domain.config.ClassConfigurationProjection;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
@@ -15,7 +14,6 @@ import domain.config.OwnedClassSemantics;
 import domain.config.PopulationSelection;
 import domain.config.Selection;
 import domain.datasource.graph.GraphDiscoveryConfiguration.PopulationOperation;
-import domain.datasource.wikidata.WikidataDatasourceProvider;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -152,10 +150,6 @@ public final class EffectiveClassExplanations {
             var source = declaration.transformationSource();
             return source == null || !source.configured() ? "Transformation incomplete"
                     : "Transformation from " + source.inputClassName();
-        }
-        var recipe = declaration.populationSource();
-        if (recipe != null && !WikidataDatasourceProvider.ID.equals(recipe.providerId())) {
-            return ClassConfigurationProjection.operationName(project, recipe);
         }
         if (pattern == MembershipPattern.REFERENCED) {
             var source = MembershipPattern.derivedFrom(declaration, project);
