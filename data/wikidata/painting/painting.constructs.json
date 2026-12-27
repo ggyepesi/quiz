@@ -1,0 +1,40 @@
+{
+  "version" : 1,
+  "constructs" : [ {
+    "declarationId" : "decl:40fad4ac-00b3-30df-8e09-4210372040cb",
+    "name" : "Painter",
+    "kind" : "CLASS",
+    "artifact" : "painting.snapshot.json"
+  }, {
+    "declarationId" : "decl:e50c3872-b5b6-30fd-bf17-5c36e8103e61",
+    "name" : "Painting",
+    "kind" : "CLASS",
+    "artifact" : "painting.snapshot.json"
+  }, {
+    "declarationId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0",
+    "name" : "Movement",
+    "kind" : "CLASS",
+    "artifact" : "painting.snapshot.json"
+  }, {
+    "declarationId" : "decl:ef3a3002-a838-36eb-b33a-43261587dc3a",
+    "name" : "Museum",
+    "kind" : "CLASS",
+    "artifact" : "painting.snapshot.json"
+  }, {
+    "declarationId" : "decl:3f4eb333-413e-45ea-8ada-5c8e94a0ea3b",
+    "name" : "Collection",
+    "kind" : "CLASS",
+    "artifact" : "painting.snapshot.json"
+  }, {
+    "declarationId" : "decl:8bc9f38d-d5bf-4c60-a752-7e70331b6613",
+    "name" : "Person",
+    "kind" : "CLASS",
+    "artifact" : "painting.snapshot.json"
+  }, {
+    "declarationId" : "decl:9bd23022-231c-30ce-b125-183ee2d31295",
+    "name" : "Name",
+    "kind" : "CLASS",
+    "artifact" : "painting.snapshot.json"
+  } ],
+  "snapshotSignature" : "model-v2:05ecec8ddda095a45f5ef4bc46de325940dbd4fb67bce48ee7df4e491e9054be"
+}

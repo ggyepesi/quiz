@@ -130,7 +130,7 @@ class RankBandWorkUnitTest {
             assertTrue(query.contains("VALUES ?root { wd:Q11424 wd:Q24869 }"), query);
             assertTrue(query.contains("LIMIT 20000"), query);
             assertFalse(query.contains("?rankMeasure < 40"), query);
-            assertTrue(query.endsWith("ORDER BY DESC(?rankMeasure) ?value\n"), query);
+            assertTrue(query.endsWith("ORDER BY DESC(?rankMeasure) ASC(STR(?value))\n"), query);
         }
     }
 

@@ -204,6 +204,9 @@ public class FieldSourcePanel extends JPanel {
     private FormRow allowedEntityValuesRow;
     private FormRow startingSubjectsRow;
     private FormRow relatedLimitRow;
+    private FormRow parentRankLimitsRow;
+    private final OrderedChoiceList<ParentRankLimit> parentRankLimits = new OrderedChoiceList<>(
+            true, java.util.function.UnaryOperator.identity(), ParentRankLimit::throughRank);
     private FormRow relatedRankingRow;
     private FormRow additionalRankedCandidatesRow;
     private final OrderedChoiceList<RelatedRankCriterion> relatedRanking = new OrderedChoiceList<>(
@@ -700,11 +703,16 @@ public class FieldSourcePanel extends JPanel {
         boolean relatedLookup = relatedObjects || sharedLookup;
         startingInstances.sharedLookup(sharedLookup);
         applicable(startingSubjectsRow, relatedLookup);
-        applicable(relatedLimitRow, relatedLookup && shapeBox.getSelectedItem() == FieldCardinality.COLLECTION);
+        boolean collection = shapeBox.getSelectedItem() == FieldCardinality.COLLECTION;
+        boolean rankedParents = owningClass != null && FieldSourceMapping.RANK_BY_SITELINKS.equals(
+                owningClass.effectiveInstanceMapping(projectModel).rankBy());
+        boolean hasRankLimits = !parentRankLimits.chosen().isEmpty();
+        applicable(parentRankLimitsRow, relatedObjects && collection && (rankedParents || hasRankLimits));
+        applicable(relatedLimitRow, relatedLookup && collection && !hasRankLimits);
         relatedLimit.setToolTipText(sharedLookup ? "Enter a positive limit for each starting instance."
                 : "Maximum results for each starting instance. Leave blank for no limit.");
-        applicable(relatedRankingRow, relatedLookup);
-        applicable(additionalRankedCandidatesRow, relatedLookup && ranksAdditionalCandidates());
+        applicable(relatedRankingRow, relatedLookup && !hasRankLimits);
+        applicable(additionalRankedCandidatesRow, relatedLookup && !hasRankLimits && ranksAdditionalCandidates());
         applicable(additionalRelationRow, relatedObjects);
         readsFrom.setEnabled(acquired);
         introductionProjection.setEditingEnabled(acquired);
@@ -788,6 +796,7 @@ public class FieldSourcePanel extends JPanel {
         allowsImportedSourceOverrides = allowsSiteEdits && !inspectingSavedField;
         EditableComponents.setEditable(this, editable);
         relatedRanking.setEditingEnabled(editable);
+        parentRankLimits.setEditingEnabled(editable);
         if (editable) refreshRecipeShapeAccess();
         refreshImportedSourceEditability();
         refreshDatasourceNavigation();
@@ -810,6 +819,7 @@ public class FieldSourcePanel extends JPanel {
         EditableComponents.setEditable(startingInstances, false);
         relatedLimit.setEditable(false);
         relatedRanking.setEditingEnabled(false);
+        parentRankLimits.setEditingEnabled(false);
         EditableComponents.setEditable(additionalRelationSettings, false);
         refreshStatementFieldControls();
         qualifierPidField.setEnabled(localSite && contextReadsOwnerClaim());
@@ -1245,6 +1255,7 @@ public class FieldSourcePanel extends JPanel {
                 m.includeRelatedSubclasses(), m.excludedTypeQids());
         var owner = ownerClass();
         relatedRanking.show(m.relatedRanking(), List.of());
+        parentRankLimits.show(m.parentRankLimits(), List.of());
         startingInstances.showTypeOrder(hasRankedType());
         showRankedCandidates(m.additionalRankedCandidates());
         var additional = m.additionalRelation();
@@ -2709,6 +2720,12 @@ public class FieldSourcePanel extends JPanel {
         startingSubjectsRow = FormRow.add(form, c, y++, "Starting instances:", startingInstances);
         relatedLimit.setName("field.source.relatedLimit");
         relatedLimitRow = FormRow.add(form, c, y++, "Limit per starting instance:", relatedLimit);
+        parentRankLimits.setName("field.source.parentRankLimits");
+        parentRankLimits.describe(band -> "Through rank " + band.throughRank() + " · up to " + band.limit());
+        parentRankLimits.chooseUsing("Add rank band…", this::addParentRankLimit);
+        parentRankLimits.onChange(this::refreshOwnedComponentControls);
+        parentRankLimitsRow = FormRow.add(form, c, y++,
+                "Limits by parent rank (rank related items by sitelinks):", parentRankLimits);
         relatedRanking.setName("field.source.relatedRanking");
         relatedRanking.describe(FieldSourcePanel::rankCriterionLabel);
         relatedRanking.chooseUsing("Add criterion…", this::chooseRankCriterion);
@@ -3562,6 +3579,8 @@ public class FieldSourcePanel extends JPanel {
         boolean sharedLookup = selectedRelatedLookup() != null;
         boolean relatedObjects = pk == FieldProductionKind.CHILD_OBJECTS && selectedSourceType() == FieldSourceType.SPARQL;
         boolean relatedLookup = relatedObjects || sharedLookup;
+        var bands = relatedObjects && definition.cardinality() == FieldCardinality.COLLECTION
+                ? parentRankLimits.chosen() : List.<ParentRankLimit>of();
         int limit = field.mapping().limit();
         var subjects = relatedLookup ? configuredStartingSubjects() : null;
         try {
@@ -3584,7 +3603,7 @@ public class FieldSourcePanel extends JPanel {
                 throw new IllegalArgumentException("A related-object lookup needs a list of related objects and starting instances.");
             }
             if (relatedLookup && (owner == null || !owner.isImported())) {
-                String entered = relatedLimit.getText().strip();
+                String entered = bands.isEmpty() ? relatedLimit.getText().strip() : "";
                 try {
                     limit = entered.isEmpty() ? 0 : Integer.parseInt(entered);
                     if (limit < 1 && (sharedLookup || !entered.isEmpty())) {
@@ -3667,11 +3686,13 @@ public class FieldSourcePanel extends JPanel {
             m.allowedTypeQids().addAll(startingInstances.commonTypes());
             m.excludedTypeQids().addAll(startingInstances.excludedTypes());
         }
-        if (relatedLookup) m.limit(limit);
+        if (relatedLookup && bands.isEmpty()) m.limit(limit);
         var ranks = relatedLookup ? relatedRanking.chosen() : List.<RelatedRankCriterion>of();
-        m.relatedRanking(ranks);
+        m.relatedRanking(bands.isEmpty() ? ranks : List.of());
+        m.parentRankLimits(bands);
         m.includeRelatedSubclasses(relatedObjects && startingInstances.includesSubclasses());
-        m.additionalRankedCandidates(!relatedLookup || !ranksAdditionalCandidates() ? "" : additionalRankedCandidates);
+        m.additionalRankedCandidates(!relatedLookup || !bands.isEmpty() || !ranksAdditionalCandidates()
+                ? "" : additionalRankedCandidates);
         boolean ownedComponent = pk == FieldProductionKind.OWNED_COMPONENT;
         boolean inverse = pk == FieldProductionKind.INVERT;
         boolean union = pk == FieldProductionKind.UNION;
@@ -4627,6 +4648,29 @@ public class FieldSourcePanel extends JPanel {
                 .map(key -> new SourceChoicePicker.Choice<>(key, rankCriterionLabel(key))).toList();
         SourceChoicePicker.choose(this, "Add ranking criterion", "Search criteria", choices,
                 "The criteria higher in Rank by take precedence.", null, null, relatedRanking::append);
+    }
+
+    private void addParentRankLimit() {
+        var existing = parentRankLimits.chosen();
+        int last = existing.isEmpty() ? 0 : existing.getLast().throughRank();
+        int previousLimit = existing.isEmpty() ? 25 : existing.getLast().limit();
+        var through = new JSpinner(new SpinnerNumberModel(last + 1, last + 1, Integer.MAX_VALUE, 1));
+        var limit = new JSpinner(new SpinnerNumberModel(previousLimit, 1, Integer.MAX_VALUE, 1));
+        var form = new JPanel(new GridLayout(0, 2, 6, 6));
+        form.add(new JLabel("Last parent rank in this band"));
+        form.add(through);
+        form.add(new JLabel("Maximum related items per parent"));
+        form.add(limit);
+        if (Dialogs.choose(this, "Add parent rank band", form, new String[] {"Add band", "Cancel"}, 1) == 0) {
+            try {
+                through.commitEdit();
+                limit.commitEdit();
+                parentRankLimits.append(new ParentRankLimit((int) through.getValue(), (int) limit.getValue()));
+            } catch (java.text.ParseException invalid) {
+                Dialogs.showMessage(this, "Enter positive whole numbers that continue the parent ranking.",
+                        "Invalid rank band", JOptionPane.WARNING_MESSAGE);
+            }
+        }
     }
 
     OrderedChoiceList<RelatedRankCriterion> relatedRankingEditor() { return relatedRanking; }

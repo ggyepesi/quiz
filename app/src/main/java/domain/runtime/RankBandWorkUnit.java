@@ -92,7 +92,12 @@ public final class RankBandWorkUnit implements WorkUnit<List<WikidataBinding>> {
     /** The exact query that will run, including the band's rank constraint. */
     @Override
     public String request() {
-        return RuleNodeQueryBuilder.valuesQuery(banded());
+        RuleNode constrained = banded();
+        if (constrained.rankBySitelinks() && !constrained.labelConfig().requireLabel()
+                && (!constrained.allSourceQids().isEmpty() || constrained.hasQualifiedMembership())) {
+            return RuleNodeQueryBuilder.membershipBackboneQueryNoLabel(constrained);
+        }
+        return RuleNodeQueryBuilder.valuesQuery(constrained);
     }
 
     @Override

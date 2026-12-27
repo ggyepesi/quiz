@@ -7,16 +7,23 @@ import objectview.plan.ScalarText;
  *
  * <p>Renders as "{amount} {unit}" (just the number when unit-less), but keeps
  * the numeric {@link #amount()} so it can sort/compare numerically. Wikidata's
- * truthy values drop the unit; the field declaration supplies it for display.
+ * truthy values drop the unit; in that case the field declaration can supply it for display.
  */
 public final class Quantity implements Comparable<Quantity> {
 
     private final double amount;
     private final String unit;   // symbol, e.g. "K"; "" when dimensionless
 
+    private final String unitId;
+
     public Quantity(double amount, String unit) {
+        this(amount, unit, "");
+    }
+
+    public Quantity(double amount, String unit, String unitId) {
         this.amount = amount;
         this.unit = unit == null ? "" : unit.trim();
+        this.unitId = unitId == null ? "" : unitId;
     }
 
     public double amount() {
@@ -25,6 +32,10 @@ public final class Quantity implements Comparable<Quantity> {
 
     public String unit() {
         return unit;
+    }
+
+    public String unitId() {
+        return unitId;
     }
 
     /** Present an acquired numeric literal using its field's configured unit. */
@@ -64,11 +75,12 @@ public final class Quantity implements Comparable<Quantity> {
     public boolean equals(Object o) {
         return o instanceof Quantity q
                 && Double.compare(q.amount, amount) == 0
-                && unit.equals(q.unit);
+                && unit.equals(q.unit)
+                && unitId.equals(q.unitId);
     }
 
     @Override
     public int hashCode() {
-        return Double.hashCode(amount) * 31 + unit.hashCode();
+        return java.util.Objects.hash(amount, unit, unitId);
     }
 }

@@ -248,6 +248,7 @@ public final class RuleTreeCompiler {
                             ? cap(field.name())
                             : field.entityClassName(),
                     decap(field.name()));
+            child.requireSitelink(m.requireSitelink());
 
             // The child's TYPE comes from the referenced class (applied below as
             // a membership filter), NOT from the parent — inheriting the parent's
@@ -261,7 +262,9 @@ public final class RuleTreeCompiler {
             child.additionalRankedCandidates(m.additionalRankedCandidates());
             addExcludedTypes(child, m.excludedTypeQids());
             child.direction(m.direction());
-            child.limit(!field.collection() && !m.relatedRanking().isEmpty() ? 1 : m.limit());
+            child.parentRankLimits(m.parentRankLimits());
+            int limit = !field.collection() && !m.relatedRanking().isEmpty() ? 1 : m.limit();
+            child.limit(m.parentRankLimits().stream().mapToInt(band -> band.limit()).max().orElse(limit));
             child.membershipQualifierCondition(m.qualifierCondition());
             m.allowedTypeQids().stream().map(RuleNode::cleanQid)
                     .filter(WikidataIds::isQid).forEach(child.allowedTypeQids()::add);
@@ -307,7 +310,10 @@ public final class RuleTreeCompiler {
                 // carry it onto the edge so children are restricted to notable
                 // entities too.
                 if (cm != null) {
-                    child.requireSitelink(cm.requireSitelink());
+                    child.requireSitelink(child.requireSitelink() || cm.requireSitelink());
+                    if (!child.parentRankLimits().isEmpty()) {
+                        child.labelConfig(new RuleLabelConfig(cm.requireLabel(), cm.labelLanguage()));
+                    }
                 }
 
                 visited.add(childClass.className());
@@ -548,6 +554,7 @@ public final class RuleTreeCompiler {
                             ? cap(field.name())
                             : field.configuredEntityClassName(),
                     decap(field.name()));
+            child.requireSitelink(m.requireSitelink());
 
             child.propertyPid(m.propertyPid());
             child.propertyLabel(m.propertyLabel());
@@ -556,7 +563,9 @@ public final class RuleTreeCompiler {
             child.additionalRankedCandidates(m.additionalRankedCandidates());
             addExcludedTypes(child, m.excludedTypeQids());
             child.direction(m.direction());
-            child.limit(!field.collection() && !m.relatedRanking().isEmpty() ? 1 : m.limit());
+            child.parentRankLimits(m.parentRankLimits());
+            int limit = !field.collection() && !m.relatedRanking().isEmpty() ? 1 : m.limit();
+            child.limit(m.parentRankLimits().stream().mapToInt(band -> band.limit()).max().orElse(limit));
             child.membershipQualifierCondition(m.qualifierCondition());
             m.allowedTypeQids().stream().map(RuleNode::cleanQid)
                     .filter(WikidataIds::isQid).forEach(child.allowedTypeQids()::add);
@@ -584,7 +593,10 @@ public final class RuleTreeCompiler {
                     child.membershipFilterIncludesDescendants(
                             childMembership.includeDescendants());
                 }
-                child.requireSitelink(cm.requireSitelink());
+                child.requireSitelink(child.requireSitelink() || cm.requireSitelink());
+                if (!child.parentRankLimits().isEmpty()) {
+                    child.labelConfig(new RuleLabelConfig(cm.requireLabel(), cm.labelLanguage()));
+                }
 
                 visited.add(childClass.className());
                 for (CompiledField cf : childClass.effectiveFields()) {

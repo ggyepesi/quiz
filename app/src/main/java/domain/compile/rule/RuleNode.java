@@ -5,6 +5,7 @@ import wikidata.WikidataIds;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import domain.config.AdditionalRelation;
 import domain.config.RelatedRankCriterion;
+import domain.config.ParentRankLimit;
 import domain.config.RuleDirection;
 import domain.compile.filter.WikidataValueFilter;
 
@@ -146,6 +147,7 @@ public class RuleNode {
         s.allowedTypeQids().addAll(allowedTypeQids);
         s.includeRelatedSubclasses(includeRelatedSubclasses);
         s.relatedRanking(relatedRanking);
+        s.parentRankLimits(parentRankLimits);
         s.additionalRankedCandidates(additionalRankedCandidates);
 
         valueFilters().forEach(s::addValueFilter);
@@ -364,6 +366,13 @@ public class RuleNode {
     public void includeRelatedSubclasses(boolean value) { includeRelatedSubclasses = value; }
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private List<RelatedRankCriterion> relatedRanking = List.of();
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private List<ParentRankLimit> parentRankLimits = List.of();
+
+    public List<ParentRankLimit> parentRankLimits() { return parentRankLimits; }
+    public void parentRankLimits(List<ParentRankLimit> bands) {
+        parentRankLimits = bands == null ? List.of() : List.copyOf(bands);
+    }
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private String additionalRankedCandidates = "";
     public List<RelatedRankCriterion> relatedRanking() { return relatedRanking; }

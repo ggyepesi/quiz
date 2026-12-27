@@ -42,7 +42,7 @@ public final class CommonsMedia {
         return filePathForName(fileName(filenameOrUrl));
     }
 
-    private static String filePathForName(String fileName) {
+    static String filePathForName(String fileName) {
         return "https://commons.wikimedia.org/wiki/Special:FilePath/"
                 + URLEncoder.encode(fileName, StandardCharsets.UTF_8)
                             .replace("+", "%20");
@@ -91,8 +91,14 @@ public final class CommonsMedia {
             String path = uri.getRawPath();
             if (path == null) return "";
             String filename;
-            if ("commons.wikimedia.org".equalsIgnoreCase(host) && path.startsWith("/wiki/Special:FilePath/")) {
-                filename = path.substring("/wiki/Special:FilePath/".length());
+            if ("commons.wikimedia.org".equalsIgnoreCase(host)) {
+                if (path.startsWith("/wiki/Special:FilePath/")) {
+                    filename = path.substring("/wiki/Special:FilePath/".length());
+                } else if (path.startsWith("/wiki/Special:Redirect/file/")) {
+                    filename = path.substring("/wiki/Special:Redirect/file/".length());
+                } else {
+                    return "";
+                }
             } else if (("upload.wikimedia.org".equalsIgnoreCase(host)
                     || "thumb.wikimedia.org".equalsIgnoreCase(host)) && path.startsWith("/wikipedia/commons/")) {
                 String[] parts = path.split("/");

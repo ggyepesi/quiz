@@ -1,11 +1,13 @@
 package domain.build;
 
+import aux.FlexibleDate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import domain.config.FieldCardinality;
 import domain.config.FieldSourceBindings;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
 import domain.config.ModelSourceExecutionPlan;
 import domain.datasource.Datasources;
 import domain.datasource.api.SourceBinding;
@@ -17,16 +19,23 @@ import domain.datasource.schema.FieldType;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.runtime.AcquiredFieldSource;
 import domain.runtime.GenerationLog;
+import domain.runtime.Quantity;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataDynamicObjectJsonStore;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import wikidata.WikidataBinding;
 import wikidata.WikidataSparqlClient;
 import wikidata.api.ApiHttpException;
 import wikidata.api.FactDemand;
+import wikidata.api.FakeWikidataApiClient;
 import wikidata.api.WikidataApiClient;
+import wikidata.api.WikidataApiClient.ApiStatement;
 import work.CancellationToken;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,6 +50,191 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WikidataComputedFieldAcquisitionTest {
+
+    @Test void movementStartUsesInceptionOnlyWhenStartTimeIsMissing(@TempDir Path temp) throws Exception {
+        var model = new GeneratedProjectModelStore().load(new File("../data/wikidata/painting/painting.model.json"));
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(model, Datasources.standard())
+                .fieldValues("Movement", "start");
+        var movements = List.of(movement("Q1"), movement("Q2"), movement("Q3"), movement("Q4"));
+        var api = new WikidataApiClient("test") {
+            @Override protected JsonNode getEntitiesBatch(List<String> qids, boolean withClaims)
+                    throws IOException {
+                assertEquals(List.of("Q1", "Q2", "Q3", "Q4"), qids);
+                assertTrue(withClaims);
+                return new ObjectMapper().readTree("""
+                        {"entities":{
+                          "Q1":{"id":"Q1","claims":{"P580":[%s],"P571":[%s]}},
+                          "Q2":{"id":"Q2","claims":{"P571":[%s]}},
+                          "Q3":{"id":"Q3","claims":{}},
+                          "Q4":{"id":"Q4","claims":{"P580":[
+                            {"id":"Q4$unknown","rank":"normal","mainsnak":{"snaktype":"somevalue"}}
+                          ],"P571":[%s]}}
+                        }}
+                        """.formatted(timeClaim("Q1$start", 1905), timeClaim("Q1$inception", 1900),
+                                timeClaim("Q2$inception", 1912), timeClaim("Q4$inception", 1918)));
+            }
+        };
+        var result = ExternalSourceAcquisition.apply(model, movements, plan,
+                StandardExternalSourceFamilies.services(null, api), GenerationLog.NOOP,
+                new CancellationToken(), ExternalSourceAcquisition.FailurePolicy.STRICT);
+        assertTrue(result.complete(), result.summary());
+        var snapshot = temp.resolve("movement.snapshot.json").toFile();
+        var store = new WikidataDynamicObjectJsonStore();
+        store.saveWithFieldGraph(movements, snapshot, model);
+        var reopened = store.load(snapshot);
+        assertEquals(FlexibleDate.parse("1905"), reopened.get(0).get("start"));
+        assertEquals(FlexibleDate.parse("1912"), reopened.get(1).get("start"));
+        assertEquals("P580", reopened.get(0).wikidataStatementSources().getFirst().property());
+        assertEquals("P571", reopened.get(1).wikidataStatementSources().getFirst().property());
+        assertEquals("Q2$inception", reopened.get(1).wikidataStatementSources().getFirst().statement());
+        assertNull(reopened.get(2).get("start"));
+        assertNull(reopened.get(3).get("start"));
+    }
+
+    @Test void deprecatedStartTimeStatementsAllowTheBestRankedInception() throws Exception {
+        var model = new GeneratedProjectModelStore().load(new File("../data/wikidata/painting/painting.model.json"));
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(model, Datasources.standard())
+                .fieldValues("Movement", "start");
+        var card = movement("Q5");
+        var api = new FakeWikidataApiClient()
+                .statement("Q5", "P580", new ApiStatement("Q5$oldStart", "+1905-00-00T00:00:00Z",
+                        Map.of(), "deprecated", List.of()))
+                .statement("Q5", "P571", new ApiStatement("Q5$inception", "+1908-00-00T00:00:00Z", Map.of()))
+                .statement("Q5", "P571", new ApiStatement("Q5$preferredInception", "+1912-00-00T00:00:00Z",
+                        Map.of(), "preferred", List.of()));
+
+        var result = ExternalSourceAcquisition.apply(model, List.of(card), plan,
+                StandardExternalSourceFamilies.services(null, api), GenerationLog.NOOP,
+                new CancellationToken(), ExternalSourceAcquisition.FailurePolicy.STRICT);
+
+        assertTrue(result.complete(), result.summary());
+        assertEquals(FlexibleDate.parse("1912"), card.get("start"));
+        var evidence = card.wikidataStatementSources();
+        assertEquals(1, evidence.size());
+        assertEquals("P571", evidence.getFirst().property());
+        assertEquals("Q5$preferredInception", evidence.getFirst().statement());
+    }
+
+    private static WikidataDynamicObject movement(String qid) {
+        var card = new WikidataDynamicObject(qid, "Movement " + qid);
+        card.type("Movement");
+        return card;
+    }
+
+    private static String timeClaim(String id, int year) {
+        return """
+                {"id":"%s","rank":"normal","mainsnak":{"snaktype":"value","datavalue":{
+                  "type":"time","value":{"time":"+%d-00-00T00:00:00Z","precision":9,
+                    "calendarmodel":"http://www.wikidata.org/entity/Q1985727"}}}}
+                """.formatted(id, year);
+    }
+
+    @Test void paintingDimensionsKeepTheUnitOfEachStatementAfterReopen(@TempDir Path temp) throws Exception {
+        var model = new GeneratedProjectModelStore().load(new File("../data/wikidata/painting/painting.model.json"));
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(model, Datasources.standard());
+        var first = new WikidataDynamicObject("Q12418", "Mona Lisa");
+        first.type("Painting");
+        first.captureFieldSource("height");
+        var second = new WikidataDynamicObject("Q2", "Second painting");
+        second.type("Painting");
+        var painter = new WikidataDynamicObject("Q762", "Leonardo da Vinci");
+        painter.type("Painter");
+        painter.put("works", List.of(first, second));
+        var pool = List.of(painter);
+
+        try (var client = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String sparql) {
+                assertTrue(sparql.contains("wikibase:BestRank"));
+                assertTrue(sparql.contains("wikibase:quantityAmount ?amount ; wikibase:quantityUnit ?unit"));
+                assertTrue(sparql.contains("?unit rdfs:label ?unitLabel . FILTER(LANG(?unitLabel) = 'en')"));
+                if (sparql.contains("psv:P2048")) {
+                    return List.of(measurement("Q12418", "77", "Q174728", "cm"),
+                            measurement("Q2", "30.5", "Q218593", "in"));
+                }
+                assertTrue(sparql.contains("psv:P2049"), sparql);
+                return List.of(new WikidataBinding(Map.of("entity", "http://www.wikidata.org/entity/Q12418",
+                        "amount", "53", "unit", "http://www.wikidata.org/entity/Q174728",
+                        "unitLabel", "centimetre")));
+            }
+        }) {
+            var fields = plan.fieldValues(List.of(new SourceExecutionPlan.Field("Painting", "height"),
+                    new SourceExecutionPlan.Field("Painting", "width")));
+            var result = ExternalSourceAcquisition.apply(model, pool, fields,
+                    StandardExternalSourceFamilies.services(client, null, null), GenerationLog.NOOP,
+                    new CancellationToken(), ExternalSourceAcquisition.FailurePolicy.STRICT);
+            assertTrue(result.complete(), result.summary());
+        }
+        assertEquals("P2048", first.capturedFieldSource().propertyId());
+
+        var store = new WikidataDynamicObjectJsonStore();
+        var snapshot = temp.resolve("painting.snapshot.json").toFile();
+        store.saveWithFieldGraph(pool, snapshot, model);
+        var works = (List<?>) store.load(snapshot).getFirst().get("works");
+        var monaLisa = (WikidataDynamicObject) works.getFirst();
+        var other = (WikidataDynamicObject) works.getLast();
+        assertEquals(new Quantity(77, "cm", "Q174728"), monaLisa.get("height"));
+        assertEquals(new Quantity(53, "centimetre", "Q174728"), monaLisa.get("width"));
+        assertEquals(new Quantity(30.5, "in", "Q218593"), other.get("height"));
+        assertNull(other.get("width"));
+    }
+
+    private static WikidataBinding measurement(String entity, String amount, String unit, String symbol) {
+        return new WikidataBinding(Map.of("entity", "http://www.wikidata.org/entity/" + entity,
+                "amount", amount, "unit", "http://www.wikidata.org/entity/" + unit, "symbol", symbol,
+                "unitLabel", "Unit label"));
+    }
+
+    @Test void computedFieldsReachRelatedCardsWithoutWritingToUnrelatedDependencies() throws Exception {
+        var model = datedQuantityModel();
+        var related = model.rootClass();
+        var root = new GeneratedClassModel("Region");
+        model.rootClass(root);
+        model.addClass(related);
+        var countries = root.addField("countries", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        countries.entityClassName(related.className());
+        for (var operation : List.of("entity-label", "description")) {
+            var field = related.addField(operation.equals("description") ? "summary" : "englishName",
+                    FieldType.STRING, FieldCardinality.SINGLE);
+            FieldSourceBindings.put(field, new SourceBinding(
+                    SourceBindingTarget.fieldValue(related.className(), field.name(),
+                            SourceBindingSlot.PRIMARY_FIELD_VALUE),
+                    new SourceRecipe("wikidata", operation, Map.of("language", "en"))));
+        }
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(model, Datasources.standard());
+        var parent = new WikidataDynamicObject("Q9", "Region");
+        parent.type("Region");
+        var child = country("Q1");
+        var unrelated = country("Q2");
+        parent.put("countries", List.of(child));
+        var api = new WikidataApiClient("test") {
+            @Override protected JsonNode getEntitiesBatch(List<String> qids, boolean withClaims)
+                    throws IOException {
+                assertEquals(List.of("Q1"), qids);
+                return new ObjectMapper().readTree("""
+                        {"entities":{"Q1":{"id":"Q1","labels":{"en":{"value":"Related country"}},
+                        "claims":{"P1082":[%s]}}}}
+                        """.formatted(quantityClaim(42, "normal", "2024")));
+            }
+        };
+        try (var client = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String sparql) {
+                assertTrue(sparql.contains("VALUES ?entity { wd:Q1 }"), sparql);
+                return List.of(new WikidataBinding(Map.of("entity", "http://www.wikidata.org/entity/Q1",
+                        "description", "A related card")));
+            }
+        }) {
+            var result = ExternalSourceAcquisition.applySelected(model, List.of(parent),
+                    List.of(parent, unrelated), plan, StandardExternalSourceFamilies.services(client, null, api),
+                    GenerationLog.NOOP, new CancellationToken());
+            assertTrue(result.complete(), result.summary());
+        }
+        assertEquals("Related country", child.get("englishName"));
+        assertEquals("A related card", child.get("summary"));
+        assertEquals(42L, child.get("population"));
+        assertNull(unrelated.get("englishName"));
+        assertNull(unrelated.get("summary"));
+        assertNull(unrelated.get("population"));
+    }
 
     @Test void theNewestDatedQuantityWinsWithinTheBestWikidataRank() throws Exception {
         var model = datedQuantityModel();

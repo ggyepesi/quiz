@@ -1176,6 +1176,10 @@ subjects from Person
   box: Methods
     label: static
     button: Wikidata.propertyValue(Item item, Property property, …)
+    label: static
+    button: Wikidata.quantityWithUnit(Item item, Property property)
+    label: static
+    button: Wikidata.dateWithFallback(Item item, Property property, Property fallbackProperty)
 
 == Datasources - Wikidata.propertyValue declaration ==
   button: ⇱ To window
@@ -1714,6 +1718,149 @@ subjects from Person
   button: capitals
   label: Found on:
   combo: 2 item(s)
+  button: Examples…
+  button: Re-fetch on next enrich
+  button: Apply field source
+
+== Limits by parent rank - Painter.works ==
+  box: Field settings
+  box: Field definition
+    label: Field name:
+    text: [works]
+    label: Holds:
+    combo: 9 item(s)
+    label: Of class:
+    combo: 9 item(s)
+      text: [Painting]
+    check: no class (keep label)
+    label: Count:
+    combo: 2 item(s)
+    label: Display:
+    combo: 4 item(s)
+    check: Hide by default
+  box: Collection chart
+    check: Show comparison chart
+  label: Load as:
+  combo: 12 item(s)
+  label: Reads
+  label: From:
+  button: Wikidata — Statement property ▾
+  label: Method
+  button: Wikidata.propertyValue(Item item, Property property, …)
+  label: Statement qualifier:
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  label: property ←
+  text: [P170]
+  label: creator
+  button: Choose…
+  label: Value language:
+  text: []
+  label: Only statements where:
+  label: qualifier
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  combo: 2 item(s)
+  ids: []
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
+  label: Additional relationship:
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  combo: 2 item(s)
+  label: Starting instances:
+  check: Use only these starting instances
+  label: Keep instances of
+  ids: [Q3305213]
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
+  check: Include subclasses of these types
+  label: Exclude instances of
+  ids: []
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
+  label: Limits by parent rank (rank related items by sitelinks):
+  piece: OrderedChoiceList
+    list: [Through rank 100 · up to 30, Through rank 500 · up to 25, Through rank 5000 · up to 20]
+    button: Add rank band…
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
+  label: Found on:
+  combo: 2 item(s)
+  button: Examples…
+  button: Re-fetch on next enrich
+  button: Apply field source
+
+== Wikidata method - Movement.start ==
+  box: Field settings
+  box: Field definition
+    label: Field name:
+    text: [start]
+    label: Holds:
+    combo: 9 item(s)
+    label: Of class:
+    combo: 9 item(s)
+      text: [(none)]
+    check: no class (keep label)  (disabled)
+    label: Count:
+    combo: 2 item(s)
+    label: Display:
+    combo: 4 item(s)
+    check: Hide by default
+  label: Load as:
+  combo: 12 item(s)
+  label: Reads
+  label: From:
+  button: Wikidata — Date with fallback ▾
+  label: Method
+  button: Wikidata.dateWithFallback(Item item, Property property, Property fallbackProperty)
+  label: Settings:
+  label: Primary property *:
+  text: [P580]
+  label: Fallback property *:
+  text: [P571]
+  label: Primary property: Read a date from this Wikidata property first. Fallback property: Read this date property only when the primary property has no non-deprecated statement.
+  label: Statement qualifier:
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  label: Value language:
+  text: []
+  label: Only statements where:
+  label: qualifier
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  combo: 2 item(s)
+  ids: []
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
+  label: Subject field:
+  combo: 3 item(s)
+  label: Match value field:
+  combo: 3 item(s)
+    text: []
   button: Examples…
   button: Re-fetch on next enrich
   button: Apply field source

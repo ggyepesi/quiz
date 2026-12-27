@@ -1,0 +1,4 @@
+# Painting — per-class counts, one row per save
+# counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
+2026-12-27T18:26:07	total=3267	Painting=2622	Collection=451	Movement=80	Name=50	Painter=50	Museum=20
+2026-12-27T20:26:40	total=18446	Painting=6932	Painter=5000	Name=4875	Collection=1143	Movement=473	Museum=48

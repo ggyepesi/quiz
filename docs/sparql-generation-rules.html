@@ -149,6 +149,10 @@ and a per-parent <code>LIMIT</code> is needed. A single batched (<code>VALUES</c
 query can't express a per-parent limit and pulls everything.</li>
 <li><strong>Why:</strong> per-parent constellation→stars is ~7–18s each; the batched form over
 all constellations' stars times out.</li>
+<li><strong>Limits by parent rank:</strong> for this configured lookup, batch candidate IDs and their
+sitelinks with <code>VALUES</code>, select each parent's slice in memory, then fetch the selected
+records' fields in batches. The query builder uses the same relationship and membership
+restrictions as the per-parent query.</li>
 <li><strong>Hook:</strong> <code>RuleTreeExtractor.loadEdgeBatched</code>.</li>
 </ul>
 <h2 id="r9--language-fallback-enmul-but-mul-is-overloaded">R9 — Language fallback <code>"en,mul"</code>, but <code>mul</code> is overloaded</h2>

@@ -11,14 +11,19 @@ import wikidata.WikidataBinding;
 import wikidata.WikidataIds;
 import wikidata.WikidataSparqlClient;
 import domain.runtime.GenerationLog;
+import domain.runtime.Quantity;
 import domain.runtime.AcquiredFieldSource;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataObjectGraph;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.RuleDirection;
+import domain.provenance.WikidataStatementSource;
+import wikidata.QualifierCondition;
 import wikidata.api.WikidataApiClient;
 import wikidata.api.WikidataApiClient.ApiEntity.ApiClaimValue;
+import wikidata.api.WikidataApiClient.ApiStatement;
 import work.CancellationToken;
 
 import java.io.IOException;
@@ -31,9 +36,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Loads exact labels, dated numeric values and Wikidata counts for identified instances. */
+/** Loads exact labels, quantities and counts for identified Wikidata instances. */
 public final class WikidataComputedFieldAcquisition {
     private static final int BATCH = 50;
+    private static final String UNITLESS_QUANTITY = "Q199";
 
     private WikidataComputedFieldAcquisition() { }
 
@@ -62,6 +68,8 @@ public final class WikidataComputedFieldAcquisition {
         int values = 0;
         List<Exception> failures = new ArrayList<>();
         List<LabelField> labels = new ArrayList<>();
+        var targetObjects = WikidataObjectGraph.reachable(pool);
+        List<WikidataDynamicObject> dependencyObjects = null;
         for (GeneratedClassModel owner : model.classes()) {
             for (SourceExecutionPlan.Step step : plan.steps(BindingScope.FIELD_VALUE)) {
                 if (!owner.className().equals(step.target().className())) continue;
@@ -69,7 +77,7 @@ public final class WikidataComputedFieldAcquisition {
                         step.prepared().configuration(
                                 WikidataDatasourceProvider.ComputedFieldSpec.class);
                 if (spec == null || step.target().fieldPath().contains(".")) continue;
-                var targets = targets(model, pool, owner, step.target());
+                var targets = targets(model, targetObjects, owner, step.target());
                 if (targets.isEmpty()) continue;
                 GeneratedFieldModel field = owner.fields().stream()
                         .filter(candidate -> candidate != null
@@ -80,8 +88,11 @@ public final class WikidataComputedFieldAcquisition {
                     labels.add(new LabelField(field.name(), spec, targets));
                     continue;
                 }
-                boolean datedQuantity = spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.LATEST_QUANTITY;
-                if (client == null && !datedQuantity) {
+                boolean readsClaims = switch (spec.kind()) {
+                    case LATEST_QUANTITY, DATE_WITH_FALLBACK -> true;
+                    default -> false;
+                };
+                if (client == null && !readsClaims) {
                     sink.message("Skipped " + owner.className() + "." + field.name()
                             + ": no Wikidata SPARQL client.\n");
                     continue;
@@ -89,17 +100,19 @@ public final class WikidataComputedFieldAcquisition {
                 fields++;
                 try {
                     var token = cancellation == null ? new CancellationToken() : cancellation;
+                    if (readsClaims && step.target().slot() == SourceBindingSlot.FALLBACK_FIELD_VALUE) {
+                        targets.values().removeIf(target -> target.get(field.name()) != null);
+                    }
                     int merged = switch (spec.kind()) {
-                        case LATEST_QUANTITY -> {
-                            if (step.target().slot() == SourceBindingSlot.FALLBACK_FIELD_VALUE) {
-                                targets.values().removeIf(target -> target.get(field.name()) != null);
+                        case LATEST_QUANTITY -> loadDatedQuantities(targets, field.name(), spec, api, sink, token);
+                        case DATE_WITH_FALLBACK -> loadDatesWithFallback(targets, field.name(), spec, api, sink, token);
+                        case INHERITED_INCOMING_RELATION -> {
+                            if (dependencyObjects == null) {
+                                dependencyObjects = WikidataObjectGraph.reachable(dependencies);
                             }
-                            yield loadDatedQuantities(targets, field.name(), spec, api, sink, token);
+                            var dependencyIds = targets(model, dependencyObjects, owner, step.target()).keySet();
+                            yield loadInherited(targets, List.copyOf(dependencyIds), field, spec, client, sink, token);
                         }
-                        case INHERITED_INCOMING_RELATION -> loadInherited(targets,
-                                List.copyOf((dependencies == pool ? targets
-                                        : targets(model, dependencies, owner, step.target())).keySet()),
-                                field, spec, client, sink, token);
                         default -> load(targets, field, spec, client, sink, token);
                     };
                     values += merged;
@@ -180,6 +193,66 @@ public final class WikidataComputedFieldAcquisition {
         return answer != null && (answer.missing() || answer.exactLabels() != null);
     }
 
+    private static int loadDatesWithFallback(Map<String, WikidataDynamicObject> targets, String field,
+            WikidataDatasourceProvider.ComputedFieldSpec source, WikidataApiClient api,
+            GenerationLog log, CancellationToken cancellation) throws Exception {
+        if (targets.isEmpty()) return 0;
+        if (api == null) throw new IOException("Dates with fallback require the Wikidata entity API");
+        cancellation.throwIfCancelled();
+        String primary = source.propertyPid();
+        String fallback = source.fallbackPropertyPid();
+        WikidataApiClient.PartialStatements answer;
+        try (GenerationLog.Group group = log.group("Read " + field + " (" + primary
+                + ", fallback " + fallback + ") for " + targets.size() + " entities")) {
+            answer = api.getStatementsByPropertyPartial(List.copyOf(targets.keySet()),
+                    List.of(primary, fallback), group.batchSink(),
+                    WikidataApiClient.StatementBatchCommitter.NONE, WikidataApiClient.StatementDetail.RANKED);
+        }
+        Set<String> unavailable = Set.copyOf(answer.unavailableQids());
+        var primaryStatements = answer.statements().getOrDefault(primary, Map.of());
+        var fallbackStatements = answer.statements().getOrDefault(fallback, Map.of());
+        var unresolvedCalendars = new java.util.TreeSet<String>();
+        int filled = 0;
+        for (var entry : targets.entrySet()) {
+            cancellation.throwIfCancelled();
+            String qid = entry.getKey();
+            var target = entry.getValue();
+            if (unavailable.contains(qid)) {
+                target.recordFieldAnswer(field, false);
+                continue;
+            }
+            String property = primary;
+            var statements = QualifierCondition.select(primaryStatements.get(qid), null,
+                    ApiStatement::rank, ApiStatement::qualifiers);
+            if (statements.isEmpty()) {
+                property = fallback;
+                statements = QualifierCondition.select(fallbackStatements.get(qid), null,
+                        ApiStatement::rank, ApiStatement::qualifiers);
+            }
+            target.recordFieldAnswer(field, true);
+            target.remove(field);
+            target.recordFieldSource(field, null);
+            for (var statement : statements) {
+                FlexibleDate date = CalendarModelCodec.readTimeReporting(statement.value(), unresolvedCalendars::add);
+                if (date == null) continue;
+                target.put(field, date);
+                AcquiredFieldSource.wikidata(target, field, property, "", RuleDirection.ROOT_TO_ITEM.name());
+                target.addWikidataStatementSource(new WikidataStatementSource(statement.id(), qid, property,
+                        statement.value(), date.format(), statement.rank(), Map.of(), List.of()));
+                filled++;
+                break;
+            }
+        }
+        if (!unresolvedCalendars.isEmpty()) {
+            log.message(field + " has dates with unsupported Wikidata calendars: " + unresolvedCalendars + "\n");
+        }
+        if (!unavailable.isEmpty()) {
+            throw new IOException("Wikidata could not supply " + field + " for "
+                    + String.join(", ", answer.unavailableQids()));
+        }
+        return filled;
+    }
+
     private static int loadDatedQuantities(Map<String, WikidataDynamicObject> targets, String field,
             WikidataDatasourceProvider.ComputedFieldSpec source, WikidataApiClient api,
             GenerationLog log, CancellationToken cancellation) throws Exception {
@@ -240,10 +313,13 @@ public final class WikidataComputedFieldAcquisition {
             return false;
         }
         target.put(field, value);
-        boolean datedQuantity = source.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.LATEST_QUANTITY;
+        boolean statementValue = switch (source.kind()) {
+            case LATEST_QUANTITY, QUANTITY_WITH_UNIT -> true;
+            default -> false;
+        };
         AcquiredFieldSource.wikidata(target, field, source.propertyPid(),
-                datedQuantity ? "" : source.kind().name(),
-                datedQuantity ? RuleDirection.ROOT_TO_ITEM.name() : source.language());
+                statementValue ? "" : source.kind().name(),
+                statementValue ? RuleDirection.ROOT_TO_ITEM.name() : source.language());
         return true;
     }
 
@@ -434,11 +510,19 @@ public final class WikidataComputedFieldAcquisition {
 
             @Override public Map<String, Object> execute() throws Exception {
                 Map<String, Object> result = new LinkedHashMap<>();
+                boolean quantityWithUnit =
+                        spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.QUANTITY_WITH_UNIT;
+                if (quantityWithUnit) qids.forEach(qid -> result.put(qid, null));
                 for (WikidataBinding row : client.query(query(qids, spec))) {
                     String qid = qidFromUri(row.value("entity"));
                     if (qid == null) continue;
                     if (spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.DESCRIPTION) {
                         result.put(qid, row.value("description"));
+                        continue;
+                    }
+                    if (quantityWithUnit) {
+                        Quantity quantity = measuredQuantity(row);
+                        if (quantity != null) result.putIfAbsent(qid, quantity);
                         continue;
                     }
                     String count = row.value("count");
@@ -475,9 +559,28 @@ public final class WikidataComputedFieldAcquisition {
                     + " } OPTIONAL { ?entity schema:description ?description . "
                     + "FILTER(LANG(?description) = \"" + spec.language() + "\") } }";
         }
+        if (spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.QUANTITY_WITH_UNIT) {
+            return "SELECT ?entity ?statement ?amount ?unit ?symbol ?unitLabel WHERE { VALUES ?entity { " + values
+                    + " } ?entity p:" + spec.propertyPid() + " ?statement . "
+                    + "?statement a wikibase:BestRank ; psv:" + spec.propertyPid() + " ?measurement . "
+                    + "?measurement wikibase:quantityAmount ?amount ; wikibase:quantityUnit ?unit . "
+                    + "OPTIONAL { ?unit wdt:P5061 ?symbol . FILTER(LANG(?symbol) IN ('en', 'mul')) } "
+                    + "OPTIONAL { ?unit rdfs:label ?unitLabel . FILTER(LANG(?unitLabel) = 'en') } "
+                    + "} ORDER BY ?entity ?statement STR(?symbol)";
+        }
         return "SELECT ?entity (COUNT(DISTINCT ?source) AS ?count) WHERE { VALUES ?entity { "
                 + values + " } OPTIONAL { ?source wdt:" + spec.propertyPid() + " "
                 + "?entity . } } GROUP BY ?entity";
+    }
+
+    private static Quantity measuredQuantity(WikidataBinding row) {
+        String amount = row.value("amount");
+        String unitId = qidFromUri(row.value("unit"));
+        if (amount == null || unitId == null) return null;
+        if (UNITLESS_QUANTITY.equals(unitId)) return new Quantity(Double.parseDouble(amount), "", unitId);
+        String unit = row.value("symbol");
+        if (unit == null || unit.isBlank()) unit = row.value("unitLabel");
+        return new Quantity(Double.parseDouble(amount), unit == null || unit.isBlank() ? unitId : unit, unitId);
     }
 
     private static Map<String, WikidataDynamicObject> targets(GeneratedProjectModel model,
@@ -487,7 +590,7 @@ public final class WikidataComputedFieldAcquisition {
         for (WikidataDynamicObject object : pool) {
             if (object != null && WikidataIds.isQid(object.qid())
                     && FieldSourceTargeting.applies(model, object, owner, target)) {
-                result.put(object.qid(), object);
+                result.putIfAbsent(object.qid(), object);
             }
         }
         return result;

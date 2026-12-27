@@ -14,6 +14,7 @@ import wikidata.query.WikidataQueryBuilder;
 import wikidata.query.LabelService;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -540,7 +541,12 @@ public final class RuleNodeQueryBuilder {
         if (indexedSitelinkBand) {
             // The caller can truncate the union of rank bands. Keep that truncation in
             // rank order even after the label service has supplied the bounded captions.
-            return prefix + namedSubqueryOrdered(q.build(), outer, memberRankOrder(node) + " ?value");
+            return prefix + namedSubqueryOrdered(q.build(), outer,
+                    memberRankOrder(node) + " ASC(STR(?value))");
+        }
+        if (node.rankBySitelinks() && node.hasRankBand()) {
+            return prefix + namedSubqueryOrdered(q.build(), outer,
+                    ordering("?sitelinkCount", node.rankDescending()) + " ASC(STR(?value))");
         }
         // Don't ORDER BY a SERVICE-resolved label: sorting forces WDQS to resolve
         // ALL of the (~11k for P1411 nominees) labels and materialise before
@@ -872,6 +878,33 @@ public final class RuleNodeQueryBuilder {
         q.serviceLabel(labelLanguage(node));
 
         return q.build();
+    }
+
+    /** Identities and scores only. Limits belong to each parent, so the caller
+     * selects its ranked slice before fetching any of the children's fields. */
+    public static String rankedRelatedCandidatesBatch(RuleNode node, List<String> parentQids,
+            Collection<String> membershipTypes, Collection<String> allowedTypes) {
+        var query = new WikidataQueryBuilder().select("parent", "value", "sitelinks");
+        query.rawWhere("hint:Query hint:optimizer \"None\" .");
+        query.valuesQids("parent", parentQids);
+        appendRelatedCandidates(query, node, RuleNode.cleanPid(node.propertyPid()), "?parent", false);
+        if (node.membershipFilterIncludesDescendants() && !membershipTypes.isEmpty()) {
+            appendMembershipTypes(query, node, membershipTypes);
+        } else {
+            appendMembershipFilter(query, node);
+        }
+        appendPredicateObjectFilters(query, node, allowedTypes);
+        appendSitelinkRequirement(query, node);
+        appendAllowedQids(query, node);
+        appendExcludedQids(query, node);
+        appendMembershipConstraints(query, node);
+        appendValueFilterPatterns(query, node);
+        if (node.labelConfig() != null && node.labelConfig().requireLabel()) {
+            query.rawWhere("FILTER EXISTS { ?value rdfs:label ?valueLabel_s . "
+                    + LabelService.labelFilter("valueLabel_s", labelLanguage(node)) + " }");
+        }
+        query.optionalTriple("?value", "wikibase:sitelinks", "?sitelinks");
+        return query.build();
     }
 
     public static String batchedValuesQuery(
@@ -1395,11 +1428,12 @@ public final class RuleNodeQueryBuilder {
             // The input has one count per item. DISTINCT removes duplicates from
             // matching several membership targets without aggregating the count.
             q.select("rankMeasure");
-            q.orderByRaw(memberRankOrder(node)).orderBy("value").limit(node.limit());
+            q.orderByRaw(memberRankOrder(node)).orderByRaw("ASC(STR(?value))").limit(node.limit());
             return true;
         }
         if (node.rankBySitelinks()) {
             q.rawWhere("?value wikibase:sitelinks ?rankMeasure .");
+            if (node.hasRankBand()) q.selectRaw("(MAX(?rankMeasure) AS ?sitelinkCount)");
         } else {
             q.rawWhere("OPTIONAL { " + RuleIncludedFieldSparql.valuePattern(
                     node.rankPropertyPid(), RuleDirection.ROOT_TO_ITEM,
@@ -1407,6 +1441,7 @@ public final class RuleNodeQueryBuilder {
         }
         appendRankBand(q, node);
         q.orderByRaw((node.rankDescending() ? "DESC" : "ASC") + "(MAX(?rankMeasure))");
+        if (node.rankBySitelinks()) q.orderByRaw("ASC(STR(?value))");
         q.groupByNonAggregateSelects();
         q.limit(node.limit());
         return true;

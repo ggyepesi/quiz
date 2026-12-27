@@ -895,7 +895,8 @@ public final class GeneratedProjectModelValidator {
             var mapping = field.mapping();
             String candidates = mapping.additionalRankedCandidates();
             var ranking = mapping.relatedRanking();
-            if (ranking.isEmpty() && candidates.isBlank()) continue;
+            var bands = mapping.parentRankLimits();
+            if (ranking.isEmpty() && candidates.isBlank() && bands.isEmpty()) continue;
 
             String where = path(owner, field);
             var targetClass = project.findClass(field.entityClassName());
@@ -903,9 +904,30 @@ public final class GeneratedProjectModelValidator {
             boolean relatedField = field.type() == FieldType.ENTITY && field.cardinality() != FieldCardinality.MAP
                     && mapping.productionKind() == FieldProductionKind.CHILD_OBJECTS
                     && (mapping.sourceType() == FieldSourceType.SPARQL || namedLookup)
-                    && !owner.reifiesStatements() && targetClass != null && mapping.limit() > 0;
+                    && !owner.reifiesStatements() && targetClass != null;
+            if (!bands.isEmpty()) {
+                var parentSource = owner.effectiveInstanceMapping(project);
+                if (!relatedField || !field.collection() || namedLookup
+                        || !ranking.isEmpty() || !candidates.isBlank()
+                        || !FieldSourceMapping.RANK_BY_SITELINKS.equals(parentSource.rankBy())
+                        || !parentSource.rankDescending() || owner.populationSource() == null) {
+                    problems.add(Problem.error(where, "Limits by parent rank need a Wikidata related-object collection "
+                            + "on a population ranked by descending sitelinks. They rank related items by sitelinks."));
+                }
+                int previousRank = 0;
+                for (var band : bands) {
+                    if (band.throughRank() <= previousRank) {
+                        problems.add(Problem.error(where, "The last rank of each band must increase."));
+                        break;
+                    }
+                    previousRank = band.throughRank();
+                }
+                if (previousRank < parentSource.limit()) {
+                    problems.add(Problem.error(where, "The bands must cover the parent population limit."));
+                }
+            }
             if (!ranking.isEmpty()) {
-                if (!relatedField) {
+                if (!relatedField || mapping.limit() <= 0) {
                     problems.add(Problem.error(where, "Rank by needs a related-object field with a positive limit."));
                 }
                 var seen = new HashSet<List<String>>();

@@ -9,6 +9,7 @@ import domain.runtime.WikidataDynamicObject;
 import wikidata.query.template.rule.RuleIncludedFieldSparql;
 import wikidata.api.WikidataApiClient;
 import domain.config.RuleDirection;
+import domain.config.ParentRankLimit;
 import wikidata.query.template.rule.RuleNodeQueryBuilder;
 import wikidata.query.template.rule.RuleNodeQueryBuilder.RankedRead;
 import domain.config.RelatedRankCriterion;
@@ -25,6 +26,7 @@ import domain.compile.filter.WikidataValueFilter;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -54,6 +56,7 @@ public class RuleTreeExtractor {
     private final WikidataObjectRegistry registry;
 
     private static final int BATCH_SIZE = 50;
+    private static final int RANKED_RELATED_BATCH_SIZE = 10;
     // Where the open top band starts. Bands below it halve down to zero, so this only
     // sets how finely the notable tail is cut, not what is covered.
     private static final long TOP_RANK_BAND = 64;
@@ -243,8 +246,9 @@ public class RuleTreeExtractor {
         System.out.println("Inlined fields: " + inlinedFields.size());
         List<WikidataDynamicObject> roots;
 
-        List<RuleIncludedField> membershipTargets = membershipFields(rootNode, !inlinedFields.isEmpty());
-        if (!inlinedFields.isEmpty() || !membershipTargets.isEmpty()) {
+        List<RuleIncludedField> membershipTargets = needsRankedParents(rootNode)
+                ? List.of() : membershipFields(rootNode, !inlinedFields.isEmpty());
+        if (!inlinedFields.isEmpty() || !membershipTargets.isEmpty() || needsRankedParents(rootNode)) {
             // Stage 1 – Membership backbone.
             //
             // Logical operation:
@@ -335,8 +339,8 @@ public class RuleTreeExtractor {
 
             // Scalar/media fields still need a query, but bounded by the members the
             // backbone already found rather than re-scanning the class.
-            List<WikidataDynamicObject> enriched =
-                    captureResidualFields(enrichNode, rootNode, members, progress);
+            List<WikidataDynamicObject> enriched = enrichNode == rootNode ? List.of()
+                    : captureResidualFields(enrichNode, members, progress);
 
             // Union by qid (both paths share registry instances). Enrichment errors
             // propagate before this point, so an incomplete field set is never
@@ -408,10 +412,11 @@ public class RuleTreeExtractor {
         // Mirror load(): every direct entity-list field is captured over the bounded
         // member set; a large fixed multi-QID membership can additionally capture
         // an equivalent target field from the backbone itself.
-        boolean largeMembership =
-                rootNode.additionalSourceQids().size() > membershipTargetBatchSize;
-        List<RuleIncludedField> membershipTargets = membershipFields(rootNode, !inlinedFields.isEmpty());
-        boolean useBackbone = !inlinedFields.isEmpty() || !membershipTargets.isEmpty();
+        boolean largeMembership = !needsRankedParents(rootNode)
+                && rootNode.additionalSourceQids().size() > membershipTargetBatchSize;
+        List<RuleIncludedField> membershipTargets = needsRankedParents(rootNode)
+                ? List.of() : membershipFields(rootNode, !inlinedFields.isEmpty());
+        boolean useBackbone = !inlinedFields.isEmpty() || !membershipTargets.isEmpty() || needsRankedParents(rootNode);
 
         if (useBackbone && largeMembership) {
             // Stage 1 – show the actual physical membership queries that load()
@@ -539,6 +544,16 @@ public class RuleTreeExtractor {
                                 + " for edge \"" + edge.fieldName() + "\":\n"
                                 + RuleNodeQueryBuilder.descendantTypesQuery(type)));
             }
+            if (!child.parentRankLimits().isEmpty()) {
+                var batch = RuleNodeQueryBuilder.rankedRelatedCandidatesBatch(
+                        child.backboneCopy(child.limit()), List.of("Q0"), types, child.allowedTypeQids());
+                queries.add("# Discover related IDs and sitelinks for edge \"" + edge.fieldName()
+                        + "\" in batches. Apply the limits by parent rank, then load the selected details.\n"
+                        + batch.replace("wd:Q0", "/* parent QIDs */"));
+                appendChildPreviewQueries(queries, child, complexEdges(child),
+                        remainingDepth - 1, "?each_" + child.itemVar());
+                continue;
+            }
             for (String parentQid : parentQids) {
                 var allowed = edge.allowedTypesForSubject(parentQid);
                 boolean ranked = child.ranksTypeFirst() && !allowed.isEmpty();
@@ -658,6 +673,9 @@ public class RuleTreeExtractor {
         // from an object another class run already put in the shared pool.
         Set<String> pooledBefore = registry.qids();
 
+        if (needsRankedParents(rootNode) && !explicitMembers(rootNode)) {
+            return new MembershipBackbone(runBandedBackbone(rootNode, pooledBefore, progress), new LinkedHashMap<>());
+        }
         List<String> targets = new ArrayList<>(rootNode.additionalSourceQids());
         if (targets.size() <= membershipTargetBatchSize) {
             if (!targetFields.isEmpty()) {
@@ -672,6 +690,7 @@ public class RuleTreeExtractor {
             // what exceeds the endpoint's ceiling, and the ranking measure is the only
             // per-entity quantity available before the members are known.
             List<WikidataDynamicObject> members = rootNode.hasRank()
+                    && !(needsRankedParents(rootNode) && explicitMembers(rootNode))
                     ? runBandedBackbone(rootNode, pooledBefore, progress)
                     : runSingleBackbone(rootNode, progress);
             return new MembershipBackbone(members, new LinkedHashMap<>());
@@ -974,12 +993,16 @@ public class RuleTreeExtractor {
 
     /** The executor every batched stage runs on. */
     private batch.BatchExecutor<List<WikidataBinding>> executor(GenerationLog progress) {
+        return executor(progress, 1);
+    }
+
+    private batch.BatchExecutor<List<WikidataBinding>> executor(GenerationLog progress, int parallelism) {
         return new batch.BatchExecutor<>(
                 batchPolicy,
                 progress.batchProgress(),
                 wikidata.WikidataBatchFailureClassifier.INSTANCE,
                 cancellation,
-                batch.BatchCheckpointStore.NONE);
+                batch.BatchCheckpointStore.NONE, parallelism);
     }
 
     /**
@@ -999,11 +1022,10 @@ public class RuleTreeExtractor {
      */
     private List<WikidataDynamicObject> captureResidualFields(
             RuleNode enrichNode,
-            RuleNode rootNode,
             List<WikidataDynamicObject> members,
             GenerationLog progress) throws Exception {
 
-        if (enrichNode == rootNode || enrichNode.includedFields().isEmpty()) {
+        if (enrichNode.includedFields().isEmpty()) {
             return new ArrayList<>();
         }
 
@@ -1179,7 +1201,9 @@ public class RuleTreeExtractor {
             for (RuleIncludedField f : outgoingFields) {
                 String pid = RuleNode.cleanPid(f.propertyPid());
                 for (String raw : e.valuesWhere(pid, f.qualifierCondition())) {
-                    member.merge(f.fieldName(), toFieldValue(f, raw, null));
+                    Object value = toFieldValue(f, raw, null);
+                    member.merge(f.fieldName(), value instanceof String text
+                            ? wikidata.MonolingualTextCodec.text(text) : value);
                     any = true;
                 }
                 // The source SAID this field is unknown / none rather than staying
@@ -1373,7 +1397,7 @@ public class RuleTreeExtractor {
             List<Future<EdgeResult>> futures = new ArrayList<>();
             for (RuleEdge edge : edges)
                 futures.add(pool.submit(
-                        () -> loadEdgeBatched(edge, parentNode.name(), parentObjects, progress)));
+                        () -> loadEdgeBatched(edge, parentNode, parentObjects, progress)));
 
             for (Future<EdgeResult> future : futures) {
                 EdgeResult result = future.get();
@@ -1456,34 +1480,127 @@ public class RuleTreeExtractor {
         }
     }
 
+    private static boolean needsRankedParents(RuleNode parent) {
+        return parent.edges().stream().anyMatch(edge -> !edge.childNode().parentRankLimits().isEmpty());
+    }
+
+    private static boolean explicitMembers(RuleNode parent) {
+        return !parent.includedQids().isEmpty() && parent.sourceQid().isBlank()
+                && parent.additionalSourceQids().isEmpty() && !parent.hasQualifiedMembership();
+    }
+
     private EdgeResult loadEdgeBatched(
             RuleEdge edge,
-            String parentClass,
+            RuleNode parentNode,
             List<WikidataDynamicObject> parentObjects,
             GenerationLog progress) throws Exception {
+        RuleNode child = edge.childNode();
+        boolean rankedBatch = !child.parentRankLimits().isEmpty();
+        boolean additionalMembers = rankedBatch && explicitMembers(parentNode);
         Map<String, String> parents = new LinkedHashMap<>();
         for (WikidataDynamicObject parent : parentObjects) {
-            if (parent != null && WikidataIds.isQid(parent.qid()) && edge.readsSubject(parent.qid())) {
+            if (parent != null && WikidataIds.isQid(parent.qid()) && edge.readsSubject(parent.qid())
+                    && (!additionalMembers || parent.get(edge.fieldName()) == null)) {
                 parents.putIfAbsent(parent.qid(), parent.getDisplayName());
             }
         }
         if (parents.isEmpty()) return new EdgeResult(edge, Map.of());
         String field = edge.fieldName();
-        int limit = edge.childNode().limit();
+        int limit = child.limit();
         List<RuleIncludedField> outgoing = edgeOutgoingFields(edge);
         try (GenerationLog.Group group = progress.group(field + " for " + parents.size()
-                + " " + parentClass + " instances"
+                + " " + parentNode.name() + " instances"
                 + (limit > 0 ? " · up to " + limit + " each" : ""))) {
             reportEdgeProgress(group, 0, parents.size(), 0, 0);
-            EdgeResult result = loadEdgeQueries(parentClass, edge, parents, outgoing, group);
-            if (!outgoing.isEmpty()) {
-                List<WikidataDynamicObject> children = result.childrenByParent.values().stream()
+            EdgeResult result = rankedBatch
+                    ? loadRankedEdgeBatches(edge, parentNode, parents, parentObjects, group)
+                    : loadEdgeQueries(parentNode.name(), edge, parents, outgoing, group);
+            if (rankedBatch || !outgoing.isEmpty()) {
+                var children = result.childrenByParent.values().stream()
                         .flatMap(childrenByQid -> childrenByQid.values().stream())
                         .distinct().toList();
                 captureOutgoingFieldsViaApi(children, outgoing, group, List.of());
+                if (rankedBatch) {
+                    var remainingFields = edgeQueryNode(child, outgoing);
+                    captureResidualFields(remainingFields, children, group);
+                }
             }
             return result;
         }
+    }
+
+    private EdgeResult loadRankedEdgeBatches(RuleEdge edge, RuleNode parentNode,
+            Map<String, String> parents, List<WikidataDynamicObject> rankedParents,
+            GenerationLog.Group progress) throws Exception {
+        boolean additionalMembers = explicitMembers(parentNode);
+        if (!additionalMembers && (!parentNode.rankBySitelinks() || !parentNode.rankDescending())) {
+            throw new IllegalArgumentException("Limits by parent rank need parents ranked by descending sitelinks.");
+        }
+        RuleNode child = edge.childNode();
+        var limits = new LinkedHashMap<String, Integer>();
+        if (additionalMembers) {
+            int limit = child.parentRankLimits().getLast().limit();
+            parents.keySet().forEach(qid -> limits.put(qid, limit));
+        } else {
+            int rank = 0;
+            for (var parent : rankedParents) {
+                rank++;
+                if (parents.containsKey(parent.qid())) {
+                    limits.putIfAbsent(parent.qid(), ParentRankLimit.limitAt(child.parentRankLimits(), rank));
+                }
+            }
+        }
+        var membershipTypes = membershipTypes(child, progress);
+        var parentGroups = new LinkedHashMap<Set<String>, List<String>>();
+        for (var parent : parents.keySet()) {
+            var allowedTypes = new LinkedHashSet<>(edge.allowedTypesForSubject(parent));
+            if (child.includeRelatedSubclasses()) {
+                for (String type : List.copyOf(allowedTypes)) allowedTypes.addAll(descendantsOf(type, progress));
+            }
+            parentGroups.computeIfAbsent(allowedTypes, ignored -> new ArrayList<>()).add(parent);
+        }
+
+        RuleNode queryNode = child.backboneCopy(child.limit());
+        List<batch.WorkUnit<List<WikidataBinding>>> units = new ArrayList<>();
+        parentGroups.forEach((types, group) -> {
+            for (int start = 0; start < group.size(); start += RANKED_RELATED_BATCH_SIZE) {
+                var batchParents = group.subList(start, Math.min(start + RANKED_RELATED_BATCH_SIZE, group.size()));
+                units.add(new MemberBatchQueryUnit("wikidata.rankedRelatedCandidates",
+                        edge.fieldName() + " candidate IDs and sitelinks", batchParents,
+                        ids -> RuleNodeQueryBuilder.rankedRelatedCandidatesBatch(queryNode, ids, membershipTypes, types),
+                        client, Map.of()));
+            }
+        });
+        progress.message("Read IDs and sitelink scores for " + parents.size() + " starting instances in "
+                + units.size() + " batches. Apply each parent's limit before loading related fields.\n");
+        var selectedByParent = new LinkedHashMap<String, Map<String, WikidataDynamicObject>>();
+        var failed = executor(progress, relatedLookupConcurrency()).runBestEffort(units, (descriptor, rows) -> {
+            var byParent = new LinkedHashMap<String, List<WikidataBinding>>();
+            for (var row : rows) {
+                byParent.computeIfAbsent(row.qid("parent"), ignored -> new ArrayList<>()).add(row);
+            }
+            for (var parent : descriptor.parameters().get(MemberBatchQueryUnit.P_MEMBERS).split(",")) {
+                var selectedIds = new LinkedHashSet<String>();
+                var selected = byParent.getOrDefault(parent, List.of()).stream()
+                        .filter(row -> WikidataIds.isQid(row.qid("value")))
+                        .sorted(Comparator.comparingLong(RuleTreeExtractor::relatedSitelinks).reversed()
+                                .thenComparing(row -> row.qid("value")))
+                        .filter(row -> selectedIds.add(row.qid("value")))
+                        .limit(limits.get(parent)).toList();
+                selectedByParent.put(parent, publishValueRows(queryNode, selected));
+            }
+        });
+        int failedParents = failed.stream().mapToInt(descriptor ->
+                descriptor.parameters().get(MemberBatchQueryUnit.P_MEMBERS).split(",").length).sum();
+        childQueryFailures.addAndGet(failedParents);
+        int selected = selectedByParent.values().stream().mapToInt(Map::size).sum();
+        reportEdgeProgress(progress, parents.size(), parents.size(), selected, failedParents);
+        return new EdgeResult(edge, selectedByParent);
+    }
+
+    private static long relatedSitelinks(WikidataBinding row) {
+        String sitelinks = row.value("sitelinks");
+        return sitelinks == null || sitelinks.isBlank() ? 0 : Long.parseLong(sitelinks);
     }
 
     private EdgeResult loadEdgeQueries(String parentClass, RuleEdge edge, Map<String, String> parents,
@@ -1762,7 +1879,8 @@ public class RuleTreeExtractor {
 
     private static List<RuleIncludedField> edgeOutgoingFields(RuleEdge edge) {
         RuleNode child = edge.childNode();
-        return edge.restrictedToStartingSubjects() || child.includeRelatedSubclasses() ? child.includedFields().stream()
+        return edge.restrictedToStartingSubjects() || child.includeRelatedSubclasses()
+                || !child.parentRankLimits().isEmpty() ? child.includedFields().stream()
                 .filter(RuleIncludedField::optional)
                 .filter(field -> field.direction() == RuleDirection.ROOT_TO_ITEM)
                 .filter(field -> child.relatedRanking().stream().noneMatch(rank -> field.fieldName().equals(rank.field())))
@@ -1795,7 +1913,12 @@ public class RuleTreeExtractor {
                     trimChildren(children, childNode.limit());
 
             if (result.edge.collection()) {
-                parent.mergeCollection(result.edge.fieldName(), trimmed);
+                if (!childNode.parentRankLimits().isEmpty()
+                        && result.childrenByParent.containsKey(parent.qid())) {
+                    parent.put(result.edge.fieldName(), new ArrayList<>(trimmed));
+                } else {
+                    parent.mergeCollection(result.edge.fieldName(), trimmed);
+                }
             } else {
                 parent.merge(result.edge.fieldName(),
                              trimmed.isEmpty() ? null : trimmed.get(0));

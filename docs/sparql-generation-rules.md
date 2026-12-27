@@ -101,6 +101,10 @@ Format per rule: **Trigger** (when it applies) · **Rule** (what to do) ·
   query can't express a per-parent limit and pulls everything.
 - **Why:** per-parent constellation→stars is ~7–18s each; the batched form over
   all constellations' stars times out.
+- **Limits by parent rank:** for this configured lookup, batch candidate IDs and their
+  sitelinks with `VALUES`, select each parent's slice in memory, then fetch the selected
+  records' fields in batches. The query builder uses the same relationship and membership
+  restrictions as the per-parent query.
 - **Hook:** `RuleTreeExtractor.loadEdgeBatched`.
 
 ## R9 — Language fallback `"en,mul"`, but `mul` is overloaded

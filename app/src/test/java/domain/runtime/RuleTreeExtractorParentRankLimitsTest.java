@@ -1,0 +1,176 @@
+package domain.runtime;
+
+import batch.BatchPolicy;
+import domain.build.PopulationSourceExecution;
+import domain.compile.rule.RuleEdge;
+import domain.compile.rule.RuleIncludedField;
+import domain.compile.rule.RuleNode;
+import domain.config.GeneratedClassModel;
+import domain.config.ParentRankLimit;
+import domain.config.RuleDirection;
+import domain.datasource.Datasources;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingTarget;
+import domain.datasource.api.SourceExecutionPlan;
+import domain.datasource.api.SourceRecipe;
+import org.junit.jupiter.api.Test;
+import wikidata.WikidataBinding;
+import wikidata.WikidataSparqlClient;
+import wikidata.api.FakeWikidataApiClient;
+
+import java.net.http.HttpTimeoutException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** A batch can share candidate discovery without sharing the parents' limits or
+ * reading the details of discarded candidates. */
+class RuleTreeExtractorParentRankLimitsTest {
+    @Test void aBatchKeepsTheRankedSliceForEachParentAndOnlyReadsThoseDetails() throws Exception {
+        var parent = rule();
+        var childrenQueries = new ArrayList<String>();
+        var details = new ArrayList<String>();
+        var api = new FakeWikidataApiClient() {
+            @Override
+            public Map<String, ApiEntity> getEntities(List<String> qids, List<String> claims, BatchLog log) {
+                if (claims.contains("P186")) details.addAll(qids);
+                return super.getEntities(qids, claims, log);
+            }
+        };
+        try (var client = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String query) {
+                if (query.contains("VALUES ?parent")) {
+                    childrenQueries.add(query);
+                    assertTrue(query.contains("VALUES ?parent { wd:Q44 wd:Q11 wd:Q22 }"), query);
+                    assertFalse(query.contains("wdt:P186"), query);
+                    return List.of(child("Q22", "Q301", 2), child("Q22", "Q302", 8),
+                            child("Q11", "Q201", 2), child("Q11", "Q202", 8), child("Q11", "Q203", 3),
+                            child("Q44", "Q101", 1), child("Q44", "Q103", 9),
+                            child("Q44", "Q102", 9), child("Q44", "Q104", 3));
+                }
+                assertTrue(query.contains("ASC(STR(?value))"), query);
+                if (query.contains("?rankMeasure >= 64")) return List.of(root("Q44"));
+                assertTrue(query.contains("?rankMeasure < 64"), query);
+                return List.of(root("Q11"), root("Q22"));
+            }
+        }) {
+            var extractor = new RuleTreeExtractor(client).api(api).deferLabels(true);
+            var roots = extractor.load(parent, 1);
+            assertEquals(List.of("Q44", "Q11", "Q22"), roots.stream().map(WikidataDynamicObject::qid).toList());
+            assertEquals(List.of("Q102", "Q103", "Q104"), links(roots.get(0)));
+            assertEquals(List.of("Q202", "Q203"), links(roots.get(1)));
+            assertEquals(List.of("Q302"), links(roots.get(2)));
+            assertEquals(1, childrenQueries.size());
+            assertEquals(Set.of("Q102", "Q103", "Q104", "Q202", "Q203", "Q302"), Set.copyOf(details));
+            assertEquals(6, details.size());
+        }
+    }
+
+    @Test void additionalPopulationUsesTheLastBandAndKeepsExistingRankedLists() throws Exception {
+        var plan = SourceExecutionPlan.compile(List.of(new SourceBinding(
+                SourceBindingTarget.additionalClassPopulation("Parent"),
+                new SourceRecipe("wikidata", "seed-list", Map.of("ids", "Q11,Q33")))),
+                Datasources.standard());
+        var additional = PopulationSourceExecution.additionalPopulation(new GeneratedClassModel("Parent"),
+                plan, RuleTreeExtractorParentRankLimitsTest::rule, null, GenerationLog.NOOP);
+        try (var client = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String query) {
+                if (query.contains("VALUES ?parent { wd:Q33 }")) {
+                    return List.of(child("Q33", "Q199", 2), child("Q33", "Q198", 9));
+                }
+                if (query.contains("VALUES ?parent")) {
+                    assertFalse(query.contains("wd:Q33"), query);
+                    return List.of(child("Q11", "Q101", 1), child("Q11", "Q103", 9),
+                            child("Q11", "Q102", 9));
+                }
+                if (query.contains("VALUES ?value { wd:Q11 wd:Q33 }")) return List.of(root("Q11"), root("Q33"));
+                return List.of(root("Q11"), root("Q22"), root("Q44"));
+            }
+        }) {
+            var extractor = new RuleTreeExtractor(client).api(new FakeWikidataApiClient()).deferLabels(true);
+            extractor.load(rule(), 1);
+            var extra = extractor.load(additional.plans().getFirst(), 1);
+            assertEquals(List.of("Q102", "Q103", "Q101"), links(extra.get(0)));
+            assertEquals(List.of("Q198"), links(extra.get(1)));
+        }
+    }
+
+    @Test void rerunningReplacesLinksAndClearsASuccessfulEmptyList() throws Exception {
+        var rerun = new AtomicBoolean();
+        try (var client = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String query) {
+                if (!query.contains("VALUES ?parent")) return List.of(root("Q11"), root("Q22"), root("Q44"));
+                if (rerun.get()) return List.of(child("Q11", "Q103", 1));
+                return List.of(child("Q11", "Q101", 1), child("Q22", "Q102", 1));
+            }
+        }) {
+            var extractor = new RuleTreeExtractor(client).api(new FakeWikidataApiClient()).deferLabels(true);
+            var first = extractor.load(rule(), 1);
+            assertEquals(List.of("Q101"), links(first.get(0)));
+            assertEquals(List.of("Q102"), links(first.get(1)));
+            rerun.set(true);
+            var second = extractor.load(rule(), 1);
+            assertEquals(List.of("Q103"), links(second.get(0)));
+            assertEquals(List.of(), links(second.get(1)));
+        }
+    }
+
+    @Test void aFailedCandidateBatchMakesTheResultPartialAndKeepsSuccessfulParents() throws Exception {
+        try (var client = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String query) throws Exception {
+                if (!query.contains("VALUES ?parent")) return List.of(root("Q11"), root("Q22"), root("Q44"));
+                if (query.contains("wd:Q22")) throw new HttpTimeoutException("Candidate lookup timed out");
+                if (query.contains("wd:Q11")) return List.of(child("Q11", "Q101", 1));
+                return List.of(child("Q44", "Q104", 1));
+            }
+        }) {
+            var extractor = new RuleTreeExtractor(client).api(new FakeWikidataApiClient()).deferLabels(true)
+                    .batchPolicy(new BatchPolicy(1, 2, 0, false));
+            var log = new StringBuffer();
+            var roots = extractor.load(rule(), 1, GenerationLog.of(log::append));
+            assertEquals(1, extractor.childQueryFailures());
+            assertTrue(log.toString().contains("the result is PARTIAL for those parents"));
+            assertEquals(List.of("Q101"), links(roots.get(0)));
+            assertEquals(List.of("Q104"), links(roots.get(2)));
+        }
+    }
+
+    private static RuleNode rule() {
+        var parent = new RuleNode("Parent", "parent");
+        parent.sourceQid("Q5");
+        parent.propertyPid("P31");
+        parent.rankBySitelinks(true);
+        parent.limit(3);
+        var child = new RuleNode("Related", "related");
+        child.propertyPid("P170");
+        child.direction(RuleDirection.ITEM_TO_ROOT);
+        child.limit(3);
+        child.parentRankLimits(List.of(
+                new ParentRankLimit(1, 3), new ParentRankLimit(2, 2), new ParentRankLimit(3, 1)));
+        var material = new RuleIncludedField("material", "P186", "", RuleIncludedField.FieldKind.ENTITY, true);
+        material.direction(RuleDirection.ROOT_TO_ITEM);
+        child.addIncludedField(material);
+        parent.addEdge(new RuleEdge("related", child));
+        return parent;
+    }
+
+    private static WikidataBinding root(String id) {
+        return new WikidataBinding(Map.of("value", id));
+    }
+
+    private static WikidataBinding child(String parent, String work, int sitelinks) {
+        return new WikidataBinding(Map.of("parent", parent, "value", work,
+                "sitelinks", Integer.toString(sitelinks)));
+    }
+
+    private static List<String> links(WikidataDynamicObject parent) {
+        return ((List<?>) parent.get("related")).stream().map(WikidataDynamicObject.class::cast)
+                .map(WikidataDynamicObject::qid).toList();
+    }
+}

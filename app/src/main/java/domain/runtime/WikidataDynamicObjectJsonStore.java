@@ -674,6 +674,9 @@ public class WikidataDynamicObjectJsonStore {
             // a pooled entity — it has no identity and belongs to this parent.
             return w.isValueObject() ? inlineEntity(w, images) : new Ref(typePart(w), w.getIdentifier());
         }
+        if (v instanceof Quantity quantity) {
+            return new QuantityVal(quantity);
+        }
         if (v instanceof aux.FlexibleDate d) {
             // The compact form carries the precision ("1959" vs "1959-04-06"),
             // so a marker string is enough to restore the typed date on load.
@@ -1236,6 +1239,9 @@ public class WikidataDynamicObjectJsonStore {
         if (v instanceof DateVal d) {
             return aux.FlexibleDate.parse(d.date);
         }
+        if (v instanceof QuantityVal quantity) {
+            return new Quantity(quantity.amount, quantity.unit, quantity.unitId);
+        }
         if (v instanceof List<?> list) {
             List<Object> out = new ArrayList<>(list.size());
             for (Object e : list) out.add(decode(e, references));
@@ -1398,6 +1404,21 @@ public class WikidataDynamicObjectJsonStore {
 
         public DateVal(String date) {
             this.date = date;
+        }
+    }
+
+    /** A measured number with the unit of its original statement. */
+    public static class QuantityVal {
+        public double amount;
+        public String unit;
+        public String unitId;
+
+        public QuantityVal() {}
+
+        public QuantityVal(Quantity quantity) {
+            amount = quantity.amount();
+            unit = quantity.unit();
+            unitId = quantity.unitId();
         }
     }
 

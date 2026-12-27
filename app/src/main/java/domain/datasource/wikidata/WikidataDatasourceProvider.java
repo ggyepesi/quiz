@@ -55,6 +55,9 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
     public static final String ADDITIONAL_PROPERTY = "additionalProperty";
     public static final String ADDITIONAL_DIRECTION = "additionalDirection";
     public static final String ADDITIONAL_ABSENT_PROPERTY = "additionalAbsentProperty";
+    public static final String QUANTITY_WITH_UNIT = "quantity-with-unit";
+    public static final String DATE_WITH_FALLBACK = "date-with-fallback";
+    public static final String FALLBACK_PROPERTY = "fallbackProperty";
     public static final String LATEST_DATED_QUANTITY = "latest-dated-quantity";
     public static final String DATE_QUALIFIER = "dateQualifier";
     public static final String SITELINK_COUNT = "sitelink-count";
@@ -247,6 +250,17 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                                     ParameterDescriptor.Kind.BOOLEAN, false, "", List.of(),
                                     "Read only the statements that do not carry the qualifier, "
                                             + "e.g. a head coach without an end time."))),
+            new ComputedFieldOffering(QUANTITY_WITH_UNIT, "Quantity with unit", List.of(
+                    ParameterDescriptor.reference("property", "Property", true, "",
+                            "Read a Wikidata quantity with the unit of its statement.",
+                            new SourceReferenceSchema(ID, SourceReferenceSchema.Kind.PROPERTY, false)))),
+            new ComputedFieldOffering(DATE_WITH_FALLBACK, "Date with fallback", List.of(
+                    ParameterDescriptor.reference("property", "Primary property", true, "",
+                            "Read a date from this Wikidata property first.",
+                            new SourceReferenceSchema(ID, SourceReferenceSchema.Kind.PROPERTY, false)),
+                    ParameterDescriptor.reference(FALLBACK_PROPERTY, "Fallback property", true, "",
+                            "Read this date property only when the primary property has no non-deprecated statement.",
+                            new SourceReferenceSchema(ID, SourceReferenceSchema.Kind.PROPERTY, false)))),
             new ComputedFieldOffering(LATEST_DATED_QUANTITY, "Latest dated numeric value", List.of(
                     ParameterDescriptor.reference("property", "Property", true, "",
                             "Read a numeric value from this Wikidata property.",
@@ -458,16 +472,20 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         }
     }
 
-    public record ComputedFieldSpec(Kind kind, String propertyPid, String language, String dateQualifierPid) {
+    public record ComputedFieldSpec(Kind kind, String propertyPid, String language,
+            String dateQualifierPid, String fallbackPropertyPid) {
         public ComputedFieldSpec(Kind kind, String propertyPid, String language) {
-            this(kind, propertyPid, language, "");
+            this(kind, propertyPid, language, "", "");
         }
 
         public ComputedFieldSpec(Kind kind, String propertyPid) {
             this(kind, propertyPid, "");
         }
 
-        public enum Kind { SITELINKS, INCOMING_RELATION, INHERITED_INCOMING_RELATION, ENTITY_LABEL, DESCRIPTION, LATEST_QUANTITY }
+        public enum Kind {
+            SITELINKS, INCOMING_RELATION, INHERITED_INCOMING_RELATION, ENTITY_LABEL, DESCRIPTION,
+            LATEST_QUANTITY, QUANTITY_WITH_UNIT, DATE_WITH_FALLBACK
+        }
     }
 
     private record RelationRoutesOffering(boolean labels) implements DatasourceOperation {
@@ -573,10 +591,28 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             implements DatasourceOperation {
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
         @Override public SourceValueSchema outputSchema() {
+            if (DATE_WITH_FALLBACK.equals(id)) return new SourceValueSchema(SourceValueKind.DATE_TIME, false, "");
             return new SourceValueSchema(ENTITY_LABEL_FIELD.equals(id) || DESCRIPTION.equals(id)
                     ? SourceValueKind.LANGUAGE_TEXT : SourceValueKind.QUANTITY, false, "");
         }
+        @Override public Optional<MethodDeclaration> methodDeclaration() {
+            String method = switch (id) {
+                case QUANTITY_WITH_UNIT -> "quantityWithUnit";
+                case DATE_WITH_FALLBACK -> "dateWithFallback";
+                default -> "";
+            };
+            if (method.isEmpty()) return Optional.empty();
+            var arguments = new ArrayList<MethodArgument>();
+            arguments.add(new MethodArgument("Item", "item", "Wikidata item matched by QID", "", false));
+            parameters.forEach(parameter -> arguments.add(
+                    MethodArgument.parameter("Property", parameter.key(), parameter)));
+            return Optional.of(new MethodDeclaration(method, SourceBindingSlot.PRIMARY_FIELD_VALUE, arguments));
+        }
         @Override public String contributionInput(SourceBinding binding) {
+            if (DATE_WITH_FALLBACK.equals(id)) {
+                return binding.recipe().parameter("property") + "; if missing, "
+                        + binding.recipe().parameter(FALLBACK_PROPERTY);
+            }
             if (!LATEST_DATED_QUANTITY.equals(id)) return DatasourceOperation.super.contributionInput(binding);
             return binding.recipe().parameter("property") + " by date " + dateQualifier(binding);
         }
@@ -597,6 +633,10 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                 throw new IllegalArgumentException("Invalid incoming relation property: "
                         + property);
             }
+            if (QUANTITY_WITH_UNIT.equals(id) && (!WikidataIds.isPid(property)
+                    || binding.target().contextual() || binding.target().fieldPath().contains("."))) {
+                throw new IllegalArgumentException("A quantity with unit needs a property and a direct field of a Wikidata item.");
+            }
             String dateQualifier = "";
             if (LATEST_DATED_QUANTITY.equals(id)) {
                 dateQualifier = dateQualifier(binding);
@@ -607,20 +647,34 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                     throw new IllegalArgumentException("The latest dated value needs a direct field of a Wikidata item.");
                 }
             }
+            String fallbackProperty = "";
+            if (DATE_WITH_FALLBACK.equals(id)) {
+                fallbackProperty = binding.recipe().parameter(FALLBACK_PROPERTY).trim().toUpperCase();
+                if (!WikidataIds.isPid(property) || !WikidataIds.isPid(fallbackProperty)
+                        || property.equals(fallbackProperty) || binding.target().contextual()
+                        || binding.target().fieldPath().contains(".")) {
+                    throw new IllegalArgumentException(
+                            "A date with fallback needs two distinct Wikidata properties and a direct date field.");
+                }
+            }
             ComputedFieldSpec.Kind kind = switch (id) {
                 case SITELINK_COUNT -> ComputedFieldSpec.Kind.SITELINKS;
                 case ENTITY_LABEL_FIELD -> ComputedFieldSpec.Kind.ENTITY_LABEL;
                 case DESCRIPTION -> ComputedFieldSpec.Kind.DESCRIPTION;
                 case INCOMING_RELATION_COUNT -> ComputedFieldSpec.Kind.INCOMING_RELATION;
                 case INHERITED_INCOMING_RELATION_COUNT -> ComputedFieldSpec.Kind.INHERITED_INCOMING_RELATION;
+                case QUANTITY_WITH_UNIT -> ComputedFieldSpec.Kind.QUANTITY_WITH_UNIT;
+                case DATE_WITH_FALLBACK -> ComputedFieldSpec.Kind.DATE_WITH_FALLBACK;
                 case LATEST_DATED_QUANTITY -> ComputedFieldSpec.Kind.LATEST_QUANTITY;
                 default -> throw new IllegalArgumentException("Unknown Wikidata computed field: " + id);
             };
-            var spec = new ComputedFieldSpec(kind, property, language, dateQualifier);
+            var spec = new ComputedFieldSpec(kind, property, language, dateQualifier, fallbackProperty);
             String operation = switch (spec.kind()) {
                 case SITELINKS -> "Read wikibase:sitelinks";
                 case ENTITY_LABEL -> "Read the label in " + language;
                 case DESCRIPTION -> "Read the description in " + language;
+                case QUANTITY_WITH_UNIT -> "Read the best-ranked " + property + " quantity and its unit";
+                case DATE_WITH_FALLBACK -> "Read " + property + " or " + fallbackProperty + " when absent";
                 case LATEST_QUANTITY -> "Read the best-ranked " + property
                         + " value with the latest " + dateQualifier + " date";
                 case INCOMING_RELATION ->

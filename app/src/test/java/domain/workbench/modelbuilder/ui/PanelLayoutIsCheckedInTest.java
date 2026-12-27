@@ -358,6 +358,22 @@ class PanelLayoutIsCheckedInTest {
         rankedField.edit(settlements);
         assertEquals(true, rankedField.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
         describe(actual, "Ranked related objects - Country.largestSettlements", rankedField);
+        var painting = new GeneratedProjectModelStore()
+                .load(java.nio.file.Path.of("../data/wikidata/painting/painting.model.json").toFile());
+        var works = painting.findClass("Painter").fields().stream()
+                .filter(value -> value.name().equals("works")).findFirst().orElseThrow();
+        var rankBands = new FieldSourcePanel();
+        rankBands.setProjectModel(painting);
+        rankBands.edit(works);
+        assertEquals(true, rankBands.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+        describe(actual, "Limits by parent rank - Painter.works", rankBands);
+        var start = painting.findClass("Movement").fields().stream()
+                .filter(value -> value.name().equals("start")).findFirst().orElseThrow();
+        var dateSource = new FieldSourcePanel();
+        dateSource.setProjectModel(painting);
+        dateSource.edit(start);
+        assertTrue(dateSource.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+        describe(actual, "Wikidata method - Movement.start", dateSource);
         var settlementTypes = new wikidata.explore.query.result.MembershipTypePreview(
                 "Q98966309", "Classification of human settlements", false, 2, false,
                 List.of(new wikidata.explore.query.result.MembershipTypeCandidate.Member("Q515", "City"),
@@ -670,8 +686,9 @@ class PanelLayoutIsCheckedInTest {
                     .toList() + " (selected: " + tabs.getTitleAt(tabs.getSelectedIndex()) + ")";
         }
         if (component instanceof JList<?> list) {
-            return javax.swing.SwingUtilities.getAncestorNamed("field.source.relatedRanking", list) == null
-                    ? "list" : rankingList(list);
+            return javax.swing.SwingUtilities.getAncestorNamed("field.source.relatedRanking", list) != null
+                    || javax.swing.SwingUtilities.getAncestorNamed("field.source.parentRankLimits", list) != null
+                    ? rankingList(list) : "list";
         }
         return null;
     }

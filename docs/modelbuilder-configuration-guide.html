@@ -303,6 +303,13 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule);
           <li><b><span class="ui">Represent matching entities as</span>:</b> reclassify each fetched instance by evidence after acquisition.</li>
           <li><b>Extras:</b> aliases as additional names, and an English Wikipedia source link.</li>
         </ul>
+        <p>For a related-object collection on a population ranked by descending sitelinks,
+        <span class="ui">Limits by parent rank</span> sets an inclusive last rank and a limit for each band.
+        The bands start at rank one and continue through the population limit.
+        Each parent's related items are ranked by sitelinks, with the Wikidata ID breaking ties.
+        Items specified by an additional population source keep their primary rank if already selected.
+        Other additional members use the last band's limit.</p>
+
         <h4>Discovering the membership type</h4>
         <p>The <span class="ui">Explorer tools → Wikidata → Membership</span> tab has three compact, alternative starting points. Only one occupies the work area at a time:</p>
         <ul>

@@ -86,6 +86,21 @@ class RuleTreeExtractorLabelTest {
     }
 
     @Test
+    void outgoingMonolingualTextIsStoredAsPlainText() {
+        var registry = new WikidataObjectRegistry();
+        var member = registry.getOrCreate("Q870924", "Simon Hantaï");
+        var field = new RuleIncludedField("nativeName", "P1559", "name in native language",
+                RuleIncludedField.FieldKind.AUTO, true);
+        var details = new WikidataApiClient.ApiEntity("Q870924", "Simon Hantaï", Map.of(), false,
+                Map.of(), List.of(), false, Map.of("P1559",
+                        List.of(wikidata.MonolingualTextCodec.encode("Handl", "hu"))), "", Map.of());
+
+        assertEquals(1, new RuleTreeExtractor(null, registry)
+                .applyEntityClaims(List.of(member), List.of(field), Map.of(member.qid(), details)));
+        assertEquals("Handl", member.get("nativeName"));
+    }
+
+    @Test
     void paraguayUsesThePreferredFrontFlagAndTheQualifiedReverseAsSeparateImages() throws Exception {
         var model = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/countries/countries.model.json"));

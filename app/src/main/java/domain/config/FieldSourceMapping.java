@@ -19,6 +19,7 @@ import java.util.Set;
  * filters belong under Advanced later.</p>
  */
 public class FieldSourceMapping {
+    private static final int DEFAULT_LIMIT = 200;
 
     private String sourceQid = "";
     private String sourceLabel = "";
@@ -100,7 +101,8 @@ public class FieldSourceMapping {
     // star, ~3M) to its notable members (~2886), so a root query can complete
     // and return famous entities instead of timing out on a full-class scan.
     private boolean requireSitelink = false;
-    private int limit = 200;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Integer limit = DEFAULT_LIMIT;
 
     private String rankBy = "";
     private boolean rankDescending = true;
@@ -116,6 +118,8 @@ public class FieldSourceMapping {
     private boolean includeRelatedSubclasses;
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private List<RelatedRankCriterion> relatedRanking = List.of();
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private List<ParentRankLimit> parentRankLimits = List.of();
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private String additionalRankedCandidates = "";
     private final Set<String> excludedTypeQids = new LinkedHashSet<>();
@@ -314,7 +318,7 @@ public class FieldSourceMapping {
     public void valueLanguage(String value) { valueLanguage = clean(value); }
 
     public int limit() {
-        return limit;
+        return limit == null ? DEFAULT_LIMIT : limit;
     }
 
     public void limit(int limit) {
@@ -373,6 +377,11 @@ public class FieldSourceMapping {
     public List<RelatedRankCriterion> relatedRanking() { return relatedRanking; }
     public void relatedRanking(List<RelatedRankCriterion> criteria) {
         relatedRanking = criteria == null ? List.of() : List.copyOf(criteria);
+    }
+    public List<ParentRankLimit> parentRankLimits() { return parentRankLimits; }
+    public void parentRankLimits(List<ParentRankLimit> bands) {
+        parentRankLimits = bands == null ? List.of() : List.copyOf(bands);
+        if (!parentRankLimits.isEmpty()) limit = null;
     }
     public String additionalRankedCandidates() { return clean(additionalRankedCandidates); }
     public void additionalRankedCandidates(String path) { additionalRankedCandidates = clean(path); }
@@ -469,6 +478,7 @@ public class FieldSourceMapping {
         additionalRelation = other.additionalRelation;
         includeRelatedSubclasses = other.includeRelatedSubclasses;
         relatedRanking(other.relatedRanking());
+        parentRankLimits(other.parentRankLimits());
         additionalRankedCandidates = other.additionalRankedCandidates();
         allowedTypeQids.clear();
         allowedTypeQids.addAll(other.allowedTypeQids);
@@ -513,6 +523,7 @@ public class FieldSourceMapping {
         additionalRelation = other.additionalRelation;
         includeRelatedSubclasses = other.includeRelatedSubclasses;
         relatedRanking(other.relatedRanking());
+        parentRankLimits(other.parentRankLimits());
         additionalRankedCandidates = other.additionalRankedCandidates();
         allowedTypeQids.clear();
         allowedTypeQids.addAll(other.allowedTypeQids);
