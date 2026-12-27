@@ -19,6 +19,7 @@ import domain.runtime.TemplateGroupSnapshot;
 
 import domain.persistence.DatasetRegistry;
 import domain.persistence.ProjectSaveGuard;
+import domain.provenance.InstanceSources;
 import domain.config.ConstructInventory;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
@@ -375,12 +376,21 @@ public final class DomainCatalog {
                 : domain.build.TableRowDecisions.replay(effectiveProject, pool, curation);
 
         Collection<? extends Viewable> reviewMembers = loaded == null ? pool : loaded.memberRoots();
+        var memberRoots = new ArrayList<Viewable>();
+        if (loaded != null) {
+            var admitted = java.util.Collections.newSetFromMap(
+                    new java.util.IdentityHashMap<WikidataDynamicObject, Boolean>());
+            admitted.addAll(pool);
+            loaded.memberRoots().stream().filter(admitted::contains)
+                    .filter(WikidataDynamicObject::hasTypeStamp).forEach(memberRoots::add);
+        }
         DomainModel base;
         if (effectiveProject == null) {
             base = new SnapshotDomain(pool, fieldGraph, Set.of(), roleSelections);
         } else {
             base = ProductCompiler.compileSaved(effectiveProject, pool, roleSelections, compiled,
-                    project != null, reviewedGroups(effectiveProject, templateGroups, reviewMembers, curation));
+                    project != null, reviewedGroups(effectiveProject, templateGroups, reviewMembers, curation),
+                    loaded == null ? pool : memberRoots);
             SavedRelationshipInverses.apply(effectiveProject, storage, pool, schemas, accepted);
             groupedMaps.apply(pool, compiled);
             ConfiguredGroups.replayMembershipCuration(base, curation.corrections());
@@ -398,15 +408,7 @@ public final class DomainCatalog {
         java.util.List<objectview.viewconfig.DomainGroupRoot> groupRoots =
                 ConfiguredGroups.combine(
                         base.groupRootBindings(), savedGroupRoots);
-        java.util.List<objectview.Viewable> memberRoots = new java.util.ArrayList<>();
         if (loaded == null) memberRoots.addAll(base.memberRoots());
-        else {
-            var admitted = java.util.Collections.newSetFromMap(
-                    new java.util.IdentityHashMap<WikidataDynamicObject, Boolean>());
-            admitted.addAll(pool);
-            loaded.memberRoots().stream().filter(admitted::contains)
-                    .filter(WikidataDynamicObject::hasTypeStamp).forEach(memberRoots::add);
-        }
         for (WikidataDynamicObject value : curatedInstances) {
             if (!memberRoots.contains(value)) memberRoots.add(value);
         }
@@ -417,6 +419,7 @@ public final class DomainCatalog {
                 base, curation, memberRoots, groupRoots,
                 project == null ? null : model, project, guard);
         CuratedInstances.attachSchemas(curatedInstances, domain::fieldSchema);
+        InstanceSources.prepareWikidataEvidence(pool, effectiveProject);
         domain.retainGroupReview(effectiveProject, templateGroups, reviewMembers, savedGroupRoots);
         return domain;
     }

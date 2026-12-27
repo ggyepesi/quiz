@@ -19,6 +19,7 @@ import domain.compile.transform.EntityFieldTypeConstraints;
 import domain.compile.transform.ReferencedClassMembers;
 import domain.curation.ManualCuration;
 import domain.datasource.api.BindingScope;
+import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.evidence.InfoboxParameters;
@@ -26,12 +27,14 @@ import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.evidence.WikipediaFragment;
 import domain.datasource.schema.FieldType;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.wikidata.WikidataRelationRouteSpec;
 import domain.provenance.InstanceSources;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.runtime.WikidataObjectGraph;
 import domain.transform.app.DomainCatalog;
+import domain.transform.app.ConfiguredGroups;
 import domain.workbench.execution.ui.ProjectInstancesPresentation;
 import domain.workbench.execution.ui.QueryObjectResultPanel;
 import objectview.Viewable;
@@ -40,6 +43,7 @@ import objectview.field.FieldSet;
 import objectview.field.LinkedTextSequence;
 import objectview.field.NumericValues;
 import objectview.field.ValueText;
+import objectview.group.ViewableGroup;
 import objectview.plan.RenderExecutor;
 import objectview.plan.RenderSink;
 import objectview.plan.ViewDefaults;
@@ -49,6 +53,7 @@ import objectview.render.RenderContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import quiz.web.ViewableJson;
+import quiz.web.GroupNode;
 import wikidata.api.FakeWikidataApiClient;
 import work.CancellationToken;
 import work.QueryContext;
@@ -115,6 +120,45 @@ class GeographyModelTest {
     private static final DomainStorage STORAGE = DomainStorage.in(new File("../data/wikidata"));
 
     @TempDir File directory;
+
+    @Test void savedWaterTypesGroupTheSameCardsAndPutUnmatchedTypesUnderReview() throws Exception {
+        var geography = DomainCatalog.openProject(
+                STORAGE.snapshotFile("Geography"), STORAGE.modelFile("Geography"), STORAGE);
+        var root = ConfiguredGroups.bindingForGroupClass(geography.groupRootBindings(), "By water type").root();
+        var groups = root.getChildren().stream().collect(Collectors.toMap(ViewableGroup::getName, group -> group));
+        var waters = geography.memberRoots().stream()
+                .filter(card -> geography.directClasses(card).contains("BodyOfWater")).toList();
+        var groupedCards = groups.values().stream().flatMap(group -> group.getMembers().stream()).distinct().toList();
+        assertEquals(Set.copyOf(waters), Set.copyOf(groupedCards),
+                "all and only top-level BodyOfWater cards occur in the groups");
+
+        var model = load();
+        var template = model.groupTemplates().stream()
+                .filter(value -> value.name().equals("By water type")).findFirst().orElseThrow();
+        assertFalse(template.storedReferenceGroups().includeSubclasses());
+        var typeIds = template.storedReferenceGroups().groups().stream()
+                .flatMap(group -> group.values().stream()).map(value -> value.id()).collect(Collectors.toSet());
+        var expectedReview = waters.stream().filter(card -> {
+            Object stored = FieldSet.of(card).readStored("waterBodyType");
+            var types = stored instanceof List<?> values ? values : List.of();
+            return types.stream().filter(Viewable.class::isInstance).map(Viewable.class::cast)
+                    .map(Viewable::getIdentifier).noneMatch(typeIds::contains);
+        }).collect(Collectors.toSet());
+        assertEquals(expectedReview, Set.copyOf(groups.get("Needs review").getMembers()));
+        assertTrue(ConfiguredGroups.snapshotTemplates(model, geography).stream()
+                .noneMatch(snapshot -> snapshot.templateId().equals(template.id())));
+
+        var channel = waters.stream().filter(card -> card.getIdentifier().equals("Q34640")).findFirst().orElseThrow();
+        for (String kind : List.of("Seas", "Straits")) {
+            var grouped = groups.get(kind).getMembers().stream()
+                    .filter(card -> card.getIdentifier().equals("Q34640")).findFirst().orElseThrow();
+            assertSame(channel, grouped);
+        }
+        var web = GroupNode.of(root);
+        assertEquals(waters.size(), web.count());
+        assertEquals(expectedReview.size(), web.children().stream().filter(child -> child.name().equals("Needs review"))
+                .findFirst().orElseThrow().count());
+    }
 
     @Test void buildSelectsRiversAndOtherWatersIndependentlyAndKeepsOutletLinks() throws Exception {
         var model = load();
@@ -196,15 +240,39 @@ class GeographyModelTest {
         var model = load();
         for (var entry : Map.of("Peak", "peak", "MountainRange", "mountainRange", "Desert", "desert").entrySet()) {
             var type = model.findClass(entry.getKey());
-            assertEquals(EntityBound.Kind.UNBOUNDED, type.membership().kind());
-            assertEquals("natural-earth", type.populationSource().providerId());
-            assertEquals("landformPopulation", type.populationSource().operationId());
-            assertEquals(entry.getValue(), type.populationSource().parameter("feature"));
+            var naturalEarth = "MountainRange".equals(entry.getKey())
+                    ? ClassSourceBindings.additionalPopulationSources(type).getFirst()
+                    : type.populationSource();
+            assertEquals("natural-earth", naturalEarth.providerId());
+            assertEquals("landformPopulation", naturalEarth.operationId());
+            assertEquals(entry.getValue(), naturalEarth.parameter("feature"));
             var calls = OpenMapBinding.calls(model, type);
             assertEquals(List.of("openMap"), calls.stream().map(OpenMapBinding.Call::name).toList());
             var declaration = OpenMapBinding.declaration(model, calls.getFirst().binding());
             assertEquals("Datasources", declaration.owner().importedFrom());
         }
+    }
+
+    @Test void mountainRangeGenerationSelectsWikidataRangesAndKeepsNaturalEarthCandidates() throws Exception {
+        var model = load();
+        var range = model.findClass("MountainRange");
+        var compiled = CompiledPipelineRun.compile(PipelineRequest.generateDomain(model));
+        assertFalse(compiled.blocked(), compiled.explain());
+        var primary = PopulationSourceExecution.resolve(model, range, compiled.domainSources());
+        var rule = primary.apply(RuleTreeCompiler.compileClass(
+                compiled.model().findClass("MountainRange").orElseThrow(), compiled.model()));
+        assertEquals("P31", rule.propertyPid());
+        assertEquals(List.of("Q46831"), rule.allSourceQids());
+        assertFalse(range.membership().includeDescendants());
+        assertFalse(rule.labelConfig().requireLabel());
+        assertEquals(1_000_000, rule.limit());
+        var secondary = compiled.domainSources().steps(SourceBindingTarget.additionalClassPopulation("MountainRange"));
+        assertEquals(1, secondary.size());
+        assertEquals("natural-earth", secondary.getFirst().recipe().providerId());
+        assertEquals("mountainRange", secondary.getFirst().recipe().parameter("feature"));
+        var routes = compiled.domainSources().fieldValues("Peak", "mountainRanges").steps().getFirst()
+                .prepared().configuration(WikidataRelationRouteSpec.class);
+        assertTrue(routes.existingMembersOnly());
     }
 
     @Test void landformsAdmittedByTheirDatasourceStayAsRootCardsWithoutIncomingLinks() throws Exception {
@@ -259,6 +327,10 @@ class GeographyModelTest {
             assertTrue(stagedPeak.wikidataRelationRouteMatches("Peak", "mountainRanges").stream()
                     .anyMatch(match -> match.terminal().qid().equals("Q5451")
                             && match.statements().equals(List.of("Q513$range", "Q924257$range"))));
+            assertTrue(stagedPeak.wikidataRelationRouteMatches("Peak", "mountainRanges").stream()
+                    .anyMatch(match -> match.terminal().qid().equals("Q924257")
+                            && match.status() == domain.provenance.WikidataRelationRouteMatch.Status.NOT_RETAINED),
+                    "the unresolved link stays in the evidence without creating a range");
             var storage = DomainStorage.in(directory);
             ProjectSave.plan(new ProjectSave.Input(model,
                     new ProjectSave.Run(result.dynamicObjects(), result.loadedDeclarations(), null, model),

@@ -27,6 +27,7 @@ import java.util.Set;
 import domain.DomainField;
 import domain.DomainModel;
 import domain.DomainSchemas;
+import domain.provenance.InstanceSources;
 import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
 import domain.transform.app.ViewableToWdo;
 
@@ -104,7 +105,11 @@ public final class TransformController {
         return result;
     }
     public List<DomainField> fields(String type) {
-        return ALL_ENTITIES.equals(type) ? List.of() : schemaDomain(type).fields(type);
+        if (ALL_ENTITIES.equals(type)) return List.of();
+        // Nested group-scoped types resolve inside the view chosen for the root type.
+        DomainModel view = schemaDomain(type);
+        return DomainSchemas.fields(name -> InstanceSources.backingSchema(view.fieldSchema(name)),
+                type, field -> true);
     }
 
     /** Declare a new empty scalar/media field on {@code type} — a schema act that surfaces
@@ -134,6 +139,11 @@ public final class TransformController {
     }
     public FieldSchema fieldSchema(String type) {
         return ALL_ENTITIES.equals(type) ? null : schemaDomain(type).fieldSchema(type);
+    }
+
+    /** Operation pickers use the stored paths, including evidence grouped elsewhere on cards. */
+    public FieldSchema operationFieldSchema(String type) {
+        return InstanceSources.backingSchema(fieldSchema(type));
     }
 
     /** Schema for a rendered object in a group-scoped view. The root instance uses the
@@ -783,7 +793,7 @@ public final class TransformController {
     private Map<FieldPath, Object> fieldValues(String type) {
         return fieldValueCache.computeIfAbsent(type, t -> {
             List<FieldPath> paths = new ArrayList<>();
-            for (DomainField f : domain.fields(t)) {
+            for (DomainField f : fields(t)) {
                 paths.add(f.fieldPath());
             }
             Map<FieldPath, Object> values = new HashMap<>();
@@ -814,7 +824,7 @@ public final class TransformController {
 
     /** A DomainField for a dotted path — shape from the domain (else scalar). */
     public DomainField field(String type, FieldPath path) {
-        for (DomainField df : domain.fields(type)) {
+        for (DomainField df : fields(type)) {
             if (df.fieldPath().equals(path)) {
                 return df;
             }

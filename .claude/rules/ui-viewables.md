@@ -240,5 +240,10 @@ the operation. Folded children retain their individual choices.
 
 Instance-level datasource links appear together in the read-only **Sources**
 collection. It projects the existing source descriptors and accepted-record
-provenance; it is not part of the saved model or snapshot. Field values,
-relation evidence and group membership evidence keep their own provenance.
+provenance; it is not part of the saved model or snapshot. The Wikidata entry also
+shows the retained statements and relation route matches, with a hover explanation of
+each route outcome. Captions read subject → property → object and link to the property
+on the subject item's page. A single source shows its caption directly. Its details and
+any collection of multiple sources follow the ordinary folded disclosure. Generated
+and saved cards use the same local label and population-bound lookup. Field values and
+group membership evidence keep their own provenance.

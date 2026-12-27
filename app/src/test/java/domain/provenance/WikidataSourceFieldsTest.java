@@ -1,14 +1,25 @@
 package domain.provenance;
 
+import dataset.DomainStorage;
+import domain.build.GenerationPipeline;
+import domain.config.DomainReference;
+import domain.config.GeneratedProjectModelStore;
+import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataDynamicObjectJsonStore;
+import domain.transform.app.DomainCatalog;
+import objectview.Viewable;
 import objectview.field.FieldKind;
 import objectview.field.FieldRef;
 import objectview.field.FieldRole;
 import objectview.field.FieldSet;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -41,7 +52,7 @@ class WikidataSourceFieldsTest {
         assertEquals("https://www.wikidata.org/wiki/Q42", SourceIdentities.wikidataUrl(entity));
     }
 
-    @Test void aStatementRecordPublishesItsEvidenceSeparatelyFromEntitySources() {
+    @Test void aStatementRecordPublishesEvidenceUnderWikidataWithoutAcquiringAnEntitySource() {
         WikidataStatementSource statement = new WikidataStatementSource(
                 "Q28$a", "Q28", "P1411", "Q103916", "Best Actor");
         var record = new domain.runtime.WikidataDynamicObject(
@@ -50,12 +61,17 @@ class WikidataSourceFieldsTest {
 
         FieldSet fields = FieldSet.of(record);
         FieldRef source = fields.field(InstanceSources.FIELD);
-        FieldRef statements = fields.field("wikidataStatements");
+        assertNull(fields.field("wikidataStatements"));
+        FieldRef statements = InstanceSources.backing(fields).field("wikidataStatements");
 
         assertEquals(FieldKind.COLLECTION, source.kind());
-        assertEquals(List.of(), fields.read(InstanceSources.FIELD));
+        var entry = wikidataEntry(record);
+        assertEquals("Wikidata", entry.getDisplayName());
+        assertEquals(List.of(statement), FieldSet.of(entry).read("wikidataStatements"));
+        assertNull(SourceIdentities.wikidata(record));
         assertEquals(FieldKind.COLLECTION, statements.kind());
         assertTrue(statements.annotatedReference());
+        assertFalse(statements.structural());
         assertEquals(List.of(statement), fields.read("wikidataStatements"));
         FieldSet statementFields = FieldSet.of(statement);
         objectview.field.LinkedTextSequence caption = assertInstanceOf(
@@ -107,7 +123,7 @@ class WikidataSourceFieldsTest {
                 new WikidataStatementSource("Q3$b", "Q3", "P166", "Q2", "Prize")));
 
         FieldSet fields = FieldSet.of(record);
-        FieldRef source = fields.field("wikidataStatements");
+        FieldRef source = InstanceSources.backing(fields).field("wikidataStatements");
 
         assertEquals(FieldKind.COLLECTION, source.kind());
         assertTrue(source.collection());
@@ -130,7 +146,7 @@ class WikidataSourceFieldsTest {
         assertEquals(List.of(evidence), fields.read("wikidataStatements"));
     }
 
-    @Test void theDefaultStatementCaptionLinksSubjectPropertyAndObjectIndependently()
+    @Test void wikidataEvidenceSharesTheSourceToggleAndItsStatementCaptionLinksToTheProperty()
             throws Exception {
         var statement = new WikidataStatementSource(
                 "Q22878$child", "Q22878", "P40", "Q12748409",
@@ -138,27 +154,104 @@ class WikidataSourceFieldsTest {
         var entity = new domain.runtime.WikidataDynamicObject(
                 "Q22878", "Laocoön");
         entity.addWikidataStatementSource(statement);
-        objectview.viewconfig.ViewConfig statementView =
-                objectview.viewconfig.ViewConfig.leaf();
-        statementView.addField(objectview.field.ViewableContractFieldSet.DISPLAY_KEY,
-                objectview.viewconfig.ViewConfig.leaf());
-        objectview.viewconfig.ViewConfig entityView =
-                objectview.viewconfig.ViewConfig.leaf();
-        entityView.addField("wikidataStatements", statementView);
-        Object statements = FieldSet.of(entity).read("wikidataStatements");
-        objectview.render.RenderContext context = new objectview.render.RenderContext();
-        context.setCollectionExpanded(statements, true);
-        objectview.render.Card[] rendered = new objectview.render.Card[1];
+        var match = new WikidataRelationRouteMatch("Character", "children", "direct", "Direct child",
+                new WikidataSource("Q12748409", "Antiphantes"),
+                WikidataRelationRouteMatch.Status.RETAINED, List.of(statement.statement()));
+        entity.addWikidataRelationRouteMatch(match);
+        var model = new domain.config.GeneratedProjectModel();
+        var character = new domain.config.GeneratedClassModel("Character");
+        character.addField("children", domain.datasource.schema.FieldType.ENTITY,
+                domain.config.FieldCardinality.COLLECTION)
+                .linkPopulationBound(new domain.config.LinkPopulationBound("reviewed", "Reviewed characters"));
+        model.rootClass(character);
+        InstanceSources.prepareWikidataEvidence(List.of(entity), model);
+        var entry = wikidataEntry(entity);
+        var projected = (WikidataStatementSource) ((List<?>) FieldSet.of(entry).read("wikidataStatements")).getFirst();
+        var route = (WikidataRelationRouteMatch) ((List<?>) FieldSet.of(entry).read("wikidataRelationRouteMatches")).getFirst();
+        assertEquals("Direct child → Antiphantes", route.getDisplayName());
+        assertTrue(route.hoverText().contains("P40"));
+        assertTrue(route.hoverText().contains("Reviewed characters"));
+        assertTrue(projected.getDisplayName().startsWith("Laocoön → "));
+        assertTrue(projected.getDisplayName().endsWith(" → Antiphantes"));
+        var label = statement.evidenceView(id -> java.util.Map.of("Q22878", "Laocoön", "P40", "child").get(id));
+        assertEquals("Laocoön → child → Antiphantes", label.getDisplayName());
+        var excluded = match.settled(false).evidenceView(id -> null, List.of(statement), "Reviewed characters");
+        assertEquals("Direct child → Antiphantes (not kept)", excluded.getDisplayName());
+        assertTrue(excluded.hoverText().endsWith("The final field does not contain this entity."));
+        var unchecked = new WikidataRelationRouteMatch("Character", "children", "direct", "Direct child",
+                match.terminal(), WikidataRelationRouteMatch.Status.MATCHED, match.statements())
+                .evidenceView(id -> null, List.of(statement), "Reviewed characters");
+        assertEquals("Direct child → Antiphantes (not checked yet)", unchecked.getDisplayName());
+        assertEquals("Direct child", objectview.field.FieldAccess.getPath(entity, "wikidataRelationRouteMatches.route"));
+        assertNull(FieldSet.of(entity).field("wikidataStatements"));
+        assertNull(FieldSet.of(entity).field("wikidataRelationRouteMatches"));
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> rendered[0] =
-                new objectview.render.Card(entity, entityView, context, false));
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var context = new objectview.render.RenderContext();
+            context.setExpanded(entry, true);
+            var shown = new objectview.render.Card(entity, null, context, false);
+            var links = new java.util.ArrayList<String>();
+            collectLinks(shown, links);
+            assertTrue(links.contains("https://www.wikidata.org/wiki/Q22878#P40"));
+            assertTrue(hasTooltip(shown, route.hoverText()));
+            context.showSourceFields(false);
+            var hidden = new objectview.render.Card(entity, null, context, false);
+            links.clear();
+            collectLinks(hidden, links);
+            assertTrue(links.isEmpty());
+            assertFalse(hasTooltip(hidden, route.hoverText()));
+        });
+    }
 
-        objectview.render.TextRow caption = findLinkedText(rendered[0], 3);
-        assertNotNull(caption);
-        assertEquals(List.of(
-                "https://www.wikidata.org/wiki/Q22878",
-                "https://www.wikidata.org/wiki/Property:P40",
-                "https://www.wikidata.org/wiki/Q12748409"), caption.linkedUrls());
+    @Test void generatedAndReopenedCardsShowTheSameClaimAndRouteEvidence(@TempDir File directory) throws Exception {
+        var storage = DomainStorage.in(new File("../data/wikidata"));
+        var modelFile = storage.modelFile("Geography");
+        var model = new GeneratedProjectModelStore().load(modelFile);
+        var range = new WikidataDynamicObject("Q156684", "Alaska Range");
+        range.type("MountainRange");
+        var country = WikidataDynamicObject.domainReference("Q30", "United States",
+                new DomainReference("Countries", "Country"));
+        range.put("countries", List.of(country));
+        var statement = new WikidataStatementSource("Q156684$country", "Q156684", "P17", "Q30", "");
+        range.addWikidataStatementSource(statement);
+        range.addWikidataRelationRouteMatch(new WikidataRelationRouteMatch("MountainRange", "countries",
+                "country", "Country", new WikidataSource("Q30"), WikidataRelationRouteMatch.Status.RETAINED,
+                List.of(statement.statement())));
+
+        var pipeline = new GenerationPipeline();
+        try (var runtime = pipeline.buildRuntime(model)) {
+            var preview = pipeline.materialize(runtime, List.of(range)).getFirst();
+            var previewClaim = evidence(preview, "wikidataStatements", WikidataStatementSource.class);
+            var previewRoute = evidence(preview, "wikidataRelationRouteMatches", WikidataRelationRouteMatch.class);
+            assertTrue(List.of("Alaska Range → country → United States", "Alaska Range → P17 → United States")
+                    .contains(previewClaim.getDisplayName()), previewClaim::getDisplayName);
+            assertEquals("Country → United States", previewRoute.getDisplayName());
+            assertTrue(previewRoute.hoverText().contains("“All countries”"));
+
+            var snapshot = new File(directory, "geography.snapshot.json");
+            new WikidataDynamicObjectJsonStore().saveWithFieldGraph(List.of(range), snapshot, model);
+            var saved = DomainCatalog.openProject(snapshot, modelFile, storage).instancesOf("MountainRange").getFirst();
+            var savedClaim = evidence(saved, "wikidataStatements", WikidataStatementSource.class);
+            var savedRoute = evidence(saved, "wikidataRelationRouteMatches", WikidataRelationRouteMatch.class);
+            assertEquals(previewClaim.getDisplayName(), savedClaim.getDisplayName());
+            assertEquals(previewRoute.getDisplayName(), savedRoute.getDisplayName());
+            assertEquals(previewRoute.hoverText(), savedRoute.hoverText());
+        }
+    }
+
+    private static <T> T evidence(Viewable value, String field, Class<T> type) {
+        List<?> rows = assertInstanceOf(List.class, FieldSet.of(wikidataEntry(value)).read(field));
+        return assertInstanceOf(type, rows.getFirst());
+    }
+
+    private static InstanceSources.Entry wikidataEntry(objectview.Viewable entity) {
+        return (InstanceSources.Entry) ((List<?>) FieldSet.of(entity).read(InstanceSources.FIELD)).getFirst();
+    }
+
+    private static boolean hasTooltip(java.awt.Component component, String expected) {
+        if (component instanceof javax.swing.JComponent swing && expected.equals(swing.getToolTipText())) return true;
+        if (!(component instanceof java.awt.Container container)) return false;
+        return java.util.Arrays.stream(container.getComponents()).anyMatch(child -> hasTooltip(child, expected));
     }
 
     @Test void expandingTheSourcesInObjectViewShowsAllOriginLinksOnce() throws Exception {
@@ -306,19 +399,6 @@ class WikidataSourceFieldsTest {
         if (root instanceof java.awt.Container container) {
             for (java.awt.Component child : container.getComponents()) {
                 objectview.render.LinkRow found = findLink(child, url);
-                if (found != null) return found;
-            }
-        }
-        return null;
-    }
-
-    private static objectview.render.TextRow findLinkedText(
-            java.awt.Component root, int links) {
-        if (root instanceof objectview.render.TextRow row
-                && row.linkedUrls().size() == links) return row;
-        if (root instanceof java.awt.Container container) {
-            for (java.awt.Component child : container.getComponents()) {
-                objectview.render.TextRow found = findLinkedText(child, links);
                 if (found != null) return found;
             }
         }

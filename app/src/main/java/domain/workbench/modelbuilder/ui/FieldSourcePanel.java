@@ -1335,12 +1335,13 @@ public class FieldSourcePanel extends JPanel {
         routes.add(route);
         domain.datasource.wikidata.WikidataRelationRouteSpec spec =
                 new domain.datasource.wikidata.WikidataRelationRouteSpec(routes);
+        var parameters = new java.util.LinkedHashMap<String, String>();
+        if (existing != null) parameters.putAll(existing.parameters());
+        parameters.put(domain.datasource.wikidata.WikidataDatasourceProvider.ROUTES_PARAMETER, spec.toJson());
         domain.datasource.api.SourceRecipe recipe = new domain.datasource.api.SourceRecipe(
                 domain.datasource.wikidata.WikidataDatasourceProvider.ID,
                 domain.datasource.wikidata.WikidataDatasourceProvider.RELATION_ROUTES,
-                java.util.Map.of(
-                        domain.datasource.wikidata.WikidataDatasourceProvider.ROUTES_PARAMETER,
-                        spec.toJson()));
+                parameters);
         GeneratedClassModel owner = ownerClass();
         SourceBindingTarget target = primaryFieldTarget(owner);
         domain.datasource.api.SourceBinding binding = new domain.datasource.api.SourceBinding(target, recipe);

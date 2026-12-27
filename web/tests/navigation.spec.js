@@ -67,6 +67,8 @@ test('a card moves to a window and back with its fields and source visibility', 
     { type: country, id: 'Q28', name: 'Hungary' },
     { type: country, id: 'Q183', name: 'Germany' }
   ];
+  const statement = 'Hungary → shares border with → Austria';
+  const routeHelp = 'The “Land neighbours” route found Austria for landNeighbours. Supporting Wikidata properties: shares border with (P47). This field links to the “All countries” population. The final field contains this entity.';
   await page.route('**/api/**', async (route) => {
     const path = decodeURIComponent(new URL(route.request().url()).pathname);
     if (path === '/api/domains') {
@@ -77,7 +79,16 @@ test('a card moves to a window and back with its fields and source visibility', 
     const item = countries.find(value => path.endsWith('/' + value.id));
     if (item) return route.fulfill({ json: { ...item, fields: [
       { name: 'Regions', kind: 'list', size: 2, open: false, values: ['Pest', 'Nógrád'] },
-      { name: 'Sources', kind: 'text', sourceField: true, value: 'Wikidata' }
+      { name: '@instance-sources', heading: 'Sources', kind: 'ref', sourceField: true, ref: {
+        name: 'Wikidata', url: 'https://www.wikidata.org/wiki/Q28', inline: {
+          fields: [
+            { name: 'wikidataStatements', heading: 'Wikidata statements', kind: 'linked-text',
+              links: [{ text: statement, url: 'https://www.wikidata.org/wiki/Q28#P47' }] },
+            { name: 'wikidataRelationRouteMatches', heading: 'Wikidata relation route matches', kind: 'text',
+              value: 'Land neighbours → Austria', hoverText: routeHelp }
+          ]
+        }
+      } }
     ] } });
     return route.fulfill({ status: 404 });
   });
@@ -89,9 +100,15 @@ test('a card moves to a window and back with its fields and source visibility', 
   const detached = page.getByRole('dialog', { name: 'Hungary' });
   await expect(detached.getByText('Nógrád')).toBeVisible();
   await expect(detached.getByText('Wikidata')).toBeVisible();
+  await detached.getByRole('button', { name: 'expand', exact: true }).click();
+  await expect(detached.getByRole('link', { name: statement })).toHaveAttribute('href',
+    'https://www.wikidata.org/wiki/Q28#P47');
+  await expect(detached.getByText('Land neighbours → Austria')).toHaveAttribute('title', routeHelp);
   await expect(page.getByRole('button', { name: 'Show window' })).toBeVisible();
   await page.getByRole('checkbox', { name: 'Show source fields' }).uncheck();
   await expect(detached.getByText('Wikidata')).toHaveCount(0);
+  await expect(detached.getByText('Land neighbours → Austria')).toHaveCount(0);
+  await expect(detached.getByRole('link', { name: statement })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Germany', exact: true }).click();
   await expect(detached.getByText('Nógrád')).toBeVisible();

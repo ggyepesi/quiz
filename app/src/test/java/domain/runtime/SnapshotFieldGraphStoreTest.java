@@ -10,6 +10,7 @@ import domain.provenance.InstanceSources;
 import domain.provenance.Source;
 import org.junit.jupiter.api.io.TempDir;
 import domain.DomainField;
+import domain.DomainSchemas;
 import domain.compile.transform.ProductCompiler;
 import domain.config.FieldCardinality;
 import domain.datasource.schema.FieldType;
@@ -101,7 +102,10 @@ class SnapshotFieldGraphStoreTest {
                 "the statements that proved the path survive save and load (#590)");
         SnapshotDomain domain = new SnapshotDomain(
                 loaded.objects(), loaded.fieldGraph());
-        List<String> paths = domain.fields("Character").stream()
+        assertNull(domain.fieldSchema("Character").field("wikidataRelationRouteMatches"));
+        assertNull(domain.fieldSchema("Character").field("wikidataStatements"));
+        var transform = new domain.transform.ui.TransformController(domain, null);
+        List<String> paths = transform.fields("Character").stream()
                 .map(DomainField::field).toList();
         assertTrue(paths.contains("wikidataRelationRouteMatches.route"),
                 paths.toString());
@@ -109,8 +113,16 @@ class SnapshotFieldGraphStoreTest {
                 paths.toString());
         assertTrue(paths.contains("wikidataRelationRouteMatches.coverage"),
                 paths.toString());
-        assertEquals("WikidataRelationRouteMatch", domain.fieldSchema("Character")
+        assertEquals("WikidataRelationRouteMatch", transform.operationFieldSchema("Character")
                 .field("wikidataRelationRouteMatches").targetType());
+        var operationFields = DomainSchemas.fieldTypes(transform::operationFieldSchema, "Character");
+        var operationRoute = operationFields.field("wikidataRelationRouteMatches");
+        assertFalse(operationRoute.structural(), "the original field remains selectable for Transform operations");
+        assertTrue(operationRoute.nested().fieldNames().contains("route"));
+        assertTrue(transform.addField("Character", "note", objectview.field.FieldKind.TEXT));
+        assertNotNull(transform.fieldSchema("Character").field("note"));
+        assertNull(transform.fieldSchema("Character").field("wikidataRelationRouteMatches"));
+        assertNotNull(transform.operationFieldSchema("Character").field("wikidataRelationRouteMatches"));
     }
 
     @Test void generatedModelEnrichesOnlyTheFieldGraph() throws Exception {

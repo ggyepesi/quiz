@@ -9,6 +9,7 @@ import domain.datasource.dbpedia.DbpediaDatasourceProvider;
 import domain.datasource.pageviews.PageviewsDatasourceProvider;
 import domain.datasource.glottolog.GlottologDatasourceProvider;
 import domain.datasource.regionmap.OpenMap;
+import domain.datasource.worldportindex.WorldPortIndexDatasourceProvider;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +59,7 @@ public final class Datasources {
                 new WikidataDatasourceProvider(),
                 new PageviewsDatasourceProvider(),
                 new GlottologDatasourceProvider(),
+                new WorldPortIndexDatasourceProvider(),
                 new ImageStatementSources(),
                 new OpenMap(),
                 new domain.datasource.naturalearth.NaturalEarthDatasourceProvider());

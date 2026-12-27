@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import domain.DomainModel;
+import domain.provenance.InstanceSources;
 
 /**
  * What class a dotted path holds inside a {@link TypeSpec}'s scope: the spec's explicit
@@ -58,7 +59,7 @@ final class TypeSpecPaths {
             if (prefix.length() > 0) prefix.append('.');
             prefix.append(segment);
             List<FieldRef> references = current.stream()
-                    .map(base::fieldSchema).filter(Objects::nonNull)
+                    .map(base::fieldSchema).map(InstanceSources::backingSchema).filter(Objects::nonNull)
                     .map(schema -> field(schema, segment)).filter(Objects::nonNull)
                     .filter(FieldRef::reference).toList();
             if (references.isEmpty()) {

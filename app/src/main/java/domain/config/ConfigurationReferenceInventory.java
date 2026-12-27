@@ -101,6 +101,8 @@ public final class ConfigurationReferenceInventory {
         GROUP_REFERENCE_SUBGROUP_FIELD,
         GROUP_MEMBERSHIP_INHERITANCE_FIELD,
         GROUP_STORED_TEXT_SET_FIELD,
+        GROUP_STORED_REFERENCE_FIELD,
+        GROUP_STORED_REFERENCE_CLASS,
         GROUPED_MAP_INPUT,
         GROUP_POPULATION,
         GENERATED_GROUP_MEMBER_CLASS,
@@ -174,8 +176,8 @@ public final class ConfigurationReferenceInventory {
                         (id, name) -> project.putGroupTemplate(project.findGroupTemplate(template.id())
                                 .withReferenceSubgroups(subgroups.withMembersField(name))));
             }
-            boolean sets = !template.storedTextSetField().isEmpty();
-            if (template.groupSource() == null && !sets) continue;
+            boolean savedValues = template.groupsSavedValues();
+            if (template.groupSource() == null && !savedValues) continue;
             var owner = new Site(SiteKind.CONFIGURATION, template.id(), "", "", template.name());
             add(found, owner, classTarget(project, template.memberClassId(), template.memberClassName()),
                     Relation.GROUP_MEMBER_CLASS, "member class", true,
@@ -188,13 +190,22 @@ public final class ConfigurationReferenceInventory {
                             Relation.GROUP_MEMBERSHIP_INHERITANCE_FIELD, "inherit membership from", true, null);
                 }
             }
-            if (sets) {
+            if (savedValues) {
                 var member = template.memberClass(project);
                 if (member != null) {
-                    addField(found, owner, fieldTarget(project, member.className(), template.storedTextSetField()),
-                            Relation.GROUP_STORED_TEXT_SET_FIELD, "group by saved values", true,
-                            (id, name) -> project.putGroupTemplate(GroupTemplate.fromStoredTextSets(
-                                    template.id(), template.name(), member, name, template.unmatchedGroupName())));
+                    var relation = template.storedReferenceGroups() == null
+                            ? Relation.GROUP_STORED_TEXT_SET_FIELD : Relation.GROUP_STORED_REFERENCE_FIELD;
+                    addField(found, owner, fieldTarget(project, member.className(), template.savedValueField()),
+                            relation, "group by saved values", true,
+                            (id, name) -> project.putGroupTemplate(project.findGroupTemplate(template.id())
+                                    .withSavedValueField(project, name)));
+                }
+                if (template.storedReferenceGroups() != null) {
+                    template.storedReferenceGroups().groups().stream().flatMap(group -> group.values().stream())
+                            .map(domain.runtime.TemplateGroupSnapshot.InstanceRef::classId)
+                            .filter(id -> !id.isBlank()).distinct().forEach(id ->
+                                    add(found, owner, classTarget(project, id, ""),
+                                            Relation.GROUP_STORED_REFERENCE_CLASS, "matching card class", true, null));
                 }
             } else {
                 var binding = template.groupSourceBinding();

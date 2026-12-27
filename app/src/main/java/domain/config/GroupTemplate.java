@@ -9,11 +9,14 @@ import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.schema.FieldType;
+import domain.runtime.TemplateGroupSnapshot.InstanceRef;
 import objectview.Viewable;
 import objectview.group.ViewableGroupFields;
+import wikidata.WikidataIds;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 
 /** Projects a fixed group structure from loaded records with instance or text descriptions. */
@@ -33,7 +36,37 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String unmatchedGroupName,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String inheritMembershipFrom,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String storedTextSetField,
-                            @JsonInclude(JsonInclude.Include.NON_NULL) ReferenceSubgroups referenceSubgroups) {
+                            @JsonInclude(JsonInclude.Include.NON_NULL) ReferenceSubgroups referenceSubgroups,
+                            @JsonInclude(JsonInclude.Include.NON_NULL) StoredReferenceGroups storedReferenceGroups) {
+    /** Named groups that match any of their configured references in one saved field. */
+    public record StoredReferenceGroups(String field, List<ReferenceValueGroup> groups,
+            @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeSubclasses) {
+        public StoredReferenceGroups {
+            field = DeclarationIds.clean(field);
+            groups = groups == null ? List.of() : List.copyOf(groups);
+        }
+
+        public StoredReferenceGroups withField(String name) {
+            return new StoredReferenceGroups(name, groups, includeSubclasses);
+        }
+    }
+
+    /** A classless reference identifies a Wikidata item. A typed reference identifies a card. */
+    public record ReferenceValueGroup(String id, String name, List<InstanceRef> values) {
+        public ReferenceValueGroup {
+            id = DeclarationIds.clean(id);
+            name = DeclarationIds.clean(name);
+            values = values == null ? List.of() : values.stream().filter(java.util.Objects::nonNull)
+                    .map(value -> new InstanceRef(DeclarationIds.clean(value.classId()), value.id()))
+                    .distinct().toList();
+        }
+
+        public String description(java.util.function.Function<InstanceRef, String> label) {
+            return name + " · " + values.stream().map(label).collect(java.util.stream.Collectors.joining(", "));
+        }
+    }
+
+
     /** Derive child groups from one reference collection on instances of the member class. */
     public record ReferenceSubgroups(String parentGroupId, String membersField, String namePrefix,
             @JsonInclude(JsonInclude.Include.NON_EMPTY) List<SubgroupName> customNames) {
@@ -85,7 +118,19 @@ public record GroupTemplate(String id, String name, String sourceClassId,
         this(id, name, sourceClassId, descriptionField, membersField, childrenField, includeChildGroupMembers,
                 generatedGroups, memberClassId, memberClassName, parentField, populationSelectionId,
                 populationSelectionName, acquisition, groupSource, unmatchedGroupName, inheritMembershipFrom,
-                storedTextSetField, null);
+                storedTextSetField, null, null);
+    }
+
+    public GroupTemplate(String id, String name, String sourceClassId, String descriptionField,
+                         String membersField, String childrenField, boolean includeChildGroupMembers,
+                         List<GeneratedGroupRule> generatedGroups, String memberClassId, String memberClassName,
+                         String parentField, String populationSelectionId, String populationSelectionName,
+                         Acquisition acquisition, SourceRecipe groupSource, String unmatchedGroupName,
+                         String inheritMembershipFrom, String storedTextSetField, ReferenceSubgroups referenceSubgroups) {
+        this(id, name, sourceClassId, descriptionField, membersField, childrenField, includeChildGroupMembers,
+                generatedGroups, memberClassId, memberClassName, parentField, populationSelectionId,
+                populationSelectionName, acquisition, groupSource, unmatchedGroupName, inheritMembershipFrom,
+                storedTextSetField, referenceSubgroups, null);
     }
 
     public static GroupTemplate fromDatasource(String id, String name, GeneratedClassModel member, SourceRecipe source) {
@@ -103,6 +148,27 @@ public record GroupTemplate(String id, String name, String sourceClassId,
         return new GroupTemplate(id, name, "", "", "", "", false, List.of(),
                 member == null ? "" : member.declarationId(), member == null ? "" : member.className(),
                 "", "", "", null, null, unmatchedGroupName, "", field);
+    }
+
+    public static GroupTemplate fromStoredReferences(String id, String name, GeneratedClassModel member,
+            StoredReferenceGroups grouping, String unmatchedGroupName) {
+        return new GroupTemplate(id, name, "", "", "", "", false, List.of(),
+                member == null ? "" : member.declarationId(), member == null ? "" : member.className(),
+                "", "", "", null, null, unmatchedGroupName, "", "", null, grouping);
+    }
+
+    public boolean groupsSavedValues() {
+        return !storedTextSetField.isEmpty() || storedReferenceGroups != null;
+    }
+
+    public String savedValueField() {
+        return storedReferenceGroups == null ? storedTextSetField : storedReferenceGroups.field();
+    }
+
+    GroupTemplate withSavedValueField(GeneratedProjectModel project, String field) {
+        var member = memberClass(project);
+        return storedReferenceGroups == null ? fromStoredTextSets(id, name, member, field, unmatchedGroupName)
+                : fromStoredReferences(id, name, member, storedReferenceGroups.withField(field), unmatchedGroupName);
     }
 
     public GroupTemplate(String id, String name, String sourceClassId, String descriptionField,
@@ -222,7 +288,7 @@ public record GroupTemplate(String id, String name, String sourceClassId,
     }
 
     public String membersField() {
-        return acquisition == null && groupSource == null && storedTextSetField.isBlank()
+        return acquisition == null && groupSource == null && !groupsSavedValues()
                 ? membersField : ViewableGroupFields.MEMBERS;
     }
 
@@ -284,6 +350,22 @@ public record GroupTemplate(String id, String name, String sourceClassId,
         return field != null && isText(field.type()) && field.cardinality() == FieldCardinality.COLLECTION;
     }
 
+    public static boolean acceptsStoredReferenceGroupField(GeneratedProjectModel project, GeneratedFieldModel field) {
+        return field != null && field.type() == FieldType.ENTITY && field.cardinality() == FieldCardinality.COLLECTION
+                && (field.unclassedEntity() || referenceValueClass(project, field) != null);
+    }
+
+    public static GeneratedClassModel referenceValueClass(GeneratedProjectModel project, GeneratedFieldModel field) {
+        return field == null || field.unclassedEntity() ? null
+                : project.resolveClass(field.entityDeclarationId(), field.entityClassName());
+    }
+
+    public GeneratedFieldModel savedValueSource(GeneratedProjectModel project) {
+        var member = memberClass(project);
+        return member == null ? null : member.effectiveFields(project).stream()
+                .filter(field -> field.name().equals(savedValueField())).findFirst().orElse(null);
+    }
+
     public GeneratedClassModel memberClass(GeneratedProjectModel project) {
         if (hasMemberClass()) return project.resolveClass(memberClassId, memberClassName);
         var field = field(project, membersField());
@@ -320,35 +402,35 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                     return from.equals(population.className()) ? rule.withPopulation(
                             new GeneratedGroupRule.MemberPopulation(to, population.matching())) : rule;
                 }).toList(), memberClassId, memberClassName, parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups);
+                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups, storedReferenceGroups);
     }
 
     public GroupTemplate withGeneratedGroups(List<GeneratedGroupRule> rules) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, rules, memberClassId, memberClassName,
                 parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups);
+                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups, storedReferenceGroups);
     }
 
     GroupTemplate withMemberClass(String declarationId, String className) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, declarationId, className,
                 parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups);
+                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups, storedReferenceGroups);
     }
 
     GroupTemplate withPopulation(String declarationId, String selectionName) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, memberClassId, memberClassName,
                 parentField, declarationId, selectionName, acquisition, groupSource, unmatchedGroupName,
-                inheritMembershipFrom, storedTextSetField, referenceSubgroups);
+                inheritMembershipFrom, storedTextSetField, referenceSubgroups, storedReferenceGroups);
     }
 
     public GroupTemplate withReferenceSubgroups(ReferenceSubgroups value) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, memberClassId, memberClassName,
                 parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, value);
+                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, value, storedReferenceGroups);
     }
 
     public List<GeneratedFieldModel> referenceSubgroupFields(GeneratedProjectModel project) {
@@ -392,25 +474,57 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                 .map(GeneratedFieldModel::name).toList();
     }
 
+    private void validateReferenceGroups(GeneratedProjectModel project, GeneratedFieldModel field,
+            List<String> problems) {
+        var ids = new HashSet<String>();
+        var names = new HashSet<String>();
+        var target = referenceValueClass(project, field);
+        if (!unmatchedGroupName.isEmpty()) names.add(unmatchedGroupName);
+        if (storedReferenceGroups.groups().isEmpty()) problems.add("Add at least one group of matching items.");
+        for (var group : storedReferenceGroups.groups()) {
+            if (group.id().isEmpty() || !ids.add(group.id()) || group.name().isEmpty() || !names.add(group.name())) {
+                problems.add("Give each group a distinct name and identity.");
+            }
+            if (group.values().isEmpty() || group.values().stream().anyMatch(value -> !validReference(project, target, value))) {
+                problems.add("Choose " + (target == null ? "Wikidata items" : target.className() + " cards")
+                        + " for " + group.name() + ".");
+            }
+        }
+    }
+
+    private static boolean validReference(GeneratedProjectModel project, GeneratedClassModel target, InstanceRef value) {
+        if (value == null || value.id() == null || value.id().isBlank()) return false;
+        if (target == null) return "".equals(value.classId()) && WikidataIds.isQid(value.id());
+        var identityClass = project.findClassById(value.classId());
+        // A subtype card can keep the identity of the base class that supplied it.
+        return identityClass != null && (project.isSameOrSubclass(identityClass.className(), target.className())
+                || project.isSameOrSubclass(target.className(), identityClass.className()));
+    }
+
     public List<String> problems(GeneratedProjectModel project) {
         List<String> problems = new ArrayList<>();
         if (referenceSubgroups != null && (groupSource != null || acquisition != null
-                || !storedTextSetField.isEmpty() || referenceSubgroups.parentGroupId().isBlank()
+                || groupsSavedValues() || referenceSubgroups.parentGroupId().isBlank()
                 || referenceSubgroupFields(project).stream().noneMatch(
                         field -> field.name().equals(referenceSubgroups.membersField())))) {
             problems.add("Choose a parent group and a collection of member references to supply its subgroups.");
         }
         if (id.isBlank() || name.isBlank()) problems.add("Name the group template.");
-        if (!storedTextSetField.isBlank()) {
+        if (groupsSavedValues()) {
             var member = memberClass(project);
+            var field = savedValueSource(project);
+            boolean validField = storedReferenceGroups == null ? acceptsStoredTextSetField(field)
+                    : acceptsStoredReferenceGroupField(project, field);
             if (member == null) problems.add("Choose a member class.");
-            else if (member.effectiveFields(project).stream().noneMatch(field ->
-                    field.name().equals(storedTextSetField) && acceptsStoredTextSetField(field))) {
-                problems.add("Choose a text collection on " + member.className() + ".");
+            else if (!validField) {
+                problems.add("Choose a " + (storedReferenceGroups == null ? "text collection" : "reference collection")
+                        + " on " + member.className() + ".");
             }
-            if (groupSource != null || acquisition != null || !sourceClassId.isBlank()) {
-                problems.add("Groups from saved text sets have one member field as their source.");
+            if (groupSource != null || acquisition != null || !sourceClassId.isBlank()
+                    || storedReferenceGroups != null && !storedTextSetField.isEmpty()) {
+                problems.add("Groups from saved values have one member field as their source.");
             }
+            if (storedReferenceGroups != null && validField) validateReferenceGroups(project, field, problems);
             return List.copyOf(problems);
         }
         if (groupSource != null) {

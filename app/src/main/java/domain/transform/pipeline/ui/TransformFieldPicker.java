@@ -179,8 +179,8 @@ final class TransformFieldPicker {
                 fieldPicker.setConfigRows(
                         sample == null ? new ViewConfig() : ViewConfig.of(sampleClass(sample)),
                         sample,
-                        controller.fieldTypes(type),
-                        controller.structuralFields(type));
+                        DomainSchemas.fieldTypes(controller::operationFieldSchema, type),
+                        DomainSchemas.structuralFields(controller.operationFieldSchema(type)));
                 // Subclass-aware, like the coverage picker: show a subtype's OWN fields
                 // (e.g. USState.admissionDate) under its heading, so Filter can target them.
                 fieldPicker.setClassBranches(

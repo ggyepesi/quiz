@@ -2,8 +2,10 @@ package domain.compile.codegen;
 
 import wikidata.WikidataIds;
 
+import domain.provenance.InstanceSources;
 import domain.runtime.Quantity;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataObjectGraph;
 import objectview.Viewable;
 import objectview.media.ImagePane;
 import domain.config.CanonicalSpec;
@@ -113,7 +115,8 @@ public class GeneratedViewableMapper {
     public List<Viewable> mapRoots(List<WikidataDynamicObject> roots) throws Exception {
         List<Viewable> out = new ArrayList<>();
         if (roots == null) return out;
-        prepareSourceCanonicalization(roots);
+        var reachable = WikidataObjectGraph.reachable(roots);
+        prepareSourceCanonicalization(reachable);
         // Distinct instances: two roots that are the same entity (same qid, e.g. a
         // work + its inline-reference copy) map to ONE instance — add it once.
         java.util.Set<Object> added =
@@ -133,14 +136,18 @@ public class GeneratedViewableMapper {
         // recursion got this for free by unwinding child-first; an iterative pass has to
         // say so.
         List<Population> naming = new ArrayList<>();
+        List<Viewable> evidenceCards = new ArrayList<>();
         while (!pendingPopulation.isEmpty()) {
             Population population = pendingPopulation.removeFirst();
             populate(population);
+            if (population.target() instanceof Viewable card
+                    && InstanceSources.hasWikidataEvidence(population.source())) evidenceCards.add(card);
             if (!population.merge()) naming.add(population);
         }
         for (int i = naming.size() - 1; i >= 0; i--) {
             canonicalName(naming.get(i));
         }
+        InstanceSources.prepareWikidataEvidence(reachable, runtime.project(), evidenceCards);
         return out;
     }
 
@@ -176,13 +183,11 @@ public class GeneratedViewableMapper {
         }
     }
 
-    private void prepareSourceCanonicalization(List<WikidataDynamicObject> roots) {
+    private void prepareSourceCanonicalization(List<WikidataDynamicObject> reachable) {
         canonicalSourceByType.clear();
         canonicalSourceKeyByType.clear();
         canonicalSourceIdentitiesByType.clear();
         canonicalOccurrenceIdentitiesByType.clear();
-        List<WikidataDynamicObject> reachable =
-                domain.runtime.WikidataObjectGraph.reachable(roots);
         for (GeneratedViewableRuntime.ClassRuntime classRuntime : runtime.byType().values()) {
             GeneratedClassModel model = classRuntime.model();
             if (model == null || model.classKind()

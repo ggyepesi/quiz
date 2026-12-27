@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
+import domain.runtime.TemplateGroupSnapshot.InstanceRef;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
@@ -43,6 +44,8 @@ import java.awt.Container;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -54,6 +57,67 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A configured group keeps ordinary entity rendering; it is not a second card type. */
 class ConfiguredGroupsTest {
+
+    @Test void savedReferenceGroupsMatchTypedLocalCardsAndRespectTheSubclassOption(@TempDir Path dir)
+            throws Exception {
+        var model = new GeneratedProjectModel();
+        model.name("Art groups");
+        var painter = new GeneratedClassModel("Painter");
+        model.rootClass(painter);
+        var portraitPainter = new GeneratedClassModel("PortraitPainter");
+        portraitPainter.baseClassName("Painter");
+        model.addClass(portraitPainter);
+        var movement = new GeneratedClassModel("Movement");
+        model.addClass(movement);
+        var school = new GeneratedClassModel("School");
+        school.baseClassName("Movement");
+        model.addClass(school);
+        painter.addField("movements", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("Movement");
+        model.ensureDeclarationIdentities();
+
+        var chosen = new WikidataDynamicObject("local-style", "The movement");
+        chosen.type("Movement");
+        var sameId = new WikidataDynamicObject("local-style", "The school");
+        sameId.type("School");
+        var first = new WikidataDynamicObject("first-painter", "First painter");
+        first.type("Painter");
+        first.put("movements", List.of(chosen));
+        var portrait = new WikidataDynamicObject("portrait-painter", "Portrait painter");
+        portrait.type("PortraitPainter");
+        portrait.put("movements", List.of(chosen));
+        var other = new WikidataDynamicObject("other-painter", "Other painter");
+        other.type("Painter");
+        other.put("movements", List.of(sameId));
+
+        var rule = new GroupTemplate.ReferenceValueGroup("decl:local-style", "Movement members",
+                List.of(InstanceRef.of(model, chosen)));
+        var direct = GroupTemplate.fromStoredReferences("decl:direct", "Direct painters", painter,
+                new GroupTemplate.StoredReferenceGroups("movements", List.of(rule), false), "Needs review");
+        var inclusive = GroupTemplate.fromStoredReferences("decl:inclusive", "Painters with subclasses", painter,
+                new GroupTemplate.StoredReferenceGroups("movements", List.of(rule), true), "Needs review");
+        assertEquals(List.of(), direct.problems(model));
+        assertEquals(List.of(), inclusive.problems(model));
+        model.putGroupTemplate(direct);
+        model.putGroupTemplate(inclusive);
+
+        var storage = DomainStorage.in(dir.toFile());
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(List.of(first, portrait, other, chosen, sameId), List.of(), null, model),
+                null, List.of()), storage).write();
+        var reopened = DomainCatalog.openProject(storage.snapshotFile(model.name()), storage.modelFile(model.name()), storage);
+        var savedModel = reopened.capability(ProjectBacking.class).projectModel();
+        assertEquals(direct, savedModel.findGroupTemplate(direct.id()));
+        assertEquals(inclusive, savedModel.findGroupTemplate(inclusive.id()));
+
+        for (var template : List.of(direct, inclusive)) {
+            var root = ConfiguredGroups.bindingForGroupClass(reopened.groupRootBindings(), template.name()).root();
+            var members = root.getChildren().stream().collect(Collectors.toMap(ViewableGroup::getName,
+                    group -> group.getMembers().stream().map(Viewable::getIdentifier).collect(Collectors.toSet())));
+            assertEquals(template == direct ? Set.of("first-painter") : Set.of("first-painter", "portrait-painter"),
+                    members.get("Movement members"));
+            assertEquals(Set.of("other-painter"), members.get("Needs review"));
+        }
+    }
 
     @Test void aCustomSubgroupNameKeepsTheSameMembershipAndLinkIdentity() {
         var model = new GeneratedProjectModel();
@@ -373,7 +437,7 @@ class ConfiguredGroupsTest {
 
         var fresh = ConfiguredGroups.presentationBindings(fixture.model(), pool);
         var loaded = ProductCompiler.compileSaved(fixture.model(), pool, java.util.Map.of(),
-                ProductCompiler.classSchemas(fixture.model()), false, saved);
+                ProductCompiler.classSchemas(fixture.model()), false, saved, pool);
         var reopened = ConfiguredGroups.presentationBindings(loaded);
         for (var outlines : List.of(fresh, reopened)) {
             assertEquals(1, outlines.size());

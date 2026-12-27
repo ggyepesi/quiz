@@ -2,11 +2,14 @@ package quiz.web;
 
 import org.junit.jupiter.api.Test;
 import domain.provenance.InstanceSources;
+import domain.provenance.WikidataRelationRouteMatch;
+import domain.provenance.WikidataSource;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ViewableJsonSourceTest {
 
@@ -28,25 +31,21 @@ class ViewableJsonSourceTest {
         nomination.wikidataStatementSources(List.of(
                 new domain.provenance.WikidataStatementSource(
                         "Q28$a", "Q28", "P1411", "Q103916", "Best Actor")));
+        var subject = new domain.runtime.WikidataDynamicObject("Q28", "Nominee");
+        InstanceSources.prepareWikidataEvidence(List.of(nomination, subject), null);
 
-        ViewableView.Field source = statements(ViewableJson.of(nomination,
-                statementTicks("@view:display", "statementJson", "guid")));
+        var root = ViewableJson.of(nomination, statementTicks("@view:display", "statementJson", "guid"));
+        ViewableView.Field source = statements(root);
 
         assertEquals("wikidataStatements", source.name());
         assertEquals("ref", source.kind());
         assertNull(source.size(), "the collection adds no disclosure of its own");
-        assertEquals("Q28 — P1411 → Best Actor (Q103916)",
-                source.ref().name());
-        assertNull(source.ref().url(),
-                "the complete triple must not pretend to have one destination");
-        assertEquals(java.util.Arrays.asList(
-                        "https://www.wikidata.org/wiki/Q28",
-                        null,
-                        "https://www.wikidata.org/wiki/Property:P1411",
-                        null,
-                        "https://www.wikidata.org/wiki/Q103916"),
+        assertTrue(List.of("Nominee → nominated for → Best Actor", "Nominee → P1411 → Best Actor")
+                .contains(source.ref().name()), source.ref()::name);
+        assertEquals(List.of("https://www.wikidata.org/wiki/Q28#P1411"),
                 source.ref().links().stream()
                         .map(ViewableView.LinkPart::url).toList());
+        assertEquals(Boolean.TRUE, source(root).sourceField());
         ViewableView.Field exact = source.ref().inline().fields().stream()
                 .filter(field -> "statementJson".equals(field.name()))
                 .findFirst().orElseThrow();
@@ -94,6 +93,10 @@ class ViewableJsonSourceTest {
                 new domain.provenance.WikidataStatementSource(
                         "Q233969$b", "Q233969", "P166", "Q35637",
                         "Nobel Peace Prize")));
+        var match = new WikidataRelationRouteMatch("Award", "prizes", "award", "Award received",
+                new WikidataSource("Q35637", "Nobel Peace Prize"), WikidataRelationRouteMatch.Status.RETAINED,
+                List.of("Q66107$a"));
+        award.addWikidataRelationRouteMatch(match);
 
         // The default ticks each statement's DISPLAY: captions, nothing to open.
         ViewableView view = ViewableJson.of(award);
@@ -104,12 +107,18 @@ class ViewableJsonSourceTest {
         assertEquals("refs", source.kind());
         assertEquals(2, source.size());
         assertEquals(false, source.open());
-        assertEquals(List.of(
-                        "Q66107 — P166 → Nobel Peace Prize (Q35637)",
-                        "Q233969 — P166 → Nobel Peace Prize (Q35637)"),
-                source.refs().stream().map(ViewableView.Ref::name).toList());
+        assertEquals(List.of("https://www.wikidata.org/wiki/Q66107#P166", "https://www.wikidata.org/wiki/Q233969#P166"),
+                source.refs().stream().map(ref -> ref.links().getFirst().url()).toList());
         assertEquals(0, source.refs().stream()
                 .filter(ref -> ref.inline() != null).count());
+        var route = source(view).ref().inline().fields().stream()
+                .filter(field -> "wikidataRelationRouteMatches".equals(field.name()))
+                .findFirst().orElseThrow();
+        assertEquals("text", route.kind());
+        assertEquals("Award received → Nobel Peace Prize", route.value());
+        assertTrue(route.hoverText().contains("P166"));
+        assertNull(route.ref(), "hover text keeps the singleton's ordinary text layout");
+        assertEquals(List.of(InstanceSources.FIELD), view.fields().stream().map(ViewableView.Field::name).toList());
 
         // Ticking a field under the statement makes each one expandable.
         ViewableView.Field ticked = statements(ViewableJson.of(award,
@@ -123,7 +132,11 @@ class ViewableJsonSourceTest {
     }
 
     private static objectview.viewconfig.ViewConfig statementTicks(String... fields) {
-        return ticks("wikidataStatements", fields);
+        var source = ticks("wikidataStatements", fields);
+        source.addField("caption", objectview.viewconfig.ViewConfig.leaf());
+        var root = objectview.viewconfig.ViewConfig.leaf();
+        root.addField(InstanceSources.FIELD, source);
+        return root;
     }
 
     private static objectview.viewconfig.ViewConfig ticks(
@@ -143,7 +156,7 @@ class ViewableJsonSourceTest {
     }
 
     private static ViewableView.Field statements(ViewableView view) {
-        return view.fields().stream()
+        return source(view).ref().inline().fields().stream()
                 .filter(f -> "wikidataStatements".equals(f.name()))
                 .findFirst().orElseThrow(() -> new AssertionError(view.fields()));
     }

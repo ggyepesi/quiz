@@ -216,8 +216,7 @@ public final class ConfigurationPaths {
         var names = new HashMap<String, String>();
         if (!cache.isFile()) return names;
         try {
-            new wikidata.explore.WikidataPropertyStore(cache).read()
-                    .forEach(property -> names.put(property.pid(), property.label()));
+            names.putAll(new wikidata.explore.WikidataPropertyStore(cache).labels());
         } catch (IOException unreadable) {
             names.clear();
         }

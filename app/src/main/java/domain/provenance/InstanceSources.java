@@ -1,16 +1,21 @@
 package domain.provenance;
 
+import domain.config.GeneratedProjectModel;
 import domain.curation.ValueSource;
 import domain.datasource.api.DatasourceInstanceField;
 import domain.datasource.api.SourceValueKind;
 import domain.datasource.api.SourceValueSchema;
 import domain.datasource.api.acquisition.PopulationSource;
 import domain.datasource.evidence.WikipediaArticle;
+import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.runtime.ValueObject;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataObjectGraph;
+import objectview.Viewable;
 import objectview.ViewableAdapter;
 import objectview.annotations.DisplayField;
 import objectview.annotations.Hidden;
+import objectview.annotations.HiddenByDefault;
 import objectview.annotations.Inline;
 import objectview.field.FieldKind;
 import objectview.field.FieldRef;
@@ -23,8 +28,11 @@ import objectview.plan.TypeShape;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -41,10 +49,11 @@ public final class InstanceSources {
     public static final String FIELD = "@instance-sources";
     public static final String ACCEPTED_FIELD = "acceptedSource";
     private static final String TYPE = "Instance source";
+    // Sources owns its entries. Select their fields by default and use ordinary disclosure.
     private static final FieldRef COLLECTION = FieldRef.described(
             FIELD, "Sources", FieldRole.PROVENANCE, FieldKind.COLLECTION, FieldKind.REFERENCE,
             "List<Source>", true, true, TYPE,
-            false, false, false, false, "", true);
+            false, false, false, true, false, "", true);
 
     public static final DatasourceInstanceField STATIC_RECORD_ORIGINS = new DatasourceInstanceField() {
         @Override public String name() { return "staticRecordSources"; }
@@ -69,27 +78,29 @@ public final class InstanceSources {
     }
 
     private static boolean originName(String name) {
-        return name != null && Origins.NAMES.contains(name);
+        return name != null && SourceFields.DECLARED.origins().contains(name);
     }
 
     /** The fields whose declarations say they are the instance's own origin: each
      *  provider's declared instance-origin fields, plus the accepted curation record this
      *  class declares itself. Field and relation evidence is never among them. */
-    static java.util.Set<String> originFields() { return Origins.NAMES; }
+    static Set<String> originFields() { return SourceFields.DECLARED.origins(); }
 
-    private static final class Origins {
-        private static final java.util.Set<String> NAMES = names();
+    private record SourceFields(Set<String> origins, Set<String> evidence) {
+        private static final SourceFields DECLARED = load();
 
-        private static java.util.Set<String> names() {
-            var names = new java.util.LinkedHashSet<String>();
+        private static SourceFields load() {
+            var origins = new LinkedHashSet<String>();
+            var evidence = new LinkedHashSet<String>();
             for (var provider : domain.datasource.Datasources.standard().providers()) {
                 for (var field : provider.declaredInstanceFields()) {
-                    if (field.instanceOrigin()) names.add(field.name());
+                    if (field.instanceOrigin()) origins.add(field.name());
+                    if (field.sourceEntryEvidence()) evidence.add(field.name());
                 }
             }
-            names.add(ACCEPTED_FIELD);
-            names.add(STATIC_RECORD_ORIGINS.name());
-            return java.util.Set.copyOf(names);
+            origins.add(ACCEPTED_FIELD);
+            origins.add(STATIC_RECORD_ORIGINS.name());
+            return new SourceFields(Set.copyOf(origins), Set.copyOf(evidence));
         }
     }
 
@@ -109,18 +120,91 @@ public final class InstanceSources {
             implements FieldSchema { }
 
     private static List<FieldRef> project(List<FieldRef> fields) {
-        if (fields.stream().noneMatch(InstanceSources::instanceOrigin)) return fields;
+        if (fields.stream().noneMatch(InstanceSources::shownInSources)) return fields;
         var published = new ArrayList<FieldRef>();
         boolean placed = false;
         for (var field : fields) {
-            if (!instanceOrigin(field) && !FIELD.equals(field.name())) {
+            if (!shownInSources(field) && !FIELD.equals(field.name())) {
                 published.add(field);
-            } else if (!placed) {
+                continue;
+            }
+            if (!placed) {
                 published.add(COLLECTION);
                 placed = true;
             }
         }
         return List.copyOf(published);
+    }
+
+    private static boolean shownInSources(FieldRef field) {
+        return instanceOrigin(field) || sourceEntryEvidence(field);
+    }
+
+    private static boolean sourceEntryEvidence(FieldRef field) {
+        return SourceFields.DECLARED.evidence().contains(field.name());
+    }
+
+    /** Supply the same labels and configured bounds to saved and freshly mapped cards. */
+    public static void prepareWikidataEvidence(List<WikidataDynamicObject> pool, GeneratedProjectModel model) {
+        prepareWikidataEvidence(WikidataObjectGraph.reachable(pool), model, List.of());
+    }
+
+    public static boolean hasWikidataEvidence(WikidataDynamicObject object) {
+        return !object.wikidataStatementSources().isEmpty() || !object.wikidataRelationRouteMatches().isEmpty();
+    }
+
+    public static void prepareWikidataEvidence(List<WikidataDynamicObject> reachable, GeneratedProjectModel model,
+            List<? extends Viewable> mapped) {
+        var labels = new LinkedHashMap<String, String>();
+        var evidenceOwners = new ArrayList<WikidataDynamicObject>();
+        for (var object : reachable) {
+            if (hasWikidataEvidence(object)) {
+                evidenceOwners.add(object);
+            }
+            String id = object.qid();
+            String label = object.getDisplayName();
+            if (!id.isBlank() && label != null && !label.isBlank() && !id.equals(label)) {
+                labels.putIfAbsent(id, label);
+            }
+        }
+        if (evidenceOwners.isEmpty()) return;
+
+        var populations = new LinkedHashMap<RouteField, String>();
+        if (model != null) {
+            for (var owner : model.classes()) {
+                for (var field : owner.effectiveFields(model)) {
+                    if (field.linkPopulationBound() != null) {
+                        populations.put(new RouteField(owner.className(), field.name()),
+                                field.linkPopulationBound().selectionName());
+                    }
+                }
+            }
+        }
+        var context = new EvidenceContext(Map.copyOf(labels), Map.copyOf(populations));
+        for (var owner : evidenceOwners) {
+            setEvidenceContext(owner, context);
+        }
+        for (var owner : mapped) setEvidenceContext(owner, context);
+    }
+
+    private static void setEvidenceContext(Viewable owner, EvidenceContext context) {
+        if (owner.fields() instanceof Projection projection) {
+            projection.evidenceContext = context;
+        }
+    }
+
+    private record RouteField(String ownerClass, String field) { }
+
+    private record EvidenceContext(Map<String, String> labels, Map<RouteField, String> populations) {
+        private static final EvidenceContext EMPTY = new EvidenceContext(Map.of(), Map.of());
+
+        private String label(String id) {
+            return wikidata.WikidataIds.isPid(id) ? PropertyLabels.LABELS.get(id) : labels.get(id);
+        }
+
+        private String population(WikidataRelationRouteMatch match) {
+            return populations.get(new RouteField(match.ownerClass(), match.field()));
+        }
     }
 
     public static FieldSet fields(FieldSet backing, Supplier<Entry> accepted) {
@@ -170,13 +254,24 @@ public final class InstanceSources {
         @Hidden private final String kind;
         @Hidden private final String id;
         @DisplayField private final LinkedTextSequence caption;
-        @Inline private final WikipediaArticle retainedArticle;
+        @Inline @HiddenByDefault private final WikipediaArticle retainedArticle;
+        @objectview.annotations.Label("Wikidata statements")
+        private final List<WikidataStatementSource> wikidataStatements;
+        @objectview.annotations.Label("Wikidata relation route matches")
+        private final List<WikidataRelationRouteMatch> wikidataRelationRouteMatches;
 
         private Entry(String kind, String id, LinkedTextSequence caption, WikipediaArticle retainedArticle) {
+            this(kind, id, caption, retainedArticle, List.of(), List.of());
+        }
+
+        private Entry(String kind, String id, LinkedTextSequence caption, WikipediaArticle retainedArticle,
+                List<WikidataStatementSource> statements, List<WikidataRelationRouteMatch> routes) {
             this.kind = kind == null ? "" : kind.strip();
             this.id = id == null ? "" : id.strip();
             this.caption = caption;
             this.retainedArticle = retainedArticle;
+            this.wikidataStatements = statements;
+            this.wikidataRelationRouteMatches = routes;
         }
 
         @Override public String provenance() { return kind; }
@@ -196,6 +291,10 @@ public final class InstanceSources {
         // members until the underlying descriptors change (including retained articles).
         private List<Source> origins = List.of();
         private List<Source> visible = List.of();
+        private List<WikidataStatementSource> statements = List.of();
+        private List<WikidataRelationRouteMatch> routes = List.of();
+        private volatile EvidenceContext evidenceContext = EvidenceContext.EMPTY;
+        private EvidenceContext visibleContext = EvidenceContext.EMPTY;
 
         private Projection(FieldSet backing, Supplier<Entry> accepted) {
             this.backing = backing;
@@ -206,11 +305,14 @@ public final class InstanceSources {
         @Override public FieldRef displayField() { return backing.displayField(); }
         @Override public boolean has(String name) {
             return FIELD.equals(name)
-                    ? backing.field(FIELD) != null || backing.fields().stream().anyMatch(InstanceSources::instanceOrigin)
+                    ? backing.field(FIELD) != null || backing.fields().stream()
+                            .anyMatch(InstanceSources::shownInSources)
                     : !isProjectedOrigin(name) && backing.has(name);
         }
 
         @Override public Object read(String name) {
+            // Evidence paths remain addressable for stored Transform rules. Only the
+            // Sources entry publishes the evidence in its card field list.
             if (!FIELD.equals(name)) return isProjectedOrigin(name) ? null : backing.read(name);
             return sources();
         }
@@ -221,7 +323,15 @@ public final class InstanceSources {
 
         private synchronized List<Source> sources() {
             var current = new ArrayList<Source>();
+            var nextStatements = new ArrayList<WikidataStatementSource>();
+            var nextRoutes = new ArrayList<WikidataRelationRouteMatch>();
             for (var field : backing.fields()) {
+                if (sourceEntryEvidence(field) && backing.read(field.name()) instanceof Iterable<?> values) {
+                    for (Object value : values) {
+                        if (value instanceof WikidataStatementSource statement) nextStatements.add(statement);
+                        else if (value instanceof WikidataRelationRouteMatch route) nextRoutes.add(route);
+                    }
+                }
                 if (!instanceOrigin(field)) continue;
                 if (ACCEPTED_FIELD.equals(field.name())) {
                     addValue(current, accepted.get());
@@ -234,16 +344,33 @@ public final class InstanceSources {
                     }
                 }
             }
-            if (sameOrigins(current)) return visible;
+            var context = evidenceContext;
+            if (sameOrigins(current) && statements.equals(nextStatements)
+                    && routes.equals(nextRoutes) && visibleContext == context) return visible;
 
-            var entries = new LinkedHashMap<Key, Source>();
+            var entries = new LinkedHashMap<Key, Entry>();
             for (Source source : current) {
                 Entry row = source instanceof Entry ready ? ready : entry(source);
                 if (row != null) {
                     entries.putIfAbsent(new Key(row.provenance().toLowerCase(Locale.ROOT), row.id()), row);
                 }
             }
+            if (!nextStatements.isEmpty() || !nextRoutes.isEmpty()) {
+                var views = nextStatements.stream().map(statement -> statement.evidenceView(context::label)).toList();
+                var routeViews = nextRoutes.stream()
+                        .map(match -> match.evidenceView(context::label, nextStatements, context.population(match)))
+                        .toList();
+                var key = entries.keySet().stream().filter(origin -> WikidataDatasourceProvider.ID.equals(origin.provider()))
+                        .findFirst().orElse(new Key(WikidataDatasourceProvider.ID, ""));
+                var origin = entries.get(key);
+                entries.put(key, origin == null
+                        ? new Entry(key.provider(), "", InstanceSources.label("Wikidata", null), null, views, routeViews)
+                        : new Entry(origin.kind, origin.id, origin.caption, origin.retainedArticle, views, routeViews));
+            }
             origins = List.copyOf(current);
+            statements = List.copyOf(nextStatements);
+            routes = List.copyOf(nextRoutes);
+            visibleContext = context;
             visible = List.copyOf(entries.values());
             return visible;
         }
@@ -269,6 +396,19 @@ public final class InstanceSources {
         @Override public void write(String name, Object value) {
             if (FIELD.equals(name)) throw new UnsupportedOperationException("Sources are read-only");
             backing.write(name, value);
+        }
+    }
+
+    private static final class PropertyLabels {
+        private static final Map<String, String> LABELS = load();
+
+        private static Map<String, String> load() {
+            var store = new wikidata.explore.WikidataPropertyStore();
+            try {
+                return store.labels();
+            } catch (java.io.IOException unavailable) {
+                return Map.of();
+            }
         }
     }
 }

@@ -1,12 +1,8 @@
 package domain.workbench.ui;
 
-import wikidata.explore.WikidataProperty;
 import wikidata.explore.WikidataPropertyStore;
 import domain.workbench.execution.ui.SwingQueryRunner;
 import wikidata.ui.WikidataLabels;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * Gives {@link WikidataLabels} what it needs in a workbench (#404): the property labels
@@ -32,11 +28,7 @@ public final class WikidataLabelLookup {
 
     private static void seedProperties() {
         try {
-            Map<String, String> labels = new LinkedHashMap<>();
-            for (WikidataProperty property : new WikidataPropertyStore().read()) {
-                labels.put(property.pid(), property.label());
-            }
-            WikidataLabels.seed(labels);
+            WikidataLabels.seed(new WikidataPropertyStore().labels());
         } catch (Exception ignored) {
             // No local property list: PIDs are then looked up like any other id.
         }

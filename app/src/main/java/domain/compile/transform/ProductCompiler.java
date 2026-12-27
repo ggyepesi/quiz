@@ -90,7 +90,7 @@ public final class ProductCompiler {
             GeneratedProjectModel model, List<WikidataDynamicObject> pool,
             Map<String, ? extends List<? extends Viewable>> persistedRoleSelections,
             ProductSchema classSchemas) {
-        return compile(model, pool, persistedRoleSelections, classSchemas, population -> true, null, null);
+        return compile(model, pool, persistedRoleSelections, classSchemas, population -> true, null, null, pool);
     }
 
     /** The workbench reads local populations from its live project model. */
@@ -99,26 +99,28 @@ public final class ProductCompiler {
             Map<String, ? extends List<? extends Viewable>> persistedRoleSelections,
             ProductSchema classSchemas) {
         return compile(model, pool, persistedRoleSelections, classSchemas,
-                PopulationSelection::isImported, null, null);
+                PopulationSelection::isImported, null, null, pool);
     }
 
     public static ProductDomain compileSaved(GeneratedProjectModel model, List<WikidataDynamicObject> pool,
             Map<String, ? extends List<? extends Viewable>> persistedRoleSelections,
-            ProductSchema classSchemas, boolean workingProject, List<TemplateGroupSnapshot> templateGroups) {
+            ProductSchema classSchemas, boolean workingProject, List<TemplateGroupSnapshot> templateGroups,
+            Collection<? extends Viewable> memberCards) {
         return compile(model, pool, persistedRoleSelections, classSchemas,
-                population -> !workingProject || population.isImported(), templateGroups, null);
+                population -> !workingProject || population.isImported(), templateGroups, null, memberCards);
     }
 
     public static ProductDomain compileBuiltGroups(GeneratedProjectModel model, List<WikidataDynamicObject> pool,
                                                    ProductSchema classSchemas, BuiltGroupMembership membership) {
-        return compile(model, pool, Map.of(), classSchemas, population -> true, null, membership);
+        return compile(model, pool, Map.of(), classSchemas, population -> true, null, membership, pool);
     }
 
     private static ProductDomain compile(
             GeneratedProjectModel model, List<WikidataDynamicObject> pool,
             Map<String, ? extends List<? extends Viewable>> persistedRoleSelections,
             ProductSchema classSchemas, Predicate<PopulationSelection> includePopulation,
-            List<TemplateGroupSnapshot> templateGroups, BuiltGroupMembership membership) {
+            List<TemplateGroupSnapshot> templateGroups, BuiltGroupMembership membership,
+            Collection<? extends Viewable> memberCards) {
         QualifierSources.projectItemLabels(model, pool);
         // A modeled entity field is a typed boundary. Enforce it again at the serving
         // boundary as well as at generation finalization: an older or externally supplied
@@ -211,7 +213,7 @@ public final class ProductCompiler {
         // ProductDomain is generic — the wikidata universe is supplied here.
         return new ProductDomain(schema, pool, WikidataDynamicObject.class,
                 () -> new domain.transform.app.ProductSchemaInspector(model, schema),
-                roleSelections, ConfiguredGroups.rootBindings(model, pool, templateGroups, membership));
+                roleSelections, ConfiguredGroups.rootBindings(model, pool, templateGroups, membership, memberCards));
     }
 
     /** Match generated instances' cardinality when the saved pool holds a compact

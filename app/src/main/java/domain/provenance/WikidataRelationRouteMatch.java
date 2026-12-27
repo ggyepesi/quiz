@@ -38,6 +38,8 @@ public final class WikidataRelationRouteMatch extends ViewableAdapter {
     /** Correlated facet value; derived from the two stored facts, never serialized as
      *  another source of truth. */
     @JsonIgnore @Label("Route coverage") private final String coverage;
+    @Hidden @JsonIgnore private final String cardCaption;
+    @Hidden @JsonIgnore private final String cardHelp;
 
     @JsonCreator
     public WikidataRelationRouteMatch(
@@ -48,6 +50,11 @@ public final class WikidataRelationRouteMatch extends ViewableAdapter {
             @JsonProperty("terminal") WikidataSource terminal,
             @JsonProperty("status") Status status,
             @JsonProperty("statements") List<String> statements) {
+        this(ownerClass, field, routeId, route, terminal, status, statements, null, null);
+    }
+
+    private WikidataRelationRouteMatch(String ownerClass, String field, String routeId, String route,
+            WikidataSource terminal, Status status, List<String> statements, String cardCaption, String cardHelp) {
         this.ownerClass = clean(ownerClass);
         this.field = clean(field);
         this.routeId = required(routeId, "Route id is required");
@@ -58,6 +65,8 @@ public final class WikidataRelationRouteMatch extends ViewableAdapter {
                 .filter(Objects::nonNull).map(String::trim).filter(id -> !id.isEmpty())
                 .distinct().toList();
         this.coverage = this.route + " — " + this.status;
+        this.cardCaption = cardCaption;
+        this.cardHelp = cardHelp;
     }
 
     public String ownerClass() { return ownerClass; }
@@ -100,7 +109,38 @@ public final class WikidataRelationRouteMatch extends ViewableAdapter {
         return ownerClass + "\u0000" + field + "\u0000" + routeId + "\u0000" + terminal.qid();
     }
 
-    @Override public String getDisplayName() { return coverage; }
+    @Override public String getDisplayName() { return cardCaption == null ? coverage : cardCaption; }
+
+    @Override public String hoverText() { return cardHelp; }
+
+    WikidataRelationRouteMatch evidenceView(java.util.function.Function<String, String> labels,
+            List<WikidataStatementSource> evidence, String targetPopulation) {
+        String label = labels.apply(terminal.qid());
+        var target = label == null || label.isBlank() || !terminal.qid().equals(terminal.getDisplayName())
+                ? terminal : new WikidataSource(terminal.qid(), label);
+        String outcome = switch (status) {
+            case RETAINED -> "The final field contains this entity.";
+            case NOT_RETAINED -> "The final field does not contain this entity.";
+            case MATCHED -> "The final field has not been checked yet.";
+        };
+        String captionSuffix = switch (status) {
+            case RETAINED -> "";
+            case NOT_RETAINED -> " (not kept)";
+            case MATCHED -> " (not checked yet)";
+        };
+        var properties = evidence.stream().filter(value -> statements.contains(value.statement()))
+                .map(WikidataStatementSource::property).filter(id -> !id.isBlank()).distinct().map(id -> {
+                    String property = labels.apply(id);
+                    return property == null || property.isBlank() ? id : property + " (" + id + ")";
+                }).toList();
+        String help = "The “" + route + "” route found " + target.getDisplayName() + " for " + field + "."
+                + (properties.isEmpty() ? "" : " Supporting Wikidata properties: " + String.join(", ", properties) + ".")
+                + (targetPopulation == null || targetPopulation.isBlank() ? ""
+                        : " This field links to the “" + targetPopulation + "” population.")
+                + " " + outcome;
+        return new WikidataRelationRouteMatch(ownerClass, field, routeId, route,
+                target, status, statements, route + " → " + target.getDisplayName() + captionSuffix, help);
+    }
 
     @Override public boolean equals(Object value) {
         return value instanceof WikidataRelationRouteMatch other

@@ -226,15 +226,15 @@ public final class ConfiguredGroups {
     public static List<Binding> materialize(
             GeneratedProjectModel model,
             Collection<? extends Viewable> instances) {
-        return materialize(model, instances, null, null);
+        return materialize(model, instances, null, null, instances);
     }
 
     private static List<Binding> materialize(GeneratedProjectModel model,
             Collection<? extends Viewable> instances, List<TemplateGroupSnapshot> savedTemplates,
-            BuiltGroupMembership membership) {
+            BuiltGroupMembership membership, Collection<? extends Viewable> memberCards) {
         if (model == null || instances == null || instances.isEmpty()) return List.of();
-        return savedTemplates == null ? GroupTemplates.materialize(model, instances, membership)
-                : GroupTemplates.restore(model, instances, savedTemplates);
+        return savedTemplates == null ? GroupTemplates.materialize(model, instances, memberCards, membership)
+                : GroupTemplates.restore(model, instances, memberCards, savedTemplates);
     }
 
     static <G> void removeCyclicChildLinks(Collection<G> groups,
@@ -299,8 +299,14 @@ public final class ConfiguredGroups {
     public static List<DomainGroupRoot> rootBindings(GeneratedProjectModel model,
             Collection<? extends Viewable> instances, List<TemplateGroupSnapshot> savedTemplates,
             BuiltGroupMembership membership) {
+        return rootBindings(model, instances, savedTemplates, membership, instances);
+    }
+
+    public static List<DomainGroupRoot> rootBindings(GeneratedProjectModel model,
+            Collection<? extends Viewable> instances, List<TemplateGroupSnapshot> savedTemplates,
+            BuiltGroupMembership membership, Collection<? extends Viewable> memberCards) {
         Map<String, List<ViewableGroup<?>>> byMember = new java.util.LinkedHashMap<>();
-        for (Binding binding : materialize(model, instances, savedTemplates, membership)) {
+        for (Binding binding : materialize(model, instances, savedTemplates, membership, memberCards)) {
             byMember.computeIfAbsent(binding.memberClass(), ignored -> new ArrayList<>())
                     .add(binding.root());
         }

@@ -14,6 +14,7 @@ import java.util.Set;
 import domain.DelegatingDomainModel;
 import domain.DomainModel;
 import domain.DomainSchemas;
+import domain.provenance.InstanceSources;
 
 /** Group-scoped schema projection driven exclusively by an explicit {@link TypeSpec}. */
 final class TypeSpecDomainView extends DelegatingDomainModel {
@@ -64,7 +65,7 @@ final class TypeSpecDomainView extends DelegatingDomainModel {
     private FieldSchema schemaAt(String path, Set<String> declaredTypes) {
         LinkedHashMap<String, FieldRef> fields = new LinkedHashMap<>();
         for (String type : declaredTypes) {
-            FieldSchema schema = base.fieldSchema(type);
+            FieldSchema schema = InstanceSources.backingSchema(base.fieldSchema(type));
             if (schema != null) for (FieldRef field : schema.fields()) {
                 fields.putIfAbsent(field.name(), field);
             }
@@ -87,6 +88,6 @@ final class TypeSpecDomainView extends DelegatingDomainModel {
                     field.linkText(), field.annotatedReference()));
         }
         List<FieldRef> immutable = List.copyOf(fields.values());
-        return () -> immutable;
+        return InstanceSources.schema(() -> immutable);
     }
 }

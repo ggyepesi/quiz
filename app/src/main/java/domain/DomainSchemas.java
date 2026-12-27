@@ -214,7 +214,12 @@ public final class DomainSchemas {
 
     public static FieldRef resolve(
             DomainModel domain, String type, FieldPath path) {
-        if (domain == null || type == null || path == null || path.isRoot()) {
+        return domain == null ? null : resolve(domain::fieldSchema, type, path);
+    }
+
+    public static FieldRef resolve(
+            java.util.function.Function<String, FieldSchema> schemas, String type, FieldPath path) {
+        if (type == null || path == null || path.isRoot()) {
             return null;
         }
         String currentType = type;
@@ -222,7 +227,7 @@ public final class DomainSchemas {
         FieldRef current = null;
         for (int i = 0; i < parts.size(); i++) {
             String part = parts.get(i);
-            FieldSchema schema = domain.fieldSchema(currentType);
+            FieldSchema schema = schemas.apply(currentType);
             current = schema == null ? null : schema.field(part);
             if (current != null) {
                 if (i < parts.size() - 1) {

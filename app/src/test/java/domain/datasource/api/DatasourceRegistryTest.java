@@ -6,6 +6,7 @@ import domain.datasource.api.discovery.SourceDiscoveryOperation;
 import domain.datasource.api.discovery.SourceDiscoveryRequest;
 import domain.datasource.wikipedia.WikipediaCategoryDiscoveryOperation;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.worldportindex.WorldPortIndexDatasourceProvider;
 import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
@@ -69,9 +70,10 @@ class DatasourceRegistryTest {
                         != domain.datasource.Datasources.standard(),
                 "each caller is composed for, not served from a global");
         var installed = domain.datasource.Datasources.configured();
-        assertEquals(9 + installed.providers().size(),
+        assertEquals(10 + installed.providers().size(),
                 domain.datasource.Datasources.standard().providers().size(),
                 "the application composes every shipped and every installed provider");
+        assertTrue(Datasources.standard().provider(WorldPortIndexDatasourceProvider.ID).isPresent());
         installed.providers().forEach(provider -> assertTrue(
                 domain.datasource.Datasources.standard().provider(provider.id()).isPresent(),
                 provider.id() + " enters through the same registry"));

@@ -87,8 +87,9 @@ class GenerationResultSourceLinkTest {
         objectview.field.FieldSet fields = objectview.field.FieldSet.of(record);
         Object sourceValue = fields.read("wikidataStatements");
         assertEquals(2, assertInstanceOf(List.class, sourceValue).size());
+        assertNull(fields.field("wikidataStatements"));
         assertEquals(objectview.field.FieldRole.PROVENANCE,
-                fields.field("wikidataStatements").role());
+                domain.provenance.InstanceSources.backing(fields).field("wikidataStatements").role());
 
         objectview.render.Card[] rendered = new objectview.render.Card[1];
         javax.swing.SwingUtilities.invokeAndWait(() -> {
@@ -97,10 +98,12 @@ class GenerationResultSourceLinkTest {
             context.setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
             context.setFieldSchemaResolver(value ->
                     controller.renderedFieldSchema(value, record.typeName()));
-            context.toggleCollectionExpanded(sourceValue, false);
-            for (Object source : assertInstanceOf(List.class, sourceValue)) {
-                context.toggleExpanded(source);
-            }
+            var wikidata = assertInstanceOf(objectview.Viewable.class, assertInstanceOf(List.class,
+                    fields.read(domain.provenance.InstanceSources.FIELD)).getFirst());
+            context.setExpanded(wikidata, true);
+            var evidence = objectview.field.FieldSet.of(wikidata).read("wikidataStatements");
+            context.setCollectionExpanded(evidence, true);
+            for (Object source : assertInstanceOf(List.class, evidence)) context.setExpanded(source, true);
             // Provenance is inspectable: a default shows each source's caption, and
             // ticking the statement's fields shows them below it.
             objectview.viewconfig.ViewConfig statement =
@@ -112,7 +115,10 @@ class GenerationResultSourceLinkTest {
             }
             objectview.viewconfig.ViewConfig config =
                     objectview.viewconfig.ViewConfig.of(record.getClass());
-            config.addField("wikidataStatements", statement);
+            var sources = objectview.viewconfig.ViewConfig.leaf();
+            sources.addField("caption", objectview.viewconfig.ViewConfig.leaf());
+            sources.addField("wikidataStatements", statement);
+            config.addField(domain.provenance.InstanceSources.FIELD, sources);
             rendered[0] = new objectview.render.Card(record, config, context, false);
             rendered[0].setOpaque(true);
             rendered[0].setBackground(java.awt.Color.WHITE);

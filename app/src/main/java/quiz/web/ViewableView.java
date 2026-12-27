@@ -49,7 +49,17 @@ public record ViewableView(
      * the current card and one its containing card. */
     public record Ref(String id, String name, String type, String thumb,
                       ViewableView inline, Via via, String url,
-                      List<LinkPart> links, Integer ancestorDepth) {
+                      List<LinkPart> links, Integer ancestorDepth,
+                      @JsonInclude(JsonInclude.Include.NON_NULL) String hoverText) {
+        public Ref(String id, String name, String type, String thumb, ViewableView inline,
+                   Via via, String url, List<LinkPart> links, Integer ancestorDepth) {
+            this(id, name, type, thumb, inline, via, url, links, ancestorDepth, null);
+        }
+
+        Ref withHoverText(String help) {
+            return help == null || help.isBlank() ? this
+                    : new Ref(id, name, type, thumb, inline, via, url, links, ancestorDepth, help);
+        }
         public Ref(String id, String name, String type, String thumb, ViewableView inline,
                    Via via, String url, List<LinkPart> links) {
             this(id, name, type, thumb, inline, via, url, links, null);
@@ -109,12 +119,13 @@ public record ViewableView(
             List<LinkPart> links,
             String heading,
             Boolean sourceField,
-            List<MapEntry> entries) {
+            List<MapEntry> entries,
+            String hoverText) {
 
         public Field(String name, String kind, String value, List<String> values,
                      String label, String url, Ref ref, List<Ref> refs, List<ViewableView> nodes,
                      Integer size, Boolean open, List<LinkPart> links) {
-            this(name, kind, value, values, label, url, ref, refs, nodes, size, open, links, null, null, null);
+            this(name, kind, value, values, label, url, ref, refs, nodes, size, open, links, null, null, null, null);
         }
 
         public Field(String name, String kind, String value, List<String> values,
@@ -128,19 +139,25 @@ public record ViewableView(
         public Field withHeading(String heading) {
             if (heading == null || heading.isBlank() || heading.equals(name)) return this;
             return new Field(name, kind, value, values, label, url, ref, refs, nodes,
-                    size, open, links, heading, sourceField, entries);
+                    size, open, links, heading, sourceField, entries, hoverText);
         }
 
         /** This field as a collection of {@code size} members that starts unfolded
          *  when {@code open}. */
         public Field collection(int size, boolean open) {
             return new Field(name, kind, value, values, label, url, ref, refs, nodes,
-                    size, open, links, heading, sourceField, entries);
+                    size, open, links, heading, sourceField, entries, hoverText);
         }
 
         public Field asSourceField() {
             return new Field(name, kind, value, values, label, url, ref, refs, nodes,
-                    size, open, links, heading, true, entries);
+                    size, open, links, heading, true, entries, hoverText);
+        }
+
+        Field withHoverText(String help) {
+            return help == null || help.isBlank() ? this : new Field(
+                    name, kind, value, values, label, url, ref, refs, nodes,
+                    size, open, links, heading, sourceField, entries, help);
         }
 
         public static Field empty(String name) {
@@ -192,7 +209,7 @@ public record ViewableView(
 
         public static Field map(String name, List<MapEntry> entries) {
             return new Field(name, "map", null, null, null, null, null, null, null,
-                    null, null, null, null, null, entries);
+                    null, null, null, null, null, entries, null);
         }
 
         public static Field inline(String name, List<ViewableView> nodes) {

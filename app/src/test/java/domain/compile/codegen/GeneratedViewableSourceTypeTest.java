@@ -170,7 +170,8 @@ class GeneratedViewableSourceTypeTest {
             assertEquals(List.of("wikidata:Q28$67ADCA97-2FF9-43AD-A4DC-0349086680AC"),
                     mapped.occurrenceIdentities());
             assertEquals(List.of(source), mapped.wikidataStatementSources());
-            objectview.field.FieldRef sourceField = objectview.field.FieldSet.of(mapped)
+            assertNull(objectview.field.FieldSet.of(mapped).field("wikidataStatements"));
+            objectview.field.FieldRef sourceField = domain.provenance.InstanceSources.backing(mapped)
                     .field("wikidataStatements");
             assertEquals("Wikidata statements", sourceField.label());
             assertEquals(objectview.field.FieldRole.PROVENANCE, sourceField.role());

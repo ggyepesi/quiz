@@ -9,8 +9,9 @@ import java.util.List;
 import java.util.Locale;
 
 /** Typed Wikidata interpretation of a persisted relation-route recipe. */
-public record WikidataRelationRouteSpec(List<RelationRoute> routes, String labelLanguage) {
-    public WikidataRelationRouteSpec(List<RelationRoute> routes) { this(routes, ""); }
+public record WikidataRelationRouteSpec(List<RelationRoute> routes, String labelLanguage,
+                                        boolean existingMembersOnly) {
+    public WikidataRelationRouteSpec(List<RelationRoute> routes) { this(routes, "", false); }
 
     public WikidataRelationRouteSpec {
         routes = routes == null ? List.of() : List.copyOf(routes);

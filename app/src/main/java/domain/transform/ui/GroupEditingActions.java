@@ -329,7 +329,7 @@ public final class GroupEditingActions {
         // Base schema, not the selected group's refined projection: this dialog lists
         // the reference fields to CONSTRAIN, so it must see the plain class, not a
         // TypeSpecDomainView rewrite that may be active for the same type.
-        java.util.List<DomainField> references = controller.domain().fields(type).stream()
+        java.util.List<DomainField> references = controller.fields(type).stream()
                 .filter(DomainField::reference).toList();
         javax.swing.table.DefaultTableModel model = new javax.swing.table.DefaultTableModel(
                 new Object[]{"Instance / reference field", "Allowed class(es)"}, 0) {

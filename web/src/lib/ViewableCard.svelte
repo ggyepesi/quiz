@@ -141,7 +141,7 @@
             {fieldLabel(f)}
           {/if}
         </dt>
-        <dd>
+        <dd title={f.hoverText ?? undefined}>
           {#if folded(f) || f.kind === 'empty'}
             <!-- folded: name (size) alone; empty: the field name alone -->
           {:else if f.kind === 'map-action' && onShowMap}

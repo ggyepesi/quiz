@@ -39,8 +39,8 @@ public final class WikidataStatementSource extends ViewableAdapter
     private final Map<String, List<String>> qualifiers;
     private final List<Reference> references;
 
-    /** Human-readable statement identity. Each entity/property run owns its own link;
-     * plain separators and a literal object remain ordinary searchable text. */
+    /** Readable statement identity. The Sources projection supplies one property-row
+     * link. Standalone statement records keep their individual links. */
     @DisplayField
     @JsonIgnore
     private final LinkedTextSequence source;
@@ -80,6 +80,12 @@ public final class WikidataStatementSource extends ViewableAdapter
             @JsonProperty("rank") String rank,
             @JsonProperty("qualifiers") Map<String, List<String>> qualifiers,
             @JsonProperty("references") List<Reference> references) {
+        this(statement, subject, property, object, objectLabel, rank, qualifiers, references, null);
+    }
+
+    private WikidataStatementSource(String statement, String subject, String property,
+            String object, String objectLabel, String rank, Map<String, List<String>> qualifiers,
+            List<Reference> references, LinkedTextSequence caption) {
         this.statement = clean(statement);
         this.subject = canonicalQid(subject);
         this.property = clean(property);
@@ -94,7 +100,7 @@ public final class WikidataStatementSource extends ViewableAdapter
         this.statementValue = WikidataIds.isQid(object) ? null : object;
         this.guid = linked(this.statement, statementUrl());
         this.statementJson = statementUrl();
-        this.source = LinkedTextSequence.of(
+        this.source = caption != null ? caption : LinkedTextSequence.of(
                 linkedPart(this.subject, subjectUrl()),
                 LinkedTextSequence.text(" — "),
                 linkedPart(this.property, propertyUrl()),
@@ -179,6 +185,25 @@ public final class WikidataStatementSource extends ViewableAdapter
     public String propertyUrl() {
         return WikidataIds.isPid(property)
                 ? "https://www.wikidata.org/wiki/Property:" + property : "";
+    }
+
+    /** A card caption for the retained statement. The link opens its property on the subject item. */
+    WikidataStatementSource evidenceView(java.util.function.Function<String, String> labels) {
+        String label = preferred(labels.apply(subject), subject) + " → "
+                + preferred(labels.apply(property), property) + " → "
+                + preferred(objectLabel, labels.apply(object), object);
+        String url = subjectUrl();
+        if (!url.isEmpty() && WikidataIds.isPid(property)) url += "#" + property;
+        return new WikidataStatementSource(statement, subject, property, object, objectLabel,
+                rank, qualifiers, references, LinkedTextSequence.of(linkedPart(label, url)));
+    }
+
+    private static String preferred(String... options) {
+        String id = options[options.length - 1];
+        for (String option : options) {
+            if (option != null && !option.isBlank() && !option.equals(id)) return option;
+        }
+        return id;
     }
 
     public String objectUrl() {

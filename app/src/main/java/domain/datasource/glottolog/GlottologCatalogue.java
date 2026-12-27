@@ -1,12 +1,13 @@
 package domain.datasource.glottolog;
 
+import domain.datasource.csv.CsvRows;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PushbackReader;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,14 +38,14 @@ final class GlottologCatalogue {
     }
 
     private static Map<String, Entry> readRows(PushbackReader reader) throws IOException {
-        var header = row(reader);
+        var header = CsvRows.read(reader);
         var columns = List.of("id", "parent_id", "name", "level", "iso639P3code", "bookkeeping");
         if (header == null || !header.containsAll(columns)) throw new IOException("Incomplete Glottolog catalogue header");
         int[] positions = columns.stream().mapToInt(header::indexOf).toArray();
         int latitude = header.indexOf("latitude");
         int longitude = header.indexOf("longitude");
         var entries = new LinkedHashMap<String, Entry>();
-        for (var row = row(reader); row != null; row = row(reader)) {
+        for (var row = CsvRows.read(reader); row != null; row = CsvRows.read(reader)) {
             if (row.size() != header.size()) throw new IOException("Incomplete Glottolog catalogue row");
             var entry = new Entry(row.get(positions[0]), row.get(positions[1]), row.get(positions[2]),
                     row.get(positions[3]), row.get(positions[4]), "true".equalsIgnoreCase(row.get(positions[5])),
@@ -68,43 +69,6 @@ final class GlottologCatalogue {
         } catch (NumberFormatException invalid) {
             return null;
         }
-    }
-
-    /** CSV fields can contain commas, doubled quotes and newlines. */
-    private static List<String> row(PushbackReader reader) throws IOException {
-        var result = new ArrayList<String>();
-        var field = new StringBuilder();
-        boolean quoted = false;
-        int next;
-        while ((next = reader.read()) != -1) {
-            if (next == '"') {
-                if (!quoted) {
-                    quoted = true;
-                } else {
-                    int following = reader.read();
-                    if (following == '"') field.append('"');
-                    else {
-                        quoted = false;
-                        if (following != -1) reader.unread(following);
-                    }
-                }
-            } else if (!quoted && (next == ',' || next == '\n' || next == '\r')) {
-                result.add(field.toString());
-                field.setLength(0);
-                if (next == ',') continue;
-                if (next == '\r') {
-                    int following = reader.read();
-                    if (following != '\n' && following != -1) reader.unread(following);
-                }
-                return result;
-            } else {
-                field.append((char) next);
-            }
-        }
-        if (quoted) throw new IOException("Unclosed quoted field in Glottolog catalogue");
-        if (result.isEmpty() && field.isEmpty()) return null;
-        result.add(field.toString());
-        return result;
     }
 
     static Entry parentFamily(Entry entry, Map<String, Entry> catalogue) throws IOException {

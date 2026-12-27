@@ -67,6 +67,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
     public static final String FAMILY_RELATION_ROUTE_FIELD =
             "wikidata-relation-route-field";
     public static final String ROUTES_PARAMETER = "routes";
+    public static final String EXISTING_MEMBERS_ONLY = "existingMembersOnly";
     /** The article a Wikipedia operation needs to say anything about this entity. */
     public static final String SITELINK = "sitelink";
     public static final String ALIASES_FIELD = "alternateNames";
@@ -115,6 +116,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             new DatasourceInstanceField() {
                 @Override public String name() { return STATEMENTS_FIELD; }
                 @Override public String label() { return "Wikidata statements"; }
+                @Override public boolean sourceEntryEvidence() { return true; }
                 @Override public SourceValueSchema valueSchema() {
                     return SourceValueSchema.collection(
                             SourceValueKind.ENTITY_REFERENCE, ID);
@@ -145,6 +147,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                 @Override public String label() {
                     return "Wikidata relation route matches";
                 }
+                @Override public boolean sourceEntryEvidence() { return true; }
                 @Override public SourceValueSchema valueSchema() {
                     return SourceValueSchema.collection(
                             SourceValueKind.ENTITY_REFERENCE, ID);
@@ -492,7 +495,8 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             // A recipe still being configured is described, not thrown.
             if (unconfigured(binding)) return displayName() + " — not configured";
             int count = routes(binding).routes().size();
-            return count + " bounded relation route" + (count == 1 ? "" : "s");
+            return count + " bounded relation route" + (count == 1 ? "" : "s")
+                    + (existingMembersOnly(binding) ? " to existing members" : "");
         }
 
         private static boolean unconfigured(domain.datasource.api.SourceBinding binding) {
@@ -510,7 +514,15 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                             + "several steps, each step starts where the previous one ended.");
             return labels ? List.of(routes, new ParameterDescriptor("language", "Label language",
                     ParameterDescriptor.Kind.TEXT, true, "en", List.of(),
-                    "Read the related items’ labels in this language.")) : List.of(routes);
+                    "Read the related items’ labels in this language.")) : List.of(routes,
+                    new ParameterDescriptor(EXISTING_MEMBERS_ONLY, "Link only to existing members",
+                            ParameterDescriptor.Kind.BOOLEAN, false, "false", List.of(),
+                            "Link only to instances already acquired for the field’s target class. "
+                                    + "Other route matches remain as evidence.").inAdvancedSettings());
+        }
+
+        private boolean existingMembersOnly(SourceBinding binding) {
+            return !labels && Boolean.parseBoolean(binding.recipe().parameter(EXISTING_MEMBERS_ONLY));
         }
         @Override public List<domain.datasource.api.ConfigurationElement>
                 configurationElements(domain.datasource.api.SourceBinding binding) {
@@ -539,14 +551,17 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             WikidataRelationRouteSpec spec = routes(binding);
             if (labels) {
                 String language = binding.recipe().parameter("language").strip();
-                spec = new WikidataRelationRouteSpec(spec.routes(), language.isEmpty() ? "en" : language);
+                spec = new WikidataRelationRouteSpec(spec.routes(), language.isEmpty() ? "en" : language, false);
+            } else if (existingMembersOnly(binding)) {
+                spec = new WikidataRelationRouteSpec(spec.routes(), "", true);
             }
             String summary = spec.routes().stream()
                     .map(route -> route.label() + " (" + route.steps().size() + " step(s))")
                     .collect(java.util.stream.Collectors.joining(", "));
             return new PreparedSourceOperation(FAMILY_RELATION_ROUTE_FIELD,
                     "Wikidata relation routes", PreparedSourceOperation.Execution.ACQUIRE,
-                    "Follow " + spec.routes().size() + " bounded route(s)",
+                    "Follow " + spec.routes().size() + " bounded route(s)"
+                            + (spec.existingMembersOnly() ? " to existing members" : ""),
                     java.util.Map.of("routes", summary,
                             "output", binding.target().className() + "."
                                     + binding.target().fieldPath()), spec);

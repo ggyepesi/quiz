@@ -22,6 +22,7 @@ import domain.Derived;
 import domain.DomainModel;
 import domain.DomainSchemas;
 import domain.curation.Mergeable;
+import domain.provenance.InstanceSources;
 
 /**
  * A {@link DomainModel} that layers PROJECT-derived classes over a base domain.
@@ -465,28 +466,15 @@ public final class WorkingDomain extends DelegatingDomainModel
             return d.fieldSchema();
         }
         String subtypeBase = subclassBases.get(type);
-        if (subtypeBase != null) {
-            FieldSchema inherited = fieldSchema(subtypeBase);
-            List<FieldRef> own = declaredFields.get(type);
-            if (own == null || own.isEmpty()) return inherited;
-            Map<String, FieldRef> combined = new LinkedHashMap<>();
-            if (inherited != null) {
-                for (FieldRef field : inherited.fields()) combined.put(field.name(), field);
-            }
-            for (FieldRef field : own) {
-                combined.put(field.name(), field);
-            }
-            List<FieldRef> immutable = List.copyOf(combined.values());
-            return () -> immutable;
-        }
-        FieldSchema baseSchema = base.fieldSchema(type);
+        FieldSchema baseSchema = subtypeBase == null ? base.fieldSchema(type) : fieldSchema(subtypeBase);
         List<FieldRef> extra = declaredFields.get(type);
         if (extra == null || extra.isEmpty()) {
             return baseSchema;
         }
         Map<String, FieldRef> combined = new LinkedHashMap<>();
-        if (baseSchema != null) {
-            for (FieldRef field : baseSchema.fields()) {
+        FieldSchema backing = InstanceSources.backingSchema(baseSchema);
+        if (backing != null) {
+            for (FieldRef field : backing.fields()) {
                 combined.put(field.name(), field);
             }
         }
@@ -494,7 +482,7 @@ public final class WorkingDomain extends DelegatingDomainModel
             combined.put(field.name(), field);
         }
         List<FieldRef> immutable = List.copyOf(combined.values());
-        return () -> immutable;
+        return InstanceSources.schema(() -> immutable);
     }
 
     @Override public java.util.Set<String> structuralFields(String type) {

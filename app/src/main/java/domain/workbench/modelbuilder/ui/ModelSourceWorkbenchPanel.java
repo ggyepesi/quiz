@@ -986,13 +986,16 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                         + String.join("\n", operation.configurationElements(binding).stream()
                                 .map(ConfigurationElement::caption).toList())
                         + "\n\nUnclear entries wait in Build → Membership review.");
-            } else if (selected instanceof GroupTemplate template && !template.storedTextSetField().isEmpty()) {
+            } else if (selected instanceof GroupTemplate template && template.groupsSavedValues()) {
                 var member = template.memberClass(projectModel);
+                var references = template.storedReferenceGroups();
                 groupTemplateSummary.setText(template.name() + "\n\nMember class: "
                         + (member == null ? template.memberClassName() : member.className())
-                        + "\nOne group per set of saved values in " + template.storedTextSetField()
+                        + (references == null ? "\nOne group per set of saved values in " + template.savedValueField()
+                                : storedReferenceSummary(template, references))
                         + (template.unmatchedGroupName().isEmpty() ? ""
-                            : "\nGroup for empty values: " + template.unmatchedGroupName()));
+                            : (references == null ? "\nGroup for empty values: " : "\nGroup for unmatched cards: ")
+                                    + template.unmatchedGroupName()));
             } else if (selected instanceof GroupTemplate template && template.acquisition() != null) {
                 var acquisition = template.acquisition();
                 var registry = ModelSourceExecutionPlan.registryFor(projectModel, Datasources.standard());
@@ -1203,6 +1206,17 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             case null, default -> projectModel.name();
         };
         return "Configuration — " + subject;
+    }
+
+    private String storedReferenceSummary(GroupTemplate template, GroupTemplate.StoredReferenceGroups references) {
+        var target = GroupTemplate.referenceValueClass(projectModel, template.savedValueSource(projectModel));
+        var labels = GroupTemplateEditor.referenceCards(projectModel, target, groupPreviewInstances.get());
+        return (references.includeSubclasses() ? "\nIncludes subclasses" : "\nDirect membership only")
+                + "\nMatch any saved " + (target == null ? "Wikidata item" : target.className() + " card")
+                + " in " + template.savedValueField() + "\n\n"
+                + references.groups().stream().map(group -> group.description(
+                        ref -> GroupTemplateEditor.referenceLabel(projectModel, labels, ref)))
+                        .collect(java.util.stream.Collectors.joining("\n"));
     }
 
     private String selectedNodeTitle() {

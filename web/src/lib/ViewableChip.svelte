@@ -67,11 +67,11 @@
 <span class="chip plain">
   {#if ref.thumb}<img class="avatar" src={assetUrl(ref.thumb)} alt="" loading="lazy" />{/if}
   {#if ref.links?.length}
-    <span class="name" title={ref.name}><LinkedText parts={ref.links} text={ref.name} /></span>
+    <span class="name" title={ref.hoverText ?? ref.name}><LinkedText parts={ref.links} text={ref.name} /></span>
   {:else if ref.url}
-    <a class="name" href={ref.url} target="_blank" rel="noreferrer" title={ref.name}>{ref.name} ↗</a>
+    <a class="name" href={ref.url} target="_blank" rel="noreferrer" title={ref.hoverText ?? ref.name}>{ref.name} ↗</a>
   {:else}
-    <span class="name" title={ref.name}>{ref.name}</span>
+    <span class="name" title={ref.hoverText ?? ref.name}>{ref.name}</span>
   {/if}
 </span>
 {:else if navigates}
@@ -105,7 +105,7 @@
         <span class="tri" class:open>▸</span>
       </button>
       {#if ref.thumb}<img class="avatar" src={assetUrl(ref.thumb)} alt="" loading="lazy" />{/if}
-      <span class="name" title={ref.name}>
+      <span class="name" title={ref.hoverText ?? ref.name}>
         {#if ref.links?.length}
           <LinkedText parts={ref.links} text={ref.name} onPlain={toggle} />
         {:else}
@@ -117,7 +117,7 @@
     <button class="head" onclick={toggle}>
       <span class="tri" class:open>▸</span>
       {#if ref.thumb}<img class="avatar" src={assetUrl(ref.thumb)} alt="" loading="lazy" />{/if}
-      <span class="name" title={ref.name}>{ref.name}</span>
+      <span class="name" title={ref.hoverText ?? ref.name}>{ref.name}</span>
     </button>
   {/if}
 

@@ -123,7 +123,8 @@ public final class WikidataRelationRouteFieldAcquisition {
                                     && !declaration.publication().qids().contains(terminal.id()))) continue;
                     List<domain.provenance.WikidataStatementSource> evidence =
                             statementSources(match.path(), acquirer);
-                    WikidataDynamicObject reference = references.computeIfAbsent(
+                    WikidataDynamicObject reference = declaration.spec().existingMembersOnly()
+                            ? references.get(terminal) : references.computeIfAbsent(
                             terminal, ignored -> new WikidataDynamicObject(
                                     terminal.id(), terminal.id()));
                     for (WikidataDynamicObject copy : owner.getValue()) {
@@ -132,7 +133,7 @@ public final class WikidataRelationRouteFieldAcquisition {
                         // a property-loaded value. On a reference cycle, reuse the
                         // compatible typed member already in the pool; a genuinely new
                         // terminal remains bare and cannot grow the authored population.
-                        if (mergeReference(copy, declaration.field().name(), reference)) {
+                        if (reference != null && mergeReference(copy, declaration.field().name(), reference)) {
                             domain.runtime.AcquiredFieldSource.wikidata(copy,
                                     declaration.field().name(), "", match.route().label(), "");
                             values++;

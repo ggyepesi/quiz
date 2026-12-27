@@ -114,6 +114,10 @@
     "name" : "Wikidata",
     "providerId" : "wikidata",
     "methodIds" : [ "java.util.ImmutableCollections$List12", [ "property-value" ] ]
+  }, {
+    "name" : "WorldPortIndex",
+    "providerId" : "world-port-index",
+    "methodIds" : [ "java.util.ImmutableCollections$List12", [ "portPopulation" ] ]
   } ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],

@@ -4,6 +4,7 @@ import domain.datasource.schema.FieldType;
 
 import domain.compile.codegen.GeneratedViewableSourceGenerator;
 import domain.config.*;
+import objectview.Viewable;
 import objectview.utils.swing.GridBagUtils;
 import process.swing.Dialogs;
 
@@ -14,9 +15,11 @@ import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 public class SingleRootClassModelPanel extends JPanel {
 
@@ -44,6 +47,7 @@ public class SingleRootClassModelPanel extends JPanel {
     private boolean editingEnabled = true;
     private Runnable modelChanged = () -> { };
     private java.util.function.BiConsumer<String, Runnable> command = (label, action) -> action.run();
+    private Supplier<? extends Collection<? extends Viewable>> sourceInstances = List::of;
 
     private final JButton renameClassButton = new JButton("Rename class");
     private final JButton addClassButton = new JButton("Add class");
@@ -96,6 +100,10 @@ public class SingleRootClassModelPanel extends JPanel {
 
     public GeneratedClassModel rootClass() {
         return projectModel.rootClass();
+    }
+
+    public void sourceInstances(Supplier<? extends Collection<? extends Viewable>> instances) {
+        sourceInstances = instances;
     }
 
     public void addTreeSelectionListener(TreeSelectionListener listener) {
@@ -993,7 +1001,7 @@ public class SingleRootClassModelPanel extends JPanel {
     }
 
     private void editGroupTemplate(GroupTemplate original) {
-        var template = GroupTemplateEditor.edit(this, projectModel, original);
+        var template = GroupTemplateEditor.edit(this, projectModel, original, sourceInstances.get());
         if (template == null) return;
         var candidate = projectModel.copy();
         candidate.putGroupTemplate(template);

@@ -85,3 +85,17 @@ OBJECT <root> caption="Metropolis" open
   OBJECT details caption="Restoration" folded
     DEFER details COLLAPSED
 
+== Card - one source with no details ==
+OBJECT <root> caption="Douglas Adams" open
+  OBJECT @instance-sources[0] caption="Wikidata: Q42" open
+
+== Card - two sources start folded ==
+OBJECT <root> caption="Douglas Adams" open
+  COLLECTION @instance-sources (2) folded
+    DEFER @instance-sources COLLAPSED
+
+== Card - one source with folded Wikidata evidence ==
+OBJECT <root> caption="Douglas Adams" open
+  OBJECT @instance-sources[0] caption="Wikidata: Q42" folded
+    DEFER @instance-sources[0] COLLAPSED
+

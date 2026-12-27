@@ -45,7 +45,7 @@
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 5 item(s)
+  combo: 6 item(s)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — property P31 points to Q5
     label: Instances produced: Person
@@ -91,7 +91,7 @@
   box: Additional population sources
     list
     label: Add:
-    combo: 6 item(s)
+    combo: 7 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -850,6 +850,43 @@ subjects from Person
   label: Group for empty values
   text: [Colours to verify]
 
+== Group template - Saved reference values ==
+  label: Name
+  text: [By water type]
+  label: Member class
+  combo: 17 item(s)
+  label: Group by saved values of
+  combo: 7 item(s)
+  label: Group for unmatched cards
+  text: [Needs review]
+  check: Include subclasses
+  box: Matching groups
+    list
+    label: Add:
+    combo: 2 item(s)
+    button: Add  (disabled)
+    button: Remove
+    button: Up  (disabled)
+    button: Down
+  button: Edit selected group…
+
+== Group template - Edit matching group ==
+  label: Group name
+  text: [Seas]
+  label: Matching Wikidata items
+  text: [Q165, Q1973404, Q204894, Q986177]
+
+== Group template - Edit matching cards ==
+  label: Group name
+  text: [Impressionists]
+  piece: OrderedChoiceList
+    label: Available Movement cards
+    list
+    box: Matching cards
+      list
+    button: Add  (disabled)
+    button: Remove  (disabled)
+
 == Group template - Subgroups from field ==
   label: Parent group
   combo: 5 item(s)
@@ -1187,7 +1224,7 @@ subjects from Person
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 6 item(s)
+  combo: 7 item(s)
   label: Geometry method *:
   combo: 3 item(s)
   label: Use Natural Earth English name if Wikidata has no label:
@@ -1196,7 +1233,7 @@ subjects from Person
   box: Additional population sources
     list
     label: Add:
-    combo: 6 item(s)
+    combo: 7 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -1965,7 +2002,7 @@ subjects from Person
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 6 item(s)
+  combo: 7 item(s)
   label: Method
   button: WaterDiscovery.Waters by Wikidata type(List types)
   piece: OrderedChoiceList  [Wikidata types]
@@ -1976,7 +2013,7 @@ subjects from Person
   box: Additional population sources
     list
     label: Add:
-    combo: 6 item(s)
+    combo: 7 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -2094,7 +2131,8 @@ subjects from Person
 Members with part of group (Member-side claim): Related record → P361 → this record
 Members of group (Member-side claim): Related record → P463 → this record
   button: Edit Wikidata relationships…
-  label: Wikidata relationships: Read each arrow in the direction of the Wikidata claim. For a path with several steps, each step starts where the previous one ended.
+  label: Link only to existing members:
+  label: Wikidata relationships: Read each arrow in the direction of the Wikidata claim. For a path with several steps, each step starts where the previous one ended. Link only to existing members: Link only to instances already acquired for the field’s target class. Other route matches remain as evidence.
   label: Statement qualifier:
   ids: []
     text: []
@@ -2431,7 +2469,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 5 item(s)
+  combo: 6 item(s)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — property P279 points to Q10884 or their subclasses
     label: Instances produced: Tree
@@ -2520,7 +2558,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   box: Additional population sources
     list
     label: Add:
-    combo: 6 item(s)
+    combo: 7 item(s)
     button: Add  (disabled)
     button: Remove
     button: Up  (disabled)

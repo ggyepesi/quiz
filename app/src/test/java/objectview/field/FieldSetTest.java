@@ -99,11 +99,9 @@ class FieldSetTest {
 
         Map<String, FieldRef> f = byName(FieldSet.of(wdo, schema));
 
-        assertEquals(6, f.size(),
-                "schema fields plus datasource evidence and the display-name contract field");
+        assertEquals(4, f.size(),
+                "schema fields plus Sources and the display-name contract field");
         assertEquals(FieldRole.PROVENANCE, f.get(InstanceSources.FIELD).role());
-        assertEquals(FieldRole.PROVENANCE, f.get("wikidataStatements").role());
-        assertEquals(FieldRole.NONE, f.get("wikidataRelationRouteMatches").role());
         assertTrue(f.get("cast").collection(), "schema says collection despite the single value");
         assertEquals(FieldKind.ORDERED, f.get("year").kind(), "typed even though absent from the map");
         // Values still read from the object: cast present, year absent (null).
@@ -132,9 +130,7 @@ class FieldSetTest {
         dynamic.put("cast", new WikidataDynamicObject("Q2", "Actor"));
         dynamic.put("unexpected", "kept");
         FieldSet dynamicSet = FieldSet.of(dynamic, schema);
-        assertEquals(List.of("cast", "unexpected", InstanceSources.FIELD,
-                        "wikidataStatements", "wikidataRelationRouteMatches",
-                        ViewableContractFieldSet.DISPLAY_KEY),
+        assertEquals(List.of("cast", "unexpected", InstanceSources.FIELD, ViewableContractFieldSet.DISPLAY_KEY),
                 dynamicSet.fields().stream().map(FieldRef::name).toList());
         assertTrue(dynamicSet.has("cast"));
         assertEquals("kept", dynamicSet.read("unexpected"));
@@ -149,10 +145,9 @@ class FieldSetTest {
         WikidataDynamicObject wdo = new WikidataDynamicObject("Q1", "N");
         Map<String, FieldRef> f = byName(FieldSet.of(wdo, pc.asFieldSchema()));
 
-        assertEquals(7, f.size(),
-                "model fields plus datasource evidence and the display-name contract field");
+        assertEquals(5, f.size(),
+                "model fields plus Sources and the display-name contract field");
         assertEquals(FieldRole.PROVENANCE, f.get(InstanceSources.FIELD).role());
-        assertEquals(FieldRole.PROVENANCE, f.get("wikidataStatements").role());
         assertEquals(FieldKind.ORDERED, f.get("year").kind());
         assertTrue(f.get("category").collection());
         assertTrue(f.get("category").reference());

@@ -1,5 +1,8 @@
 package work;
 
+import domain.curation.ValueSource;
+import domain.provenance.WikidataStatementSource;
+import domain.runtime.WikidataDynamicObject;
 import objectview.ViewableAdapter;
 import objectview.Viewable;
 import objectview.annotations.DisplayField;
@@ -88,6 +91,15 @@ class DisclosureIsCheckedInTest {
                     context.setRootsStartFolded(true);
                     context.setRootsStartFolded(false);
                 });
+
+        var entity = new WikidataDynamicObject("Q42", "Douglas Adams");
+        describe(actual, "Card - one source with no details", entity, context -> { });
+        entity.acceptedRecord(new ValueSource("publication", "Published record", null, "https://example.test/record"));
+        describe(actual, "Card - two sources start folded", entity, context -> { });
+        entity.acceptedRecord(null);
+        entity.addWikidataStatementSource(new WikidataStatementSource(
+                "Q42$a", "Q42", "P31", "Q5", "human"));
+        describe(actual, "Card - one source with folded Wikidata evidence", entity, context -> { });
 
         Path actualFile = GOLDEN.resolveSibling("disclosure-layout.actual.txt");
         if (Boolean.getBoolean("disclosure.layout.write")) {

@@ -173,11 +173,14 @@ construct per thing produced:
    invoke that one staged acquisition path; a provider or domain never adds a second route runner.
    A route links; it never admits. Its terminal entities enter as bare references and the
    ordinary referent stamping decides their class, so on a reference cycle (Character.child)
-   only an existing member keeps the link; admitting reached entities would be a separate,
+   only an existing member keeps the link. A relation route can also explicitly **Link only to
+   existing members**. In that case only matches to compatible, acquired instances fill the
+   field, and unmatched candidates remain visible as route evidence. Admitting reached entities would be a separate,
    explicitly configured and type-checked construct. The statements that made a path true are
    kept as the owner's ordinary Wikidata statement provenance. An entity's QID source and those
-   retained statements are separate provenance fields: evidence may explain a relation, but it
-   never replaces or joins the entity's own Wikidata source. Route coverage is retained from the
+   retained statements are separate in storage and identity. The card shows statement evidence
+   and route matches beneath the Wikidata entry in Sources, with the same source visibility
+   control. The original route paths remain available to Transform. Route coverage is retained from the
    executor's exact match — owner class, target field, configured route id and terminal entity —
    and finalization marks whether that terminal survived in the acquired field. Reporting and
    grouping consume that record without reconstructing the route from statement properties.
@@ -827,8 +830,17 @@ construct per thing produced:
   member choice: all, a Wikidata statement, or selected items. Build fills them in **Fill
   generated groups**, which the plan places before each **Save project**. For each generated
   group, that rule supplies its direct members. The corroboration policy and Wikipedia
-  recipes also write their results to their groups. The ordinary input fields keep their values. A group is not a subclass: a subclass classifies instances, a group holds
-  members.
+  recipes also write their results to their groups. The ordinary input fields keep their values.
+  A generated group's Wikidata statement choice queries Wikidata for the loaded candidates
+  during Build and saves the resulting membership. Use **Saved reference values** when the
+  candidate's saved field already supplies the membership fact. This group template reads that
+  field when instances are opened, with no datasource request or saved copy of the memberships.
+  Both choices accept several Wikidata item IDs. For a typed saved field, select loaded cards by
+  their class and instance identity. Local identifiers work as well as Wikidata IDs. A card joins each
+  group that matches one of its values, and every group links to that same card. An optional
+  unmatched group collects cards with no match. The member class limits the candidate cards to
+  direct assignments by default. **Include subclasses** also admits cards of its subclasses.
+  A group holds members. A subclass classifies instances.
   A project declares its group templates independently of its classes. The template supplies
   a fixed structure for members and child groups, and gives each group a separate identity and
   a class instance or text as its description. A template can also acquire groups directly

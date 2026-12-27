@@ -19,9 +19,14 @@ public interface DatasourceInstanceField {
     }
 
     /** Whether this field says where the instance itself came from, so it is shown in
-     *  the instance's read-only Sources, rather than evidence for one of its fields or
-     *  relations, which keeps its own provenance field. */
+     *  the instance's read-only Sources. */
     default boolean instanceOrigin() {
+        return false;
+    }
+
+    /** Whether the field is presented inside the provider's entry in Sources.
+     *  Its stored field path and role are unchanged. */
+    default boolean sourceEntryEvidence() {
         return false;
     }
 

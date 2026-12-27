@@ -17,6 +17,7 @@ import java.util.Set;
 import domain.DomainField;
 import domain.DomainModel;
 import domain.DomainSchemas;
+import domain.provenance.InstanceSources;
 
 /**
  * Materializes a PROJECT: for each member of {@code memberType}, a new instance of
@@ -68,7 +69,7 @@ public final class Projector {
             derivedFields.add(new DomainField(newType, e.getValue(),
                     f.reference(), f.collection(), f.kind()));
             FieldRef source = DomainSchemas.resolve(
-                    domain, memberType, f.field());
+                    type -> InstanceSources.backingSchema(domain.fieldSchema(type)), memberType, f.fieldPath());
             FieldRef projected = DomainSchemas.renamed(source, e.getValue());
             if (projected == null) {
                 projected = DomainSchemas.flatSchema(List.of(

@@ -26,6 +26,12 @@ public class WikidataPropertyStore {
         return file;
     }
 
+    public Map<String, String> labels() throws IOException {
+        Map<String, String> labels = new LinkedHashMap<>();
+        for (WikidataProperty property : read()) labels.put(property.pid(), property.label());
+        return Map.copyOf(labels);
+    }
+
     public void write(List<WikidataProperty> properties) throws IOException {
         File parent = file.getParentFile();
         if (parent != null) {

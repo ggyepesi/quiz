@@ -52,7 +52,7 @@ final class ConfigurationGraphOverview {
             }
         }
         for (var template : project.groupTemplates()) {
-            if (template.groupSource() == null && template.storedTextSetField().isEmpty()) continue;
+            if (template.groupSource() == null && !template.groupsSavedValues()) continue;
             addNode(groupTemplateId(template.name()), "Group template · " + template.name(), 1,
                     GraphViewModel.State.DEFAULT, template.name() + " groups use loaded "
                             + template.memberClassName() + " members.", null);
@@ -90,6 +90,10 @@ final class ConfigurationGraphOverview {
                         EdgeKind.FIELD, "groups by saved values",
                         "Instances with the same set of saved values share a group.",
                         fieldPath(to.className(), to.fieldPath()));
+                case GROUP_STORED_REFERENCE_FIELD -> connect(to.displayName(), groupTemplateId(from.name()),
+                        EdgeKind.FIELD, "groups by saved values",
+                        "A card joins each group that matches one of its saved references.",
+                        fieldPath(to.className(), to.fieldPath()));
                 case GROUP_REFERENCE_SUBGROUP_FIELD -> {
                     var template = project.findGroupTemplate(from.declarationId());
                     var source = template == null ? null : template.source(project);
@@ -121,7 +125,7 @@ final class ConfigurationGraphOverview {
             for (var field : clazz.fields()) {
                 var template = project.findGroupTemplate(field.membershipTemplateId());
                 if (template == null) continue;
-                String groupNode = template.groupSource() != null || !template.storedTextSetField().isEmpty()
+                String groupNode = template.groupSource() != null || template.groupsSavedValues()
                         ? groupTemplateId(template.name())
                         : template.source(project) == null ? "" : template.source(project).className();
                 if (groupNode.isEmpty()) continue;

@@ -679,7 +679,8 @@ public final class ViewableJson {
 
         @Override public ViewableView.Field object(RenderExecutor.Decision decision,
                                                    Context context) {
-            return object(decision.field().name(), decision, context.ancestors());
+            return object(decision.field().name(), decision, context.ancestors())
+                    .withHoverText(decision.object().caption() == null ? null : decision.object().target().hoverText());
         }
 
         @Override public ViewableView.Field collection(RenderExecutor.Decision decision,
@@ -868,7 +869,7 @@ public final class ViewableJson {
             if (!object.hasBody()) {
                 return object.caption() == null ? null : new ViewableView.Ref(
                         null, caption, target.typeName(), thumb(object), null,
-                        null, object.captionUrl(), linkParts(object));
+                        null, object.captionUrl(), linkParts(object)).withHoverText(target.hoverText());
             }
             if (navigable(target) && root != null) {
                 return new ViewableView.Ref(target.getIdentifier(), caption,
@@ -876,11 +877,11 @@ public final class ViewableJson {
                         member.open() ? nested(object, member.at(), ancestors) : null,
                         new ViewableView.Via(root.typeName(), root.getIdentifier(),
                                 member.at().path().toString()), object.captionUrl(),
-                        linkParts(object));
+                        linkParts(object)).withHoverText(target.hoverText());
             }
             return new ViewableView.Ref(null, caption, target.typeName(), thumb(object),
                     nested(object, member.at(), ancestors), null, object.captionUrl(),
-                    linkParts(object));
+                    linkParts(object)).withHoverText(target.hoverText());
         }
 
         private static List<ViewableView.LinkPart> linkParts(

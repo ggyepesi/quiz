@@ -21,10 +21,12 @@ import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GeneratedProjectModelValidator;
 import domain.config.GraphClassSource;
+import domain.config.GroupTemplate;
 import domain.config.GroupTemplate.SubgroupName;
 import domain.config.StatementClassSource;
 import domain.config.RuleDirection;
 import domain.runtime.TemplateGroupSnapshot;
+import domain.runtime.TemplateGroupSnapshot.InstanceRef;
 import domain.runtime.WikidataDynamicObject;
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
@@ -58,6 +60,7 @@ import java.awt.Container;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Collections;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
@@ -165,7 +168,39 @@ class PanelLayoutIsCheckedInTest {
         var exactFlagColours = countries.groupTemplates().stream()
                 .filter(template -> template.storedTextSetField().equals("flagColors")).findFirst().orElseThrow();
         describe(actual, "Group template - Saved text sets",
-                new GroupTemplateEditor.StoredTextSetForm(countries, exactFlagColours).panel());
+                new GroupTemplateEditor.StoredValueForm(countries, exactFlagColours, false, List.of()).panel());
+        var geography = new GeneratedProjectModelStore()
+                .load(Path.of("../data/wikidata/geography/geography.model.json").toFile());
+        var waterGroups = geography.groupTemplates().stream()
+                .filter(template -> "By water type".equals(template.name())).findFirst().orElseThrow();
+        var waterGroupsEditor = new GroupTemplateEditor.StoredValueForm(geography, waterGroups, true, List.of());
+        assertEquals(waterGroups, waterGroupsEditor.template(geography, waterGroups.id()));
+        describe(actual, "Group template - Saved reference values", waterGroupsEditor.panel());
+        var includeSubclasses = find(waterGroupsEditor.panel(), JCheckBox.class,
+                check -> "group.includeSubclasses".equals(check.getName()));
+        includeSubclasses.setSelected(true);
+        assertTrue(waterGroupsEditor.template(geography, waterGroups.id()).storedReferenceGroups().includeSubclasses());
+        var seaGroup = waterGroups.storedReferenceGroups().groups().stream()
+                .filter(group -> "Seas".equals(group.name())).findFirst().orElseThrow();
+        var seaGroupEditor = new GroupTemplateEditor.ReferenceValueGroupForm(geography, seaGroup, null, Map.of());
+        assertEquals(seaGroup, seaGroupEditor.value(seaGroup.id()));
+        describe(actual, "Group template - Edit matching group", seaGroupEditor.panel);
+
+        var art = new GeneratedProjectModel();
+        var movement = new GeneratedClassModel("Movement");
+        art.rootClass(movement);
+        var card = new WikidataDynamicObject("local-movement", "Impressionism");
+        card.type("Movement");
+        var cardLabels = GroupTemplateEditor.referenceCards(art, movement, List.of(card));
+        var matchingCard = InstanceRef.of(art, card);
+        var typedGroup = new GroupTemplate.ReferenceValueGroup("decl:impressionism", "Impressionists", List.of());
+        var typedGroupEditor = new GroupTemplateEditor.ReferenceValueGroupForm(art, typedGroup, movement, cardLabels);
+        var available = find(typedGroupEditor.panel, JList.class, list -> "available.choices".equals(list.getName()));
+        assertEquals(matchingCard, available.getModel().getElementAt(0));
+        available.setSelectedIndex(0);
+        find(typedGroupEditor.panel, JButton.class, button -> "Add".equals(button.getText())).doClick();
+        assertEquals(List.of(matchingCard), typedGroupEditor.value(typedGroup.id()).values());
+        describe(actual, "Group template - Edit matching cards", typedGroupEditor.panel);
         var mapTemplate = countries.groupedMapTemplates().getFirst();
         var politicalGroups = countries.findGroupTemplate(mapTemplate.groupTemplateId());
         var nodes = mapTemplate.outputs().stream().flatMap(output -> output.groups().stream())
@@ -233,8 +268,6 @@ class PanelLayoutIsCheckedInTest {
                 describe(actual, "Datasources - Wikidata.propertyValue declaration", editor);
             }
         });
-        var geography = new GeneratedProjectModelStore()
-                .load(Path.of("../data/wikidata/geography/geography.model.json").toFile());
         SwingUtilities.invokeAndWait(() -> {
             var population = new ClassSourcePanel();
             population.setProjectModel(geography);

@@ -97,6 +97,7 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
                 }
             });
         }, selected);
+        panel.constructs.sourceInstances(() -> controller.domain().instances());
         panel.buildEditor = panel.details.takeBuildEditor(() -> {
             project.recordModelChange("Build steps");
             buildChanged.run();

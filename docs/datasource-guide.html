@@ -81,6 +81,7 @@
         <a href="#natural-earth">Natural Earth</a>
         <a href="#OpenMap">OpenMap</a>
         <a href="#glottolog">Glottolog</a>
+        <a href="#world-port-index">World Port Index</a>
         <a href="#met-collection">Metropolitan Museum of Art Collection</a>
       <a href="#inspection">Inspecting sources</a>
     </nav>
@@ -326,6 +327,25 @@
               <thead><tr><th scope="col">Operation</th><th scope="col">ID</th><th scope="col">Registry scope</th></tr></thead>
               <tbody>
               <tr><td>Read the Glottolog language catalogue</td><td><code>language-catalogue</code></td><td>CLASS_POPULATION</td></tr>
+              </tbody>
+            </table></div>
+          </details>
+        </section>
+        <section class="source" id="world-port-index">
+          <div class="source-top"><code>world-port-index</code><span class="tag">Catalogue</span></div>
+          <h2>World Port Index</h2>
+          <p class="source-lede">NGA’s port catalogue supplies candidates for an existing Wikidata-backed class.</p>
+          <div class="columns">
+            <div><h3>Configure it</h3><p>Under <strong>Additional population sources</strong>, choose <strong>World Port Index</strong>. Select the archive, harbour size, any harbour uses to exclude, and the Wikidata types that can identify a port.</p></div>
+            <div><h3>What happens to the result</h3><p>Generate matches the index numbers against Wikidata P7625. It requires one catalogue row and one compatible Wikidata item, and lists missing or conflicting matches for review in the query log. Generated cards cite the archive and port number. Their class still supplies the configured fields and reciprocal links.</p></div>
+          </div>
+          <p class="note"><a href="https://msi.nga.mil/Publications/WPI">NGA World Port Index</a> · <a href="https://www.spatialworkflow.io/world-port-index-zero-values/#the-data-used-on-this-page">October 2026 archive used by Geography</a></p>
+          <details>
+            <summary>Registered operations (1)</summary>
+            <div class="table-wrap"><table>
+              <thead><tr><th scope="col">Operation</th><th scope="col">ID</th><th scope="col">Registry scope</th></tr></thead>
+              <tbody>
+              <tr><td>Read ports from the World Port Index</td><td><code>portPopulation</code></td><td>CLASS_POPULATION</td></tr>
               </tbody>
             </table></div>
           </details>
