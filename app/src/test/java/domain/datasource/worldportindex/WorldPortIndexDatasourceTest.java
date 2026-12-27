@@ -152,6 +152,8 @@ class WorldPortIndexDatasourceTest {
     }
 
     @Test void theSavedBlackSeaPilotStillHasItsCargoSourcesAndReciprocalLinks() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(STORAGE.snapshotFile("Geography").isFile()
+                && STORAGE.snapshotFile("Countries").isFile(), "The local saved projects are not checked in");
         var geography = DomainCatalog.openProject(STORAGE.snapshotFile("Geography"), STORAGE.modelFile("Geography"), STORAGE);
         var countries = DomainCatalog.openProject(STORAGE.snapshotFile("Countries"), STORAGE.modelFile("Countries"), STORAGE);
         var harbours = geography.instancesOf("Harbour");

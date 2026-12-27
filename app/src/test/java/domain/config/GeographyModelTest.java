@@ -122,6 +122,8 @@ class GeographyModelTest {
     @TempDir File directory;
 
     @Test void savedWaterTypesGroupTheSameCardsAndPutUnmatchedTypesUnderReview() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(STORAGE.snapshotFile("Geography").isFile(),
+                "The local saved project is not checked in");
         var geography = DomainCatalog.openProject(
                 STORAGE.snapshotFile("Geography"), STORAGE.modelFile("Geography"), STORAGE);
         var root = ConfiguredGroups.bindingForGroupClass(geography.groupRootBindings(), "By water type").root();
