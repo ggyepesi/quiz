@@ -258,6 +258,10 @@ class PaintingModelTest {
         assertEquals("Collection", collection.typeName());
 
         var api = new WikidataApiClient("test") {
+            @Override public Map<String, List<String>> getAliases(List<String> qids, BatchLog batchLog) {
+                return Map.of();
+            }
+
             @Override protected JsonNode getEntitiesBatch(List<String> qids, boolean withClaims)
                     throws java.io.IOException {
                 return new ObjectMapper().readTree("""
