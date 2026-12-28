@@ -10,13 +10,21 @@ import domain.compile.ProjectModelCompiler;
 import domain.compile.rule.RuleTreeCompiler;
 import domain.compile.transform.ReferentClassStamp;
 import domain.compile.transform.ReferentFieldLoad;
+import domain.compile.transform.ReferentKindClassifier;
+import domain.curation.ManualCuration;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataDynamicObjectJsonStore;
+import domain.transform.app.DomainCatalog;
+import objectview.field.FieldSet;
+import wikidata.api.FakeWikidataApiClient;
 import wikidata.api.WikidataApiClient;
 import wikidata.query.template.rule.RuleNodeQueryBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -26,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Paintings, movements and collections are acquired through the ranked Painter population. */
@@ -102,7 +111,7 @@ class PaintingModelTest {
             assertFalse(query.contains("LIMIT"), query);
         }
 
-        for (var name : List.of("Painting", "Movement", "Collection")) {
+        for (var name : List.of("Painting", "Movement", "Collection", "Museum")) {
             var clazz = model.findClass(name);
             assertNull(clazz.populationSource(), name + " has no population of its own");
             assertEquals(EntityBound.Kind.UNBOUNDED, clazz.membership().kind(), name);
@@ -118,13 +127,17 @@ class PaintingModelTest {
                         "height", "", "width", ""),
                 properties(model, "Painting"));
         assertEquals(Map.of("start", "", "end", "P582", "partOf", "P361"), properties(model, "Movement"));
-        assertEquals(Map.of("countries", "P17", "locations", "P131", "image", "P18"), properties(model, "Collection"));
+        assertEquals(Map.of("countries", "P17", "locations", "P131", "image", "P18", "holdingMuseum", ""),
+                properties(model, "Collection"));
 
         assertEquals("Painter", field(model, "Painter", "teachers").entityClassName());
         assertEquals("Painter", field(model, "Painter", "students").entityClassName());
         assertEquals("Collection", field(model, "Painting", "collections").entityClassName());
-        assertNull(model.findClass("Museum"));
-        assertTrue(model.entityKindRules().stream().noneMatch(rule -> "Museum".equals(rule.className())));
+        assertEquals("Collection", model.findClass("Museum").baseClassName());
+        var holder = field(model, "Collection", "holdingMuseum");
+        assertEquals("Museum", holder.entityClassName());
+        assertEquals(FieldCardinality.SINGLE, holder.cardinality());
+        assertEquals(FieldSourceType.MANUAL, holder.mapping().sourceType());
         assertEquals("Movement", field(model, "Painting", "movements").entityClassName());
         assertEquals("Movement", field(model, "Movement", "partOf").entityClassName());
         for (var name : List.of("genres", "depicts", "materials")) {
@@ -179,6 +192,61 @@ class PaintingModelTest {
         assertEquals("Q145", ((WikidataDynamicObject) ((List<?>) collection.get("countries")).getFirst()).qid());
         assertEquals("Q84", ((WikidataDynamicObject) ((List<?>) collection.get("locations")).getFirst()).qid());
         assertNotNull(collection.get("image"));
+    }
+
+    @Test void museumClassificationPreservesPaintingLinksAndOnlyVerifiedCollectionsGetHolders(
+            @TempDir File directory) throws Exception {
+        var model = load();
+        var museumTypes = Map.of("Q160112", "Q207694", "Q180788", "Q33506",
+                "Q19675", "Q207694", "Q214867", "Q3844310", "Q239303", "Q3196771", "Q190804", "Q17431399");
+        var verifiedHolders = Map.of("Q3044768", "Q19675", "Q3044753", "Q19675",
+                "Q46596638", "Q214867", "Q62274663", "Q214867", "Q22317527", "Q239303", "Q19750488", "Q190804");
+        var api = new FakeWikidataApiClient();
+        var collections = new ArrayList<WikidataDynamicObject>();
+        museumTypes.forEach((qid, type) -> {
+            collections.add(new WikidataDynamicObject(qid, qid));
+            api.entity(qid, qid, Map.of("P31", List.of(type)));
+        });
+        for (String qid : verifiedHolders.keySet()) {
+            collections.add(new WikidataDynamicObject(qid, qid));
+            api.entity(qid, qid, Map.of("P31", List.of("Q201310")));
+        }
+        String forReview = "Q5637846"; // Carmen Thyssen Collection, a private collection with a loan
+        collections.add(new WikidataDynamicObject(forReview, forReview));
+        api.entity(forReview, forReview, Map.of("P31", List.of("Q201310"), "P195", List.of("Q176251")));
+        var painting = new WikidataDynamicObject("Q208758", "Las Meninas");
+        painting.type("Painting");
+        painting.put("collections", List.copyOf(collections));
+        var pool = new ArrayList<>(collections);
+        pool.add(painting);
+
+        ReferentClassStamp.apply(model, pool);
+        assertEquals(museumTypes.size(), ReferentKindClassifier.apply(model, pool, api, null).classified());
+
+        var storage = DomainStorage.in(directory);
+        var snapshot = storage.snapshotFile("Painting");
+        assertTrue(storage.directory("Painting").mkdirs());
+        var curation = ManualCuration.forSnapshot(snapshot);
+        Files.copy(ManualCuration.forSnapshot(STORAGE.snapshotFile("Painting")).file().toPath(),
+                curation.file().toPath());
+        assertEquals(verifiedHolders, ManualCuration.forSnapshot(snapshot).corrections().stream()
+                .peek(entry -> assertTrue(entry.source().recordUrl().startsWith("https://")))
+                .collect(Collectors.toMap(domain.curation.Correction::qid, entry -> entry.value().toString())));
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(pool, snapshot, model,
+                List.of(), null, null, List.of(), null);
+        var reopened = DomainCatalog.open(snapshot, STORAGE.modelFile("Painting"), storage);
+        var museums = reopened.instancesOf("Museum").stream().collect(Collectors.toMap(
+                museum -> museum.getIdentifier(), museum -> museum));
+        assertEquals(museumTypes.keySet(), museums.keySet());
+        var reopenedPainting = reopened.instancesOf("Painting").getFirst();
+        var links = ((List<?>) FieldSet.of(reopenedPainting).read("collections")).stream()
+                .map(objectview.Viewable.class::cast)
+                .collect(Collectors.toMap(card -> card.getIdentifier(), card -> card));
+        assertEquals(collections.size(), links.size());
+        museums.forEach((qid, museum) -> assertSame(museum, links.get(qid)));
+        verifiedHolders.forEach((qid, holder) -> assertSame(museums.get(holder),
+                FieldSet.of(links.get(qid)).read("holdingMuseum")));
+        assertNull(FieldSet.of(links.get(forReview)).read("holdingMuseum"));
     }
 
     private static Map<String, String> properties(GeneratedProjectModel model, String className) {

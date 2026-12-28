@@ -1,0 +1,111 @@
+{
+  "corrections" : [ {
+    "type" : "Collection",
+    "qid" : "Q3044768",
+    "field" : "holdingMuseum",
+    "value" : "Q19675",
+    "origin" : "manual",
+    "valueKind" : "reference",
+    "policy" : "REPLACE",
+    "source" : {
+      "kind" : "Musée du Louvre",
+      "entityId" : "Department of Paintings",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.louvre.fr/recherche-et-conservation/departement-des-peintures",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Museum"
+  }, {
+    "type" : "Collection",
+    "qid" : "Q3044753",
+    "field" : "holdingMuseum",
+    "value" : "Q19675",
+    "origin" : "manual",
+    "valueKind" : "reference",
+    "policy" : "REPLACE",
+    "source" : {
+      "kind" : "Musée du Louvre",
+      "entityId" : "Louvre Collections, curatorial departments",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://collections.louvre.fr/en/page/apropos?hidemenu=true",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Museum"
+  }, {
+    "type" : "Collection",
+    "qid" : "Q46596638",
+    "field" : "holdingMuseum",
+    "value" : "Q214867",
+    "origin" : "manual",
+    "valueKind" : "reference",
+    "policy" : "REPLACE",
+    "source" : {
+      "kind" : "National Gallery of Art",
+      "entityId" : "Paintings, about the collection",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.nga.gov/research/collecting-areas/paintings",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Museum"
+  }, {
+    "type" : "Collection",
+    "qid" : "Q22317527",
+    "field" : "holdingMuseum",
+    "value" : "Q239303",
+    "origin" : "manual",
+    "valueKind" : "reference",
+    "policy" : "REPLACE",
+    "source" : {
+      "kind" : "Art Institute of Chicago",
+      "entityId" : "The Helen Birch Bartlett Memorial Collection, Museum Studies",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://publications.artic.edu/matisse/sites/publications.artic.edu.matisse/files/file_assets/Matisse_MuseumStudies_Vol12_No2_1986pp222-234.pdf#page=3",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Museum"
+  }, {
+    "type" : "Collection",
+    "qid" : "Q19750488",
+    "field" : "holdingMuseum",
+    "value" : "Q190804",
+    "origin" : "manual",
+    "valueKind" : "reference",
+    "policy" : "REPLACE",
+    "source" : {
+      "kind" : "Rijksmuseum Bulletin",
+      "entityId" : "Adriaan van der Hoop collection, on loan from the City of Amsterdam",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://bulletin.rijksmuseum.nl/article/download/21228/22856#page=4",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Museum"
+  }, {
+    "type" : "Collection",
+    "qid" : "Q62274663",
+    "field" : "holdingMuseum",
+    "value" : "Q214867",
+    "origin" : "manual",
+    "valueKind" : "reference",
+    "policy" : "REPLACE",
+    "source" : {
+      "kind" : "National Gallery of Art",
+      "entityId" : "The Adoration of the Magi, Samuel H. Kress Collection, accession 1952.2.2",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.nga.gov/artworks/41581-adoration-magi",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Museum"
+  } ]
+}
