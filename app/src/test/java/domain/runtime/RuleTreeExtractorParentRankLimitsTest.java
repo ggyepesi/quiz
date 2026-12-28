@@ -13,25 +13,82 @@ import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.api.SourceRecipe;
+import domain.datasource.wikidata.CatalogueReferenceFallback;
+import domain.datasource.wikidata.WikidataDatasourceProvider;
+import domain.provenance.InstanceSources;
+import objectview.field.FieldSet;
+import objectview.field.LinkedTextSequence;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import wikidata.WikidataBinding;
 import wikidata.WikidataSparqlClient;
 import wikidata.api.FakeWikidataApiClient;
 
 import java.net.http.HttpTimeoutException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A batch can share candidate discovery without sharing the parents' limits or
  * reading the details of discarded candidates. */
 class RuleTreeExtractorParentRankLimitsTest {
+    @Test void separateCatalogueBatchesCompeteInTheSameRankingAndKeepTheSource(@TempDir Path temp) throws Exception {
+        var parent = ruleWithCatalogueFallback();
+        var candidateQueries = new ConcurrentLinkedQueue<String>();
+        String catalogueRecord = "http://example.org/works/verified";
+        try (var client = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String query) {
+                if (!query.contains("VALUES ?parent")) return List.of(root("Q11"), root("Q44"), root("Q22"));
+                candidateQueries.add(query);
+                assertTrue(query.contains("VALUES ?parent { wd:Q11 wd:Q44 wd:Q22 }"), query);
+                if (query.contains("prov:wasDerivedFrom")) {
+                    assertTrue(query.contains("FILTER NOT EXISTS { ?value_article schema:about ?value"), query);
+                    var work = catalogueChild("Q11", "Q201", 10, "https://example.org/works/first");
+                    return List.of(work, work, catalogueChild("Q22", "Q301", 0, catalogueRecord),
+                            catalogueChild("Q22", "Q302", 0, "https://example.org/works/below-limit"),
+                            catalogueChild("Q44", "Q104", 1, "https://example.org/works/last"));
+                }
+                assertFalse(query.contains("OPTIONAL { ?value_article"), query);
+                assertTrue(query.contains("?value_article schema:about ?value"), query);
+                return List.of(child("Q11", "Q202", 8), child("Q11", "Q203", 2),
+                        child("Q22", "Q303", 0), child("Q44", "Q101", 3));
+            }
+        }) {
+            var extractor = new RuleTreeExtractor(client).api(new FakeWikidataApiClient()).deferLabels(true);
+            var roots = extractor.load(parent, 1);
+            assertEquals(2, candidateQueries.size());
+            assertEquals(1, candidateQueries.stream().filter(query -> query.contains("prov:wasDerivedFrom")).count());
+            assertEquals(List.of("Q201", "Q202", "Q203"), links(roots.get(0)));
+            assertEquals(List.of("Q101", "Q104"), links(roots.get(1)));
+            assertEquals(List.of("Q301"), links(roots.get(2)));
+            var snapshot = temp.resolve("works.snapshot.json").toFile();
+            var store = new WikidataDynamicObjectJsonStore();
+            store.save(roots, snapshot);
+            var reopened = store.load(snapshot);
+            var owner = reopened.stream().filter(value -> value.qid().equals("Q22")).findFirst().orElseThrow();
+            assertEquals(List.of("Q301"), links(owner));
+            var work = (WikidataDynamicObject) ((List<?>) owner.get("related")).getFirst();
+            assertEquals(catalogueRecord, work.populationSources().getFirst().id());
+            var origin = new WikidataDatasourceProvider().instanceFields().stream()
+                    .filter(field -> field.name().equals(WikidataDatasourceProvider.SOURCE_FIELD))
+                    .findFirst().orElseThrow();
+            var catalogue = ((List<?>) origin.value(work)).stream().filter(InstanceSources.Entry.class::isInstance)
+                    .map(InstanceSources.Entry.class::cast).findFirst().orElseThrow();
+            var fields = FieldSet.of(catalogue);
+            assertEquals(List.of("https://example.org/works/verified"),
+                    ((LinkedTextSequence) fields.read(fields.displayField().name())).urls());
+        }
+    }
+
     @Test void aBatchKeepsTheRankedSliceForEachParentAndOnlyReadsThoseDetails() throws Exception {
         var parent = rule();
         var childrenQueries = new ArrayList<String>();
@@ -141,6 +198,36 @@ class RuleTreeExtractorParentRankLimitsTest {
         }
     }
 
+    @Test void aCatalogueFailureDoesNotPublishAnArticleOnlyRankingForThatParent() throws Exception {
+        try (var client = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String query) throws Exception {
+                if (!query.contains("VALUES ?parent")) return List.of(root("Q11"), root("Q22"), root("Q44"));
+                if (query.contains("prov:wasDerivedFrom")) {
+                    if (query.contains("wd:Q22")) throw new HttpTimeoutException("Catalogue lookup timed out");
+                    return List.of();
+                }
+                return List.of(child("Q11", "Q101", 1), child("Q22", "Q102", 1), child("Q44", "Q104", 1));
+            }
+        }) {
+            var extractor = new RuleTreeExtractor(client).api(new FakeWikidataApiClient()).deferLabels(true)
+                    .batchPolicy(new BatchPolicy(1, 2, 0, false));
+            var roots = extractor.load(ruleWithCatalogueFallback(), 1);
+            assertEquals(1, extractor.childQueryFailures());
+            assertEquals(List.of("Q101"), links(roots.get(0)));
+            assertNull(roots.get(1).get("related"));
+            assertEquals(List.of("Q104"), links(roots.get(2)));
+        }
+    }
+
+    private static RuleNode ruleWithCatalogueFallback() {
+        var parent = rule();
+        var related = parent.edges().getFirst().childNode();
+        related.requireSitelink(true);
+        related.catalogueReferenceFallback(new CatalogueReferenceFallback("P31",
+                List.of("http://example.org/works/", "https://example.org/works/")));
+        return parent;
+    }
+
     private static RuleNode rule() {
         var parent = new RuleNode("Parent", "parent");
         parent.sourceQid("Q5");
@@ -167,6 +254,11 @@ class RuleTreeExtractorParentRankLimitsTest {
     private static WikidataBinding child(String parent, String work, int sitelinks) {
         return new WikidataBinding(Map.of("parent", parent, "value", work,
                 "sitelinks", Integer.toString(sitelinks)));
+    }
+
+    private static WikidataBinding catalogueChild(String parent, String work, int sitelinks, String record) {
+        return new WikidataBinding(Map.of("parent", parent, "value", work,
+                "sitelinks", Integer.toString(sitelinks), "catalogueRecord", record));
     }
 
     private static List<String> links(WikidataDynamicObject parent) {

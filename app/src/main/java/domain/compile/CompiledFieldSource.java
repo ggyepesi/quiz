@@ -1,6 +1,7 @@
 package domain.compile;
 
 import domain.config.*;
+import domain.datasource.wikidata.CatalogueReferenceFallback;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -36,6 +37,7 @@ public record CompiledFieldSource(
         String labelLanguage,
         String valueLanguage,
         boolean requireSitelink,
+        CatalogueReferenceFallback catalogueReferenceFallback,
         int limit,
         String rankBy,
         boolean rankDescending,
@@ -135,6 +137,7 @@ public record CompiledFieldSource(
                 source.labelLanguage(),
                 source.valueLanguage(),
                 source.requireSitelink(),
+                source.catalogueReferenceFallback(),
                 source.limit(),
                 source.rankBy(),
                 source.rankDescending(),

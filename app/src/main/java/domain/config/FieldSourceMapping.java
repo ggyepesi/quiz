@@ -1,5 +1,6 @@
 package domain.config;
 
+import domain.datasource.wikidata.CatalogueReferenceFallback;
 import wikidata.LabelledId;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -101,6 +102,9 @@ public class FieldSourceMapping {
     // star, ~3M) to its notable members (~2886), so a root query can complete
     // and return famous entities instead of timing out on a full-class scan.
     private boolean requireSitelink = false;
+    // The source binding persists this policy. The rule compiler reads its resolved mapping.
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private CatalogueReferenceFallback catalogueReferenceFallback;
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private Integer limit = DEFAULT_LIMIT;
 
@@ -291,6 +295,14 @@ public class FieldSourceMapping {
         return requireLabel;
     }
 
+    public CatalogueReferenceFallback catalogueReferenceFallback() {
+        return catalogueReferenceFallback;
+    }
+
+    public void catalogueReferenceFallback(CatalogueReferenceFallback fallback) {
+        catalogueReferenceFallback = fallback;
+    }
+
     public void requireLabel(boolean requireLabel) {
         this.requireLabel = requireLabel;
     }
@@ -459,6 +471,7 @@ public class FieldSourceMapping {
         direction = other.direction;
         requireLabel = other.requireLabel;
         requireSitelink = other.requireSitelink;
+        catalogueReferenceFallback = other.catalogueReferenceFallback;
         labelLanguage = other.labelLanguage;
         valueLanguage = other.valueLanguage;
         limit = other.limit;
@@ -509,6 +522,7 @@ public class FieldSourceMapping {
         direction = other.direction;
         requireLabel = other.requireLabel;
         requireSitelink = other.requireSitelink;
+        catalogueReferenceFallback = other.catalogueReferenceFallback;
         labelLanguage = other.labelLanguage;
         valueLanguage = other.valueLanguage;
         limit = other.limit;

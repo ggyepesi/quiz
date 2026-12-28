@@ -1,6 +1,9 @@
 package domain.runtime;
 
 import domain.datasource.http.SharedHttpTransport;
+import domain.datasource.api.acquisition.PopulationSource;
+import domain.datasource.wikidata.CatalogueReferenceFallback;
+import domain.datasource.wikidata.WikidataDatasourceProvider;
 
 import wikidata.WikidataIds;
 
@@ -550,6 +553,13 @@ public class RuleTreeExtractor {
                 queries.add("# Discover related IDs and sitelinks for edge \"" + edge.fieldName()
                         + "\" in batches. Apply the limits by parent rank, then load the selected details.\n"
                         + batch.replace("wd:Q0", "/* parent QIDs */"));
+                if (child.catalogueReferenceFallback() != null) {
+                    var catalogue = RuleNodeQueryBuilder.rankedCatalogueCandidatesBatch(
+                            child.backboneCopy(child.limit()), List.of("Q0"), types, child.allowedTypeQids());
+                    queries.add("# Discover related items with catalogue records and no English article in separate batches. "
+                            + "Merge both sets of candidates before ranking.\n"
+                            + catalogue.replace("wd:Q0", "/* parent QIDs */"));
+                }
                 appendChildPreviewQueries(queries, child, complexEdges(child),
                         remainingDepth - 1, "?each_" + child.itemVar());
                 continue;
@@ -1561,6 +1571,7 @@ public class RuleTreeExtractor {
         }
 
         RuleNode queryNode = child.backboneCopy(child.limit());
+        var fallback = queryNode.catalogueReferenceFallback();
         List<batch.WorkUnit<List<WikidataBinding>>> units = new ArrayList<>();
         parentGroups.forEach((types, group) -> {
             for (int start = 0; start < group.size(); start += RANKED_RELATED_BATCH_SIZE) {
@@ -1569,33 +1580,63 @@ public class RuleTreeExtractor {
                         edge.fieldName() + " candidate IDs and sitelinks", batchParents,
                         ids -> RuleNodeQueryBuilder.rankedRelatedCandidatesBatch(queryNode, ids, membershipTypes, types),
                         client, Map.of()));
+                if (fallback != null) {
+                    units.add(new MemberBatchQueryUnit("wikidata.rankedCatalogueCandidates",
+                            edge.fieldName() + " candidates with catalogue records", batchParents,
+                            ids -> RuleNodeQueryBuilder.rankedCatalogueCandidatesBatch(
+                                    queryNode, ids, membershipTypes, types), client, Map.of()));
+                }
             }
         });
         progress.message("Read IDs and sitelink scores for " + parents.size() + " starting instances in "
-                + units.size() + " batches. Apply each parent's limit before loading related fields.\n");
-        var selectedByParent = new LinkedHashMap<String, Map<String, WikidataDynamicObject>>();
+                + units.size() + " batches"
+                + (fallback == null ? "" : " across the English article and catalogue lookups")
+                + ". Apply each parent's limit before loading related fields.\n");
+
+        var byParent = new LinkedHashMap<String, List<WikidataBinding>>();
         var failed = executor(progress, relatedLookupConcurrency()).runBestEffort(units, (descriptor, rows) -> {
-            var byParent = new LinkedHashMap<String, List<WikidataBinding>>();
             for (var row : rows) {
                 byParent.computeIfAbsent(row.qid("parent"), ignored -> new ArrayList<>()).add(row);
             }
-            for (var parent : descriptor.parameters().get(MemberBatchQueryUnit.P_MEMBERS).split(",")) {
-                var selectedIds = new LinkedHashSet<String>();
-                var selected = byParent.getOrDefault(parent, List.of()).stream()
-                        .filter(row -> WikidataIds.isQid(row.qid("value")))
-                        .sorted(Comparator.comparingLong(RuleTreeExtractor::relatedSitelinks).reversed()
-                                .thenComparing(row -> row.qid("value")))
-                        .filter(row -> selectedIds.add(row.qid("value")))
-                        .limit(limits.get(parent)).toList();
-                selectedByParent.put(parent, publishValueRows(queryNode, selected));
-            }
         });
-        int failedParents = failed.stream().mapToInt(descriptor ->
-                descriptor.parameters().get(MemberBatchQueryUnit.P_MEMBERS).split(",").length).sum();
-        childQueryFailures.addAndGet(failedParents);
+        var failedParents = new LinkedHashSet<String>();
+        for (var descriptor : failed) {
+            failedParents.addAll(List.of(descriptor.parameters().get(MemberBatchQueryUnit.P_MEMBERS).split(",")));
+        }
+
+        var selectedByParent = new LinkedHashMap<String, Map<String, WikidataDynamicObject>>();
+        for (var parent : parents.keySet()) {
+            if (failedParents.contains(parent)) continue;
+            var selectedIds = new LinkedHashSet<String>();
+            var candidates = byParent.getOrDefault(parent, List.of());
+            var selected = candidates.stream()
+                    .filter(row -> WikidataIds.isQid(row.qid("value")))
+                    .sorted(Comparator.comparingLong(RuleTreeExtractor::relatedSitelinks).reversed()
+                            .thenComparing(row -> row.qid("value")))
+                    .filter(row -> selectedIds.add(row.qid("value")))
+                    .limit(limits.get(parent)).toList();
+            var members = publishValueRows(queryNode, selected);
+            if (fallback != null) retainCatalogueSources(candidates, members, fallback);
+            selectedByParent.put(parent, members);
+        }
+        childQueryFailures.addAndGet(failedParents.size());
         int selected = selectedByParent.values().stream().mapToInt(Map::size).sum();
-        reportEdgeProgress(progress, parents.size(), parents.size(), selected, failedParents);
+        reportEdgeProgress(progress, parents.size(), parents.size(), selected, failedParents.size());
         return new EdgeResult(edge, selectedByParent);
+    }
+
+    private static void retainCatalogueSources(List<WikidataBinding> candidates,
+                                              Map<String, WikidataDynamicObject> selected,
+                                              CatalogueReferenceFallback fallback) {
+        for (var row : candidates) {
+            var member = selected.get(row.qid("value"));
+            String record = row.value(RuleNodeQueryBuilder.CATALOGUE_RECORD);
+            if (member != null && record != null && !record.isBlank()) {
+                member.addPopulationSources(List.of(new PopulationSource(
+                        WikidataDatasourceProvider.CATALOGUE_SOURCE, record, "Catalogue record",
+                        fallback.recordLink(record))));
+            }
+        }
     }
 
     private static long relatedSitelinks(WikidataBinding row) {

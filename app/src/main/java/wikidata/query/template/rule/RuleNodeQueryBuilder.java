@@ -884,6 +884,17 @@ public final class RuleNodeQueryBuilder {
      * selects its ranked slice before fetching any of the children's fields. */
     public static String rankedRelatedCandidatesBatch(RuleNode node, List<String> parentQids,
             Collection<String> membershipTypes, Collection<String> allowedTypes) {
+        return rankedRelatedCandidatesBatch(node, parentQids, membershipTypes, allowedTypes, false);
+    }
+
+    /** Find candidates without an English article that cite a configured catalogue record. */
+    public static String rankedCatalogueCandidatesBatch(RuleNode node, List<String> parentQids,
+            Collection<String> membershipTypes, Collection<String> allowedTypes) {
+        return rankedRelatedCandidatesBatch(node, parentQids, membershipTypes, allowedTypes, true);
+    }
+
+    private static String rankedRelatedCandidatesBatch(RuleNode node, List<String> parentQids,
+            Collection<String> membershipTypes, Collection<String> allowedTypes, boolean catalogue) {
         var query = new WikidataQueryBuilder().select("parent", "value", "sitelinks");
         query.rawWhere("hint:Query hint:optimizer \"None\" .");
         query.valuesQids("parent", parentQids);
@@ -894,7 +905,11 @@ public final class RuleNodeQueryBuilder {
             appendMembershipFilter(query, node);
         }
         appendPredicateObjectFilters(query, node, allowedTypes);
-        appendSitelinkRequirement(query, node);
+        if (catalogue) {
+            appendCatalogueRequirement(query, node);
+        } else {
+            appendSitelinkRequirement(query, node);
+        }
         appendAllowedQids(query, node);
         appendExcludedQids(query, node);
         appendMembershipConstraints(query, node);
@@ -1507,11 +1522,30 @@ public final class RuleNodeQueryBuilder {
         }
     }
 
+    private static final String ARTICLE_PATTERN =
+            "?value_article schema:about ?value ; schema:isPartOf <https://en.wikipedia.org/> .";
+    public static final String CATALOGUE_RECORD = "catalogueRecord";
+
     private static void appendSitelinkRequirement(WikidataQueryBuilder q, RuleNode node) {
         if (node.requireSitelink()) {
-            q.rawWhere("?value_article schema:about ?value ; "
-                    + "schema:isPartOf <https://en.wikipedia.org/> .");
+            q.rawWhere(ARTICLE_PATTERN);
         }
+    }
+
+    private static void appendCatalogueRequirement(WikidataQueryBuilder query, RuleNode node) {
+        var fallback = node.catalogueReferenceFallback();
+        String record = "?" + CATALOGUE_RECORD;
+        String matches = fallback.urlPrefixes().stream().map(prefix -> {
+                    String literal = "\"" + WikidataQueryBuilder.sparqlString(prefix) + "\"";
+                    return "(STRSTARTS(STR(" + record + "), " + literal + ") && STR("
+                            + record + ") != " + literal + ")";
+                })
+                .collect(java.util.stream.Collectors.joining(" || "));
+        query.select(CATALOGUE_RECORD);
+        query.rawWhere("?value p:" + fallback.property() + " ?catalogueStatement .\n"
+                + "?catalogueStatement wikibase:rank ?catalogueRank ; prov:wasDerivedFrom/pr:P854 " + record + " .\n"
+                + "FILTER(?catalogueRank != wikibase:DeprecatedRank && (" + matches + "))\n"
+                + "FILTER NOT EXISTS { " + ARTICLE_PATTERN + " }");
     }
 
     private static String labelLanguage(RuleNode node) {

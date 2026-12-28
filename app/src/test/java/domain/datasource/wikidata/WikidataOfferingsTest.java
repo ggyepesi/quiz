@@ -1,6 +1,7 @@
 package domain.datasource.wikidata;
 
 import domain.datasource.api.BindingScope;
+import domain.datasource.api.ConfigurationElement;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceProvider;
 import domain.datasource.api.SourceValueKind;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -34,6 +36,25 @@ class WikidataOfferingsTest {
 
     private static DatasourceOperation offering(String id) {
         return WIKIDATA.operation(id).orElseThrow();
+    }
+
+    @Test void catalogueSettingsAppearOnlyForFieldsThatConfigureThem() {
+        var propertyValue = offering(WikidataDatasourceProvider.PROPERTY_VALUE);
+        var target = SourceBindingTarget.fieldValue("Example", "value", SourceBindingSlot.PRIMARY_FIELD_VALUE);
+        var ordinary = new SourceBinding(target, new SourceRecipe(WIKIDATA.id(), propertyValue.id(),
+                Map.of("property", "P1082")));
+        assertFalse(propertyValue.reads(ordinary).contains("Catalogue"));
+        assertTrue(propertyValue.configurationElements(ordinary).stream()
+                .noneMatch(element -> element.key().equals("catalogue-fallback")));
+
+        var withCatalogue = new SourceBinding(target, new SourceRecipe(WIKIDATA.id(), propertyValue.id(),
+                Map.of("property", "P170", CatalogueReferenceFallback.PROPERTY, "P31",
+                        CatalogueReferenceFallback.PREFIXES, "https://example.org/works/")));
+        assertTrue(propertyValue.reads(withCatalogue).contains("Catalogue fallback"));
+        var group = propertyValue.configurationElements(withCatalogue).stream()
+                .filter(element -> element.key().equals("catalogue-fallback")).findFirst().orElseThrow();
+        assertEquals(List.of(CatalogueReferenceFallback.PROPERTY, CatalogueReferenceFallback.PREFIXES),
+                group.children().stream().map(ConfigurationElement::key).toList());
     }
 
     @Test void identityAndLabelAreOfferingsLikeAnyOther() {

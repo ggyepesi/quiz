@@ -90,7 +90,7 @@ class PaintingModelTest {
         assertTrue(plan.stream().allMatch(ProjectBuild.Step::runs), plan.toString());
     }
 
-    @Test void paintingsComeOnlyFromThePaintersOwnWorksWithAnEnglishArticle() throws Exception {
+    @Test void worksUseSeparateQueriesForEnglishArticlesAndCatalogueRecords() throws Exception {
         var model = load();
         var works = field(model, "Painter", "works");
         assertEquals("Painting", works.entityClassName());
@@ -124,7 +124,21 @@ class PaintingModelTest {
             assertTrue(query.contains("schema:isPartOf <https://en.wikipedia.org/>"), query);
             assertTrue(query.contains("wikibase:sitelinks"), query);
             assertTrue(query.contains("FILTER EXISTS { ?value rdfs:label"), query);
+            assertFalse(query.contains("catalogueRecord"), query);
             assertFalse(query.contains("LIMIT"), query);
+
+            var catalogue = RuleNodeQueryBuilder.rankedCatalogueCandidatesBatch(
+                    child.backboneCopy(child.limit()), List.of("Q762", "Q5593"),
+                    List.of(), child.allowedTypeQids());
+            assertTrue(catalogue.contains("VALUES ?parent { wd:Q762 wd:Q5593 }"), catalogue);
+            assertTrue(catalogue.contains("?value wdt:P170 ?parent"), catalogue);
+            assertTrue(catalogue.contains("?value p:P31 ?catalogueStatement"), catalogue);
+            assertTrue(catalogue.contains("prov:wasDerivedFrom/pr:P854 ?catalogueRecord"), catalogue);
+            assertTrue(catalogue.contains("museumsofindia.gov.in/repository/record/"), catalogue);
+            assertTrue(catalogue.contains("en.mng.hu/artworks/"), catalogue);
+            assertTrue(catalogue.contains("FILTER NOT EXISTS { ?value_article schema:about ?value"), catalogue);
+            assertTrue(catalogue.contains("wikibase:sitelinks"), catalogue);
+            assertFalse(catalogue.contains("LIMIT"), catalogue);
         }
 
         for (var name : List.of("Painting", "Movement", "Collection", "Museum")) {

@@ -1197,6 +1197,10 @@ subjects from Person
     label: Additional direction
     label: Property additionalAbsentProperty (optional)
     label: Related instance without
+    label: Property catalogueReferenceProperty (optional)
+    label: Catalogue reference on property
+    label: Text catalogueRecordPrefixes (optional)
+    label: Catalogue record URL prefixes
     label: Property valueQualifier (optional)
     label: Qualifier value
     label: Text valueLanguage (optional)
@@ -1801,6 +1805,12 @@ subjects from Person
     button: Remove  (disabled)
     button: Up  (disabled)
     button: Down  (disabled)
+  label: Catalogue fallback:
+  label: Catalogue reference on property:
+  text: [P31]
+  label: Catalogue record URL prefixes:
+  text: [http://museumsofindia.gov.in/repository/record/ https://museumsofindia.gov.in/repository/record/ https://en.mng.hu/artworks/ https://mng.hu/mutargyak/]
+  label: Catalogue reference on property: For related items without an English Wikipedia article, look for a catalogue URL in the references of this Wikidata property. Catalogue record URL prefixes: Space-separated record URL prefixes. Only references under these paths qualify.
   label: Found on:
   combo: 2 item(s)
   button: Examples…

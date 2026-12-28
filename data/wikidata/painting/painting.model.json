@@ -317,6 +317,8 @@
           "operationId" : "property-value",
           "parameters" : {
             "@class" : "java.util.ImmutableCollections$MapN",
+            "catalogueRecordPrefixes" : "http://museumsofindia.gov.in/repository/record/ https://museumsofindia.gov.in/repository/record/ https://en.mng.hu/artworks/ https://mng.hu/mutargyak/",
+            "catalogueReferenceProperty" : "P31",
             "label" : "creator",
             "property" : "P170",
             "sourceType" : "SPARQL",
@@ -909,6 +911,8 @@
           "operationId" : "property-value",
           "parameters" : {
             "@class" : "java.util.ImmutableCollections$MapN",
+            "catalogueRecordPrefixes" : "http://museumsofindia.gov.in/repository/record/ https://museumsofindia.gov.in/repository/record/ https://en.mng.hu/artworks/ https://mng.hu/mutargyak/",
+            "catalogueReferenceProperty" : "P31",
             "label" : "creator",
             "property" : "P170",
             "sourceType" : "SPARQL",

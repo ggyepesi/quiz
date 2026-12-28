@@ -904,6 +904,11 @@ public final class GeneratedProjectModelValidator {
             String candidates = mapping.additionalRankedCandidates();
             var ranking = mapping.relatedRanking();
             var bands = mapping.parentRankLimits();
+            var fallback = mapping.catalogueReferenceFallback();
+            if (fallback != null) {
+                String problem = fallback.configurationProblem(!bands.isEmpty(), mapping.requireSitelink());
+                if (!problem.isEmpty()) problems.add(Problem.error(path(owner, field), problem));
+            }
             if (ranking.isEmpty() && candidates.isBlank() && bands.isEmpty()) continue;
 
             String where = path(owner, field);

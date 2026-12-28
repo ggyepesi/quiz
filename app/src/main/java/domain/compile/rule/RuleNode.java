@@ -4,6 +4,7 @@ import wikidata.WikidataIds;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import domain.config.AdditionalRelation;
+import domain.datasource.wikidata.CatalogueReferenceFallback;
 import domain.config.RelatedRankCriterion;
 import domain.config.ParentRankLimit;
 import domain.config.RuleDirection;
@@ -36,6 +37,8 @@ public class RuleNode {
     private String propertyLabel = "";
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private AdditionalRelation additionalRelation;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private CatalogueReferenceFallback catalogueReferenceFallback;
     private RuleDirection direction = RuleDirection.ITEM_TO_ROOT;
     private boolean membershipIncludesDescendants;
     private wikidata.QualifierCondition membershipQualifierCondition;
@@ -134,6 +137,7 @@ public class RuleNode {
                 membershipFilterIncludesDescendants());
         s.membershipFilterQualifierCondition(membershipFilterQualifierCondition());
         s.requireSitelink(requireSitelink());
+        s.catalogueReferenceFallback(catalogueReferenceFallback);
         s.propertyPid(propertyPid);
         s.propertyLabel(propertyLabel);
         s.additionalRelation(additionalRelation);
@@ -257,6 +261,14 @@ public class RuleNode {
     // selective entry that bounds a huge class to its notable members.
     private boolean requireSitelink = false;
     public boolean requireSitelink() { return requireSitelink; }
+
+    public CatalogueReferenceFallback catalogueReferenceFallback() {
+        return catalogueReferenceFallback;
+    }
+
+    public void catalogueReferenceFallback(CatalogueReferenceFallback fallback) {
+        catalogueReferenceFallback = fallback;
+    }
     public void    requireSitelink(boolean b) { this.requireSitelink = b; }
 
     // Class-level ranking: keep the top `limit` instances by this measure.

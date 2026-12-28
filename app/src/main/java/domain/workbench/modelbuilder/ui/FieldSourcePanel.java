@@ -24,6 +24,7 @@ import domain.workbench.ui.GeometryLayersPanel;
 import domain.workbench.ui.SourceChoicePicker;
 import domain.workbench.ui.SimpleDocumentListener;
 import domain.provenance.WikidataStatementSource;
+import domain.datasource.wikidata.CatalogueReferenceFallback;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import wikidata.ui.WikidataLabels;
 import domain.workbench.ui.OrderedChoiceList;
@@ -206,6 +207,7 @@ public class FieldSourcePanel extends JPanel {
     private FormRow startingSubjectsRow;
     private FormRow relatedLimitRow;
     private FormRow parentRankLimitsRow;
+    private FormRow catalogueFallbackRow;
     private final OrderedChoiceList<ParentRankLimit> parentRankLimits = new OrderedChoiceList<>(
             true, java.util.function.UnaryOperator.identity(), ParentRankLimit::throughRank);
     private FormRow relatedRankingRow;
@@ -430,6 +432,10 @@ public class FieldSourcePanel extends JPanel {
             domain.datasource.Datasources.standard();
     private final DatasourceOperationForm datasourceOperationForm =
             new DatasourceOperationForm(datasources, FieldSourceBindings::registryOnly);
+    private final DatasourceOperationForm catalogueFallbackForm =
+            new DatasourceOperationForm(datasources, recipe ->
+                    WikidataDatasourceProvider.ID.equals(recipe.providerId())
+                            && WikidataDatasourceProvider.PROPERTY_VALUE.equals(recipe.operationId()));
     private final DatasourceOperationForm onDemandOperation =
             new DatasourceOperationForm(datasources, BindingScope.ON_DEMAND_FIELD, null);
     private final JPanel onDemandForm = new JPanel(new BorderLayout(4, 4));
@@ -712,6 +718,10 @@ public class FieldSourcePanel extends JPanel {
                 owningClass.effectiveInstanceMapping(projectModel).rankBy());
         boolean hasRankLimits = !parentRankLimits.chosen().isEmpty();
         applicable(parentRankLimitsRow, relatedObjects && collection && (rankedParents || hasRankLimits));
+        applicable(catalogueFallbackRow,
+                CatalogueReferenceFallback.isConfigured(catalogueFallbackForm.recipe())
+                        || (relatedObjects && collection && hasRankLimits
+                                && field != null && field.mapping().requireSitelink()));
         applicable(relatedLimitRow, relatedLookup && collection && !hasRankLimits);
         relatedLimit.setToolTipText(sharedLookup ? "Enter a positive limit for each starting instance."
                 : "Maximum results for each starting instance. Leave blank for no limit.");
@@ -1779,6 +1789,9 @@ public class FieldSourcePanel extends JPanel {
         infoboxKey.show(infobox && !mapping.propertyPid().isBlank()
                 ? List.of(mapping.propertyPid()) : List.of(), List.of());
         datasourceOperationForm.show(selectedRelatedLookup() == null ? recipe : null);
+        var fallback = mapping.catalogueReferenceFallback();
+        catalogueFallbackForm.show(new SourceRecipe(WikidataDatasourceProvider.ID,
+                WikidataDatasourceProvider.PROPERTY_VALUE, fallback == null ? Map.of() : fallback.parameters()));
         refreshReadingRows();
         directionBox.setSelectedItem(mapping.direction());
         propertyPidField.setText(infobox ? "" : mapping.propertyPid());
@@ -2737,6 +2750,9 @@ public class FieldSourcePanel extends JPanel {
         parentRankLimits.onChange(this::refreshOwnedComponentControls);
         parentRankLimitsRow = FormRow.add(form, c, y++,
                 "Limits by parent rank (rank related items by sitelinks):", parentRankLimits);
+        catalogueFallbackForm.operationChooserVisible(false);
+        catalogueFallbackForm.showOnlyParameters(parameter -> CatalogueReferenceFallback.isParameter(parameter.key()));
+        catalogueFallbackRow = FormRow.add(form, c, y++, "Catalogue fallback:", catalogueFallbackForm);
         relatedRanking.setName("field.source.relatedRanking");
         relatedRanking.describe(FieldSourcePanel::rankCriterionLabel);
         relatedRanking.chooseUsing("Add criterion…", this::chooseRankCriterion);
@@ -3573,8 +3589,22 @@ public class FieldSourcePanel extends JPanel {
 
     private WriteResult writeEdits() {
         GeneratedClassModel owner = ownerClass();
-        if (productionBox.getSelectedItem() == FieldProductionKind.ON_DEMAND) return writeOnDemand(owner);
         var definition = fieldDefinitionPanel.definition();
+        FieldProductionKind pk = (FieldProductionKind) productionBox.getSelectedItem();
+        boolean relatedObjects = pk == FieldProductionKind.CHILD_OBJECTS && selectedSourceType() == FieldSourceType.SPARQL;
+        var bands = relatedObjects && definition.cardinality() == FieldCardinality.COLLECTION
+                ? parentRankLimits.chosen() : List.<ParentRankLimit>of();
+        CatalogueReferenceFallback catalogueFallback;
+        try {
+            catalogueFallback = CatalogueReferenceFallback.from(catalogueFallbackForm.recipe());
+            if (catalogueFallback != null) {
+                String problem = catalogueFallback.configurationProblem(!bands.isEmpty(), field.mapping().requireSitelink());
+                if (!problem.isEmpty()) return new WriteResult(problem, "", false);
+            }
+        } catch (IllegalArgumentException invalid) {
+            return new WriteResult(invalid.getMessage(), "", false);
+        }
+        if (pk == FieldProductionKind.ON_DEMAND) return writeOnDemand(owner);
         var chart = CollectionChart.supports(definition) ? collectionChart.value() : null;
         if (chart != null && (owner == null || !owner.isImported())) {
             String problem = chart.problem(definition,
@@ -3586,7 +3616,6 @@ public class FieldSourcePanel extends JPanel {
         domain.datasource.api.SourceBinding datasourceBinding;
         WikidataValueFilterOperator filter = operatorOf((String) filterOpBox.getSelectedItem());
         Double filterValue;
-        FieldProductionKind pk = (FieldProductionKind) productionBox.getSelectedItem();
         boolean populationRank = pk == FieldProductionKind.POPULATION_RANK;
         if (populationRank && (definition.type() != FieldType.NUMBER
                 || definition.cardinality() != FieldCardinality.SINGLE)) {
@@ -3597,10 +3626,7 @@ public class FieldSourcePanel extends JPanel {
             return new WriteResult("Choose a single numeric field to rank the class by.", "", false);
         }
         boolean sharedLookup = selectedRelatedLookup() != null;
-        boolean relatedObjects = pk == FieldProductionKind.CHILD_OBJECTS && selectedSourceType() == FieldSourceType.SPARQL;
         boolean relatedLookup = relatedObjects || sharedLookup;
-        var bands = relatedObjects && definition.cardinality() == FieldCardinality.COLLECTION
-                ? parentRankLimits.chosen() : List.<ParentRankLimit>of();
         int limit = field.mapping().limit();
         var subjects = relatedLookup ? configuredStartingSubjects() : null;
         try {
@@ -3711,6 +3737,7 @@ public class FieldSourcePanel extends JPanel {
         var ranks = relatedLookup ? relatedRanking.chosen() : List.<RelatedRankCriterion>of();
         m.relatedRanking(bands.isEmpty() ? ranks : List.of());
         m.parentRankLimits(bands);
+        m.catalogueReferenceFallback(catalogueFallback);
         m.includeRelatedSubclasses(relatedObjects && startingInstances.includesSubclasses());
         m.additionalRankedCandidates(!relatedLookup || !bands.isEmpty() || !ranksAdditionalCandidates()
                 ? "" : additionalRankedCandidates);

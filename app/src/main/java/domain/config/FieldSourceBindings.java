@@ -5,6 +5,7 @@ import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.dbpedia.DbpediaDatasourceProvider;
+import domain.datasource.wikidata.CatalogueReferenceFallback;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaCategoryDiscoveryOperation;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
@@ -400,6 +401,9 @@ public final class FieldSourceBindings {
                 parameters.put(WikidataDatasourceProvider.ADDITIONAL_ABSENT_PROPERTY, additional.absentPropertyPid());
             }
         }
+        if (mapping.catalogueReferenceFallback() != null) {
+            parameters.putAll(mapping.catalogueReferenceFallback().parameters());
+        }
         if (target.contextual() && mapping.readsPropertyQualifier()) {
             parameters.put(VALUE_QUALIFIER, mapping.qualifierPid());
         }
@@ -603,6 +607,7 @@ public final class FieldSourceBindings {
                 primary.additionalRelation(pid.isBlank() ? null : new AdditionalRelation(pid, direction,
                         recipe.parameter(WikidataDatasourceProvider.ADDITIONAL_ABSENT_PROPERTY)));
             }
+            primary.catalogueReferenceFallback(CatalogueReferenceFallback.from(recipe));
             if (binding.target().contextual() && recipe.parameters().containsKey(VALUE_QUALIFIER)) {
                 primary.qualifierPid(recipe.parameter(VALUE_QUALIFIER));
             }

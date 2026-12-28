@@ -51,6 +51,7 @@ public final class DatasourceOperationForm extends JPanel {
     private Map<String, String> storedParameters = Map.of();
     private boolean editingSavedRecipe;
     private boolean separateAdvanced;
+    private Predicate<ParameterDescriptor> parameterFilter = parameter -> true;
     private Runnable changed = () -> { };
     private Supplier<List<WikidataDynamicObject>> sectionInstances = List::of;
     private java.util.function.BiFunction<DatasourceOperation, ParameterDescriptor, List<String>> classFields = (operation, parameter) -> List.of();
@@ -116,6 +117,12 @@ public final class DatasourceOperationForm extends JPanel {
 
     public void onChange(Runnable changed) {
         this.changed = changed == null ? () -> { } : changed;
+    }
+
+    /** Edit one part of a method's arguments in a host that owns its other settings. */
+    public void showOnlyParameters(Predicate<ParameterDescriptor> filter) {
+        parameterFilter = java.util.Objects.requireNonNull(filter);
+        showParameters(storedParameters, editingSavedRecipe);
     }
 
     public void wikipediaSectionInstances(Supplier<List<WikidataDynamicObject>> instances) {
@@ -196,6 +203,7 @@ public final class DatasourceOperationForm extends JPanel {
         if (choice == null) return null;
         Map<String, String> values = new LinkedHashMap<>();
         for (ParameterDescriptor parameter : choice.operation().parameters()) {
+            if (!parameterFilter.test(parameter)) continue;
             String key = parameter.key();
             JComponent input = inputs.get(key);
             String edited = value(input);
@@ -231,6 +239,7 @@ public final class DatasourceOperationForm extends JPanel {
             c.anchor = GridBagConstraints.WEST;
             c.insets = new Insets(2, 0, 2, 6);
             for (ParameterDescriptor parameter : choice.operation().parameters()) {
+                if (!parameterFilter.test(parameter)) continue;
                 boolean advanced = separateAdvanced && parameter.advanced();
                 JPanel target = advanced ? advancedParameters : parameters;
                 String value = parameter.effectiveValue(stored.get(parameter.key()));

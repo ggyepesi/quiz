@@ -1,6 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
 import domain.workbench.ui.FieldReadingMenus;
+import domain.workbench.ui.OrderedChoiceList;
 
 import domain.config.FieldCardinality;
 import domain.config.FieldConfigurationProjection;
@@ -53,6 +54,37 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * selection when the switch is refused.
  */
 class FieldUnappliedEditsTest {
+
+    @Test void removingTheRankLimitsOrArticleRequirementDoesNotDiscardCatalogueSettings() throws Exception {
+        var project = new GeneratedProjectModelStore().load(
+                Path.of("../data/wikidata/painting/painting.model.json").toFile());
+        var works = project.findClass("Painter").fields().stream()
+                .filter(value -> value.name().equals("works")).findFirst().orElseThrow();
+        var mapping = works.mapping();
+        var savedFallback = mapping.catalogueReferenceFallback();
+        var savedBands = mapping.parentRankLimits();
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new FieldSourcePanel();
+            panel.setProjectModel(project);
+            panel.showLocalFieldEditor();
+            panel.edit(works);
+            var bands = (OrderedChoiceList<?>) field(panel, "parentRankLimits");
+            bands.show(List.of(), List.of());
+
+            assertTrue(panel.hasUnappliedEdits());
+            assertFalse(panel.applyUnappliedEdits());
+            assertTrue(status(panel).contains("Catalogue fallback needs limits by parent rank"), status(panel));
+            assertEquals(savedFallback, mapping.catalogueReferenceFallback());
+            assertEquals(savedBands, mapping.parentRankLimits());
+
+            mapping.requireSitelink(false);
+            panel.edit(works);
+            assertFalse(panel.applyUnappliedEdits());
+            assertTrue(status(panel).contains("English Wikipedia article requirement"), status(panel));
+            assertEquals(savedFallback, mapping.catalogueReferenceFallback());
+            assertEquals(savedBands, mapping.parentRankLimits());
+        });
+    }
 
     @Test void aLocalProductionSiteCanEditItsQualifierOnAnImportedField() throws Exception {
         var project = new GeneratedProjectModelStore().load(

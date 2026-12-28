@@ -263,6 +263,7 @@ public final class RuleTreeCompiler {
             addExcludedTypes(child, m.excludedTypeQids());
             child.direction(m.direction());
             child.parentRankLimits(m.parentRankLimits());
+            child.catalogueReferenceFallback(m.catalogueReferenceFallback());
             int limit = !field.collection() && !m.relatedRanking().isEmpty() ? 1 : m.limit();
             child.limit(m.parentRankLimits().stream().mapToInt(band -> band.limit()).max().orElse(limit));
             child.membershipQualifierCondition(m.qualifierCondition());
@@ -564,6 +565,7 @@ public final class RuleTreeCompiler {
             addExcludedTypes(child, m.excludedTypeQids());
             child.direction(m.direction());
             child.parentRankLimits(m.parentRankLimits());
+            child.catalogueReferenceFallback(m.catalogueReferenceFallback());
             int limit = !field.collection() && !m.relatedRanking().isEmpty() ? 1 : m.limit();
             child.limit(m.parentRankLimits().stream().mapToInt(band -> band.limit()).max().orElse(limit));
             child.membershipQualifierCondition(m.qualifierCondition());

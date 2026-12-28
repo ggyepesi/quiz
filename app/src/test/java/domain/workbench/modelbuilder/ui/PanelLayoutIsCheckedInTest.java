@@ -4,6 +4,7 @@ import domain.workbench.ui.OrderedChoiceList;
 
 import domain.build.RetryRankedLookupsTest;
 import domain.datasource.text.TextDatasourceProvider;
+import domain.datasource.wikidata.CatalogueReferenceFallback;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import domain.DomainCapability;
@@ -374,7 +375,15 @@ class PanelLayoutIsCheckedInTest {
         rankBands.setProjectModel(painting);
         rankBands.edit(works);
         assertEquals(true, rankBands.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+        var cataloguePrefixes = find(rankBands, JTextField.class, input ->
+                ("domain.datasource.parameter." + CatalogueReferenceFallback.PREFIXES).equals(input.getName()));
+        var savedPrefixes = works.mapping().catalogueReferenceFallback().urlPrefixes();
+        assertEquals(String.join(" ", savedPrefixes), cataloguePrefixes.getText());
         describe(actual, "Limits by parent rank - Painter.works", rankBands);
+        cataloguePrefixes.setText("https://mng.hu/mutargyak/");
+        assertEquals(savedPrefixes, works.mapping().catalogueReferenceFallback().urlPrefixes());
+        assertTrue(rankBands.applyUnappliedEdits());
+        assertEquals(List.of("https://mng.hu/mutargyak/"), works.mapping().catalogueReferenceFallback().urlPrefixes());
         var sitelinkRank = painting.findClass("Painter").fields().stream()
                 .filter(value -> value.name().equals("sitelinkRank")).findFirst().orElseThrow();
         var classRank = new FieldSourcePanel();

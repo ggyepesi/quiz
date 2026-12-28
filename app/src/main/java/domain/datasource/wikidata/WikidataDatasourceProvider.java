@@ -4,6 +4,7 @@ import domain.datasource.api.BindingScope;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceProvider;
 import domain.datasource.api.DatasourceInstanceField;
+import domain.datasource.api.ConfigurationElement;
 import domain.datasource.api.ParameterDescriptor;
 import domain.datasource.api.SourceValueKind;
 import domain.datasource.api.SourceValueSchema;
@@ -78,6 +79,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
     public static final String STATEMENTS_FIELD = "wikidataStatements";
     public static final String ROUTE_MATCHES_FIELD = "wikidataRelationRouteMatches";
     public static final String WIKIPEDIA_SOURCE_FIELD = "wikipediaSource";
+    public static final String CATALOGUE_SOURCE = "catalogue";
 
     private static final DatasourceInstanceField SOURCE =
             new DatasourceInstanceField() {
@@ -93,8 +95,15 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                         return List.of();
                     }
                     String qid = o.qid();
-                    return qid.isBlank() ? List.of()
-                            : List.of(new domain.provenance.WikidataSource(qid));
+                    if (qid.isBlank()) return List.of();
+                    var identity = new domain.provenance.WikidataSource(qid);
+                    if (o.populationSources().isEmpty()) return List.of(identity);
+                    var entries = new ArrayList<domain.provenance.Source>();
+                    entries.add(identity);
+                    o.populationSources().stream()
+                            .filter(record -> CATALOGUE_SOURCE.equals(record.provenance()))
+                            .map(domain.provenance.InstanceSources::population).forEach(entries::add);
+                    return List.copyOf(entries);
                 }
             };
 
@@ -229,6 +238,15 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                             ParameterDescriptor.reference(ADDITIONAL_ABSENT_PROPERTY, "Related instance without", false, "",
                                     "The additional relationship keeps candidates without this property.",
                                     new SourceReferenceSchema(ID, SourceReferenceSchema.Kind.PROPERTY, false)),
+                            ParameterDescriptor.reference(CatalogueReferenceFallback.PROPERTY,
+                                    "Catalogue reference on property", false, "",
+                                    "For related items without an English Wikipedia article, look for a catalogue URL "
+                                            + "in the references of this Wikidata property.",
+                                    new SourceReferenceSchema(ID, SourceReferenceSchema.Kind.PROPERTY, false)).inAdvancedSettings(),
+                            new ParameterDescriptor(CatalogueReferenceFallback.PREFIXES, "Catalogue record URL prefixes",
+                                    ParameterDescriptor.Kind.TEXT, false, "", List.of(),
+                                    "Space-separated record URL prefixes. Only references under these paths qualify.")
+                                    .inAdvancedSettings(),
                             ParameterDescriptor.reference("valueQualifier", "Qualifier value", false, "",
                                     "Read this qualifier of the owner’s property at an owned component’s production site.",
                                     new SourceReferenceSchema(ID,
@@ -428,6 +446,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
 
         @Override public PreparedSourceOperation prepare(SourceBinding binding) {
             if (PROPERTY_VALUE.equals(id) && binding != null) {
+                CatalogueReferenceFallback.from(binding.recipe());
                 String qualifier = binding.recipe().parameter("valueQualifier");
                 if (!qualifier.isBlank() && (!binding.target().contextual()
                         || !WikidataIds.isPid(qualifier))) {
@@ -436,6 +455,21 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                 }
             }
             return DatasourceOperation.super.prepare(binding);
+        }
+
+        @Override public List<ConfigurationElement> configurationElements(SourceBinding binding) {
+            var elements = DatasourceOperation.super.configurationElements(binding);
+            if (!PROPERTY_VALUE.equals(id) || elements.isEmpty()) return elements;
+            var settings = new ArrayList<>(elements.stream()
+                    .filter(element -> !CatalogueReferenceFallback.isParameter(element.key())).toList());
+            if (CatalogueReferenceFallback.isConfigured(binding.recipe())) {
+                var catalogue = elements.stream()
+                        .filter(element -> CatalogueReferenceFallback.isParameter(element.key())).toList();
+                String summary = String.join(", ", catalogue.stream()
+                        .map(ConfigurationElement::advancedSummary).toList());
+                settings.add(new ConfigurationElement("catalogue-fallback", "Catalogue fallback", catalogue, summary));
+            }
+            return List.copyOf(settings);
         }
 
         @Override public ContributionMethod contributionMethod() {
