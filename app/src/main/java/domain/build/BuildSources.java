@@ -17,6 +17,7 @@ import domain.datasource.api.DatasourceOperation.ContributionMethod;
 import domain.datasource.api.DatasourceProvider;
 import domain.datasource.api.SourceEffect;
 import domain.datasource.api.SourceExecutionPlan;
+import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceInputRequirement;
 import domain.datasource.api.acquisition.PopulationRequest;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
@@ -337,7 +338,8 @@ public final class BuildSources {
                                 default -> false;
                             }).toList();
             String location = switch (scope) {
-                case CLASS_POPULATION -> target.className() + " → Population";
+                case CLASS_POPULATION -> target.className() + " → Population"
+                        + (target.slot() == SourceBindingSlot.POPULATION_ADMISSION ? " → Admit only" : "");
                 case GROUP_POPULATION -> "Group templates → " + target.className();
                 case FIELD_VALUE, ON_DEMAND_FIELD -> target.className() + " → Fields → " + field
                         + " → " + operation.summary(step.binding());
@@ -386,9 +388,13 @@ public final class BuildSources {
             String name = stepName(index, step);
             var placement = placements.stream().filter(p -> p.step().equals(name)).toList();
             for (var input : step.reviewedInputs()) {
+                var target = model.findClass(input.className());
+                int rankedLimit = domain.config.ClassSourceBindings.rankedPopulationLimit(model, target);
+                String how = rankedLimit > 0
+                        ? "Reserves places for accepted identities within the " + rankedLimit + "-member population limit."
+                        : "Adds the accepted identities through ordinary generation, without deciding group membership.";
                 add(sources, new SourceKey(null, SAVED_CURATION), new Group(input.className(),
-                        input.className(), Role.ADMISSION, new ContributionMethod("Reviewed admissions",
-                        "Adds the accepted identities through ordinary generation, without deciding group membership."),
+                        input.className(), Role.ADMISSION, new ContributionMethod("Reviewed admissions", how),
                         List.of()), reviewed(model, input, placement));
             }
         }
@@ -465,15 +471,23 @@ public final class BuildSources {
     private static Mapping reviewed(GeneratedProjectModel model, ProjectBuild.ReviewedInput input,
                                     List<Placement> placements) {
         var admission = input.admission();
-        var owner = model.findClassById(admission.site().owner().declaration());
-        String group = input.ownerName();
-        String field = admission.site().field();
+        String origin;
+        String location;
+        if (admission.citedOutsideTheModel()) {
+            origin = "Cited by: " + input.ownerName();
+            location = SAVED_CURATION + " → " + input.ownerName();
+        } else {
+            var owner = model.findClassById(admission.site().owner().declaration());
+            String group = input.ownerName();
+            String field = admission.site().field();
+            origin = "Proposed for: " + (owner == null ? "" : owner.className() + " ") + group + " → " + field;
+            location = SAVED_CURATION + " → " + group + " → " + field;
+        }
         var settings = List.of(new ConfigurationElement("admitted", "Instance: " + input.memberName()
                         + (input.memberName().equals(admission.member().id()) ? "" : " (" + admission.member().id() + ")")),
-                new ConfigurationElement("origin", "Proposed for: "
-                        + (owner == null ? "" : owner.className() + " ") + group + " → " + field));
+                new ConfigurationElement("origin", origin));
         return new Mapping(null, null, input.memberName(), "", input.className() + " — " + input.memberName(), "",
-                SAVED_CURATION + " → " + group + " → " + field,
+                location,
                 SourceEffect.of("One saved admission", List.of(SourceEffect.Stage.GENERATE),
                         SourceEffect.change(SourceEffect.Kind.ADMIT)), settings, List.of(), placements, input);
     }

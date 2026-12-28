@@ -369,6 +369,17 @@ class PanelLayoutIsCheckedInTest {
         describe(actual, "Ranked related objects - Country.largestSettlements", rankedField);
         var painting = new GeneratedProjectModelStore()
                 .load(java.nio.file.Path.of("../data/wikidata/painting/painting.model.json").toFile());
+        SwingUtilities.invokeAndWait(() -> {
+            var painterSource = new ClassSourcePanel();
+            painterSource.setProjectModel(painting);
+            painterSource.edit(painting.findClass("Painter"));
+            assertTrue(painterSource.configurationEditor().tree().selectDetail(ClassConfigurationProjection.PRODUCTION));
+            describe(actual, "Painter - Sitelink ranking", painterSource);
+            var recipe = painting.findClass("Painter").populationSource();
+            painterSource.applyEdits();
+            assertEquals(recipe, painting.findClass("Painter").populationSource());
+        });
+
         var works = painting.findClass("Painter").fields().stream()
                 .filter(value -> value.name().equals("works")).findFirst().orElseThrow();
         var rankBands = new FieldSourcePanel();

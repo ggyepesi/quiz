@@ -5,6 +5,7 @@ import domain.datasource.graph.GraphDiscoveryState;
 import domain.persistence.DatasetRegistry;
 import domain.persistence.ProjectSaveGuard;
 import domain.curation.ManualCuration;
+import domain.curation.ReviewedAdmission;
 import domain.runtime.BuiltGroupMembership;
 import domain.runtime.LoadedDeclaration;
 import domain.runtime.TemplateGroupSnapshot;
@@ -162,6 +163,7 @@ public final class ProjectSave {
     private final List<File> removals;
     private final boolean writeSnapshot;
     private final boolean reviewedRun;
+    private List<ReviewedAdmission> admissions = List.of();
 
     private ProjectSave(Input input, DomainStorage storage, ProjectSaveGuard guard,
                         List<WikidataDynamicObject> roots,
@@ -268,6 +270,15 @@ public final class ProjectSave {
         return plan(input, storage, guard, false);
     }
 
+    /**
+     * Saves these reviewed admissions with the run, so the members they name are acquired
+     * by every later Build. They are written inside the same project save.
+     */
+    public ProjectSave admitting(List<ReviewedAdmission> reviewed) {
+        admissions = List.copyOf(reviewed);
+        return this;
+    }
+
     /** A confirmed result can deliberately leave an empty snapshot and keeps other recovery runs. */
     public static ProjectSave planReviewedRun(Input input, DomainStorage storage, ProjectSaveGuard guard)
             throws Exception {
@@ -365,7 +376,7 @@ public final class ProjectSave {
                             name(), selection.declarationId()).getPath());
         }
         lines.add("Construct inventory: " + storage.constructManifestFile(name()).getPath());
-        if (renamedCuration != null) lines.add("Update class names in: " + renamedCuration.file().getPath());
+        addCurationLines(lines);
         for (File obsolete : removals) lines.add("Remove obsolete snapshot: " + obsolete.getPath());
         return List.copyOf(lines);
     }
@@ -387,6 +398,17 @@ public final class ProjectSave {
     private Result writeFiles() throws Exception {
         GeneratedProjectModel model = input.model();
         List<String> report = new ArrayList<>();
+        if (!admissions.isEmpty()) {
+            // Write the complete decision batch before changing any other guarded file.
+            // A failed curation write then leaves the prepared result valid for a retry.
+            if (renamedCuration != null) {
+                renamedCuration.saveWithReviewedAdmissions(admissions);
+            } else {
+                var sidecar = ManualCuration.fileForSnapshot(storage.snapshotFile(name()));
+                new ManualCuration(sidecar).saveReviewedAdmissions(admissions);
+            }
+            addCurationLines(report);
+        }
         File modelFile = storage.modelFile(name());
         if (modelFile.getParentFile() != null) modelFile.getParentFile().mkdirs();
         new GeneratedProjectModelStore().save(DomainSave.persistedModel(model), modelFile);
@@ -433,15 +455,23 @@ public final class ProjectSave {
             report.add("Publication metadata: " + written.get(1));
         }
 
-        if (renamedCuration != null) {
+        if (admissions.isEmpty() && renamedCuration != null) {
             renamedCuration.save();  // already inside the project save guard
-            report.add("Updated class names in: " + renamedCuration.file().getPath());
+            addCurationLines(report);
         }
         for (File removed : storage.reconcileConstructs(name(), inventory, snapshotSignature())) {
             report.add("Removed obsolete snapshot: " + removed.getPath());
         }
         report.add("Construct inventory: " + storage.constructManifestFile(name()).getPath());
         return new Result(List.copyOf(report), roots.size());
+    }
+
+    private void addCurationLines(List<String> lines) {
+        if (renamedCuration != null) lines.add("Update class names in: " + renamedCuration.file().getPath());
+        if (!admissions.isEmpty()) {
+            lines.add("Reviewed admissions: " + admissions.size() + " -> "
+                    + ManualCuration.fileForSnapshot(storage.snapshotFile(name())).getPath());
+        }
     }
 
     private String name() { return input.model().name(); }

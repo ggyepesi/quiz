@@ -55,7 +55,7 @@ public final class RuleNodeQueryBuilder {
      * roots) are named later via the reliable wbgetentities pass.
      */
     public static String membershipBackboneQuery(RuleNode node) {
-        return flatBackboneQuery(node, true);
+        return flatBackboneQuery(node, true, false);
     }
 
     /**
@@ -64,7 +64,16 @@ public final class RuleNodeQueryBuilder {
      * {@link #membershipBackboneQuery}: QIDs only, labels via wbgetentities.
      */
     public static String membershipBackboneQueryNoLabel(RuleNode node) {
-        return flatBackboneQuery(node, false);
+        return flatBackboneQuery(node, false, false);
+    }
+
+    /** Evaluate primary membership and expose its sitelink score over a bounded batch of candidates. */
+    public static String rankedPopulationCandidates(RuleNode node, List<String> candidates) {
+        RuleNode batch = node.backboneCopy(Integer.MAX_VALUE);
+        batch.includedQids().clear();
+        batch.includedQids().addAll(candidates);
+        if (candidates.isEmpty()) throw new IllegalArgumentException("A candidate batch cannot be empty.");
+        return flatBackboneQuery(batch, false, true);
     }
 
     /**
@@ -78,7 +87,7 @@ public final class RuleNodeQueryBuilder {
      * timeout) — the members and roots are named later via wbgetentities. Membership
      * filters (type, sitelink, allow/exclude, value filters) are preserved.
      */
-    private static String flatBackboneQuery(RuleNode node, boolean captureRoot) {
+    private static String flatBackboneQuery(RuleNode node, boolean captureRoot, boolean boundedCandidates) {
         String pid = RuleNode.cleanPid(node.propertyPid());
         WikidataQueryBuilder q = new WikidataQueryBuilder();
         q.distinct(true);
@@ -87,12 +96,22 @@ public final class RuleNodeQueryBuilder {
         java.util.Map<String, String> sharedVars = sharedFilterVars(node, List.of(), "");
         appendValueFilterSelects(q, node, sharedVars.keySet());
         q.rawWhere("hint:Query hint:optimizer \"None\" .");
+        if (boundedCandidates) {
+            appendAllowedQids(q, node);
+            // A rank band already projects the score in appendRankAndLimit; WDQS rejects
+            // a second projection of the same variable.
+            if (!node.hasRankBand()) q.selectRaw("(MAX(?rankMeasure) AS ?sitelinkCount)");
+            if (node.labelConfig() != null && node.labelConfig().requireLabel()) {
+                q.rawWhere("FILTER EXISTS { ?value rdfs:label ?valueLabel_s . "
+                        + LabelService.labelFilter("valueLabel_s", labelLanguage(node)) + " }");
+            }
+        }
         if (node.hasQualifiedMembership()) {
             appendQualifiedMembership(q, node);
             appendMembershipFilter(q, node);
             appendSitelinkRequirement(q, node);
             appendMembershipConstraints(q, node);
-            appendAllowedQids(q, node);
+            if (!boundedCandidates) appendAllowedQids(q, node);
             appendExcludedQids(q, node);
             appendPredicateObjectFilters(q, node);
             appendValueFilterPatterns(q, node, sharedVars);
@@ -109,7 +128,7 @@ public final class RuleNodeQueryBuilder {
         appendMembershipFilter(q, node);
         appendSitelinkRequirement(q, node);
         appendMembershipConstraints(q, node);
-        appendAllowedQids(q, node);
+        if (!boundedCandidates) appendAllowedQids(q, node);
         appendExcludedQids(q, node);
         appendPredicateObjectFilters(q, node);
         appendValueFilterPatterns(q, node, sharedVars);

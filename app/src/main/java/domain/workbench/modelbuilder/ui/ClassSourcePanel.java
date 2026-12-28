@@ -125,20 +125,26 @@ public class ClassSourcePanel extends JPanel {
             new domain.workbench.ui.DatasourceOperationForm(
                     domain.datasource.Datasources.standard(),
                     domain.datasource.api.BindingScope.CLASS_POPULATION,
-                    recipe -> !domain.datasource.wikidata.WikidataDatasourceProvider.ID.equals(
-                            recipe.providerId()));
+                    ClassSourceBindings::canChooseAlternativePopulation);
     private final JComboBox<Object> populationSource = new JComboBox<>();
     private final OrderedChoiceList<String> populationTypes = new OrderedChoiceList<>(false);
     private final JButton populationMethodLink = DatasourceClassEditor.methodLink();
     private FormRow populationMethodRow;
     private Consumer<DatasourceClass.Method> onDatasourceMethod = ignored -> { };
+    private final ConfiguredConstructList<SourceRecipe, DatasourceOperationForm.Choice> admissionSources =
+            new ConfiguredConstructList<>("Admit only");
+    private final DatasourceOperationForm admissionSource = populationRecipeForm();
     private final ConfiguredConstructList<SourceRecipe, DatasourceOperationForm.Choice> additionalPopulations =
             new ConfiguredConstructList<>("Additional population sources");
-    private final DatasourceOperationForm additionalPopulation =
-            new DatasourceOperationForm(Datasources.standard(), BindingScope.CLASS_POPULATION,
-                    recipe -> Datasources.standard().operation(recipe.providerId(), recipe.operationId(),
-                            domain.datasource.api.DatasourceOperation.class)
-                            .filter(ClassPopulationOperation::suppliesAdditionalCandidates).isPresent());
+    private final DatasourceOperationForm additionalPopulation = populationRecipeForm();
+
+    private static DatasourceOperationForm populationRecipeForm() {
+        return new DatasourceOperationForm(Datasources.standard(), BindingScope.CLASS_POPULATION,
+                recipe -> Datasources.standard().operation(recipe.providerId(), recipe.operationId(),
+                        domain.datasource.api.DatasourceOperation.class)
+                        .filter(ClassPopulationOperation::suppliesAdditionalCandidates).isPresent());
+    }
+
     private FormRow populationSourceRow;
     private final JLabel populationReplaces = new JLabel();
     private FormRow allowedTypesRow;
@@ -227,22 +233,12 @@ public class ClassSourcePanel extends JPanel {
         alternativePopulationSource.setName("class.alternativePopulationSource");
         alternativePopulationSource.operationChooserVisible(false);
         alternativePopulationSource.onChange(() -> configurationDirty = true);
+        admissionSources.setName("class.populationAdmissions");
+        admissionSource.setName("class.populationAdmission");
+        configurePopulationRecipes(admissionSources, admissionSource, SourceBindingSlot.POPULATION_ADMISSION);
         additionalPopulations.setName("class.additionalPopulations");
-        additionalPopulations.kinds(additionalPopulation.choices());
-        additionalPopulations.factory(choice ->
-                new SourceRecipe(choice.provider().id(), choice.operation().id(), Map.of()));
-        additionalPopulations.describe(this::additionalPopulationDescription);
-        additionalPopulations.selectionChanged(recipe -> {
-            additionalPopulation.show(recipe);
-            additionalPopulation.setVisible(recipe != null);
-        });
-        additionalPopulations.onChange(() -> configurationDirty = true);
         additionalPopulation.setName("class.additionalPopulation");
-        additionalPopulation.operationChooserVisible(false);
-        additionalPopulation.onChange(() -> {
-            additionalPopulations.replaceSelected(additionalPopulation.recipe());
-            configurationDirty = true;
-        });
+        configurePopulationRecipes(additionalPopulations, additionalPopulation, SourceBindingSlot.ADDITIONAL_CLASS_POPULATION);
         populationSource.setName("class.populationSource");
         seedQidsEditor.setName("class.seedQids");
         populationSource.addItem(WIKIDATA_POPULATION);
@@ -357,6 +353,9 @@ public class ClassSourcePanel extends JPanel {
         // — a saved relation must still show its name on load.
         triple.show(clazz, projectModel);
         showPopulationSource(ClassSourceBindings.alternativePopulationSource(clazz));
+        admissionSources.setVisible(clazz.classKind() == ClassKind.SOURCE);
+        var admission = ClassSourceBindings.populationAdmission(clazz);
+        admissionSources.show(admission == null ? List.of() : List.of(admission));
         additionalPopulations.setVisible(clazz.classKind() == ClassKind.SOURCE);
         additionalPopulations.show(ClassSourceBindings.additionalPopulationSources(clazz));
         allowedTypesField.setText(String.join(" ", m.allowedTypeQids()));
@@ -677,6 +676,9 @@ public class ClassSourcePanel extends JPanel {
         usePopulationHierarchy.setVisible(false);
         GridBagUtils.wideRow(form, y++, usePopulationHierarchy);
         GridBagUtils.wideRow(form, y++, populationHierarchyForm);
+        GridBagUtils.wideRow(form, y++, admissionSources);
+        GridBagUtils.wideRow(form, y++, admissionSource);
+        admissionSource.setVisible(false);
         GridBagUtils.wideRow(form, y++, additionalPopulations);
         GridBagUtils.wideRow(form, y++, additionalPopulation);
         additionalPopulation.setVisible(false);
@@ -1482,15 +1484,39 @@ public class ClassSourcePanel extends JPanel {
         }
         ClassSourceBindings.alternativePopulationSource(clazz, alternative);
         if (clazz.classKind() == ClassKind.SOURCE) {
+            var admissions = admissionSources.values();
+            ClassSourceBindings.populationAdmission(clazz, admissions.isEmpty() ? null : admissions.getFirst());
             ClassSourceBindings.additionalPopulationSources(clazz, additionalPopulations.values());
         }
     }
 
-    private String additionalPopulationDescription(SourceRecipe recipe) {
-        for (var choice : additionalPopulation.choices()) {
+    private void configurePopulationRecipes(
+            ConfiguredConstructList<SourceRecipe, DatasourceOperationForm.Choice> recipes,
+            DatasourceOperationForm form, SourceBindingSlot slot) {
+        recipes.kinds(form.choices());
+        recipes.factory(choice -> new SourceRecipe(choice.provider().id(), choice.operation().id(), Map.of()));
+        recipes.describe(recipe -> populationDescription(recipe, form, slot));
+        recipes.selectionChanged(recipe -> {
+            form.show(recipe);
+            form.setVisible(recipe != null);
+        });
+        recipes.onChange(() -> {
+            if (!slot.additive()) recipes.allowAdding(recipes.values().isEmpty());
+            configurationDirty = true;
+        });
+        form.operationChooserVisible(false);
+        form.onChange(() -> {
+            recipes.replaceSelected(form.recipe());
+            configurationDirty = true;
+        });
+    }
+
+    private String populationDescription(SourceRecipe recipe, DatasourceOperationForm form, SourceBindingSlot slot) {
+        for (var choice : form.choices()) {
             if (!choice.provider().id().equals(recipe.providerId())
                     || !choice.operation().id().equals(recipe.operationId())) continue;
-            var target = SourceBindingTarget.additionalClassPopulation(clazz.className());
+            var target = new SourceBindingTarget(
+                    BindingScope.CLASS_POPULATION, clazz.className(), "", slot);
             var detail = choice.operation().contributionInput(new SourceBinding(target, recipe));
             return detail.isBlank() ? choice.toString() : choice.provider().displayName() + " · " + detail;
         }
@@ -1534,6 +1560,8 @@ public class ClassSourcePanel extends JPanel {
         aliasesBox.setEnabled(hasClass && clazz.classKind() == ClassKind.SOURCE);
         // Only a source class has an independent population to choose a source for.
         populationSource.setEnabled(hasClass && clazz.classKind() == ClassKind.SOURCE);
+        admissionSources.allowAdding(hasClass && clazz.classKind() == ClassKind.SOURCE
+                && admissionSources.values().isEmpty());
         additionalPopulations.allowAdding(hasClass && clazz.classKind() == ClassKind.SOURCE);
         wikipediaArticleBox.setEnabled(
                 hasClass && clazz.classKind() == ClassKind.SOURCE);
@@ -1601,6 +1629,8 @@ public class ClassSourcePanel extends JPanel {
         populationAncestorsRow.applicable(false);
         usePopulationHierarchy.setVisible(false);
         populationHierarchyForm.setVisible(false);
+        admissionSources.show(List.of());
+        admissionSources.setVisible(false);
         additionalPopulations.show(List.of());
         additionalPopulations.setVisible(false);
         triple.show(null, projectModel);

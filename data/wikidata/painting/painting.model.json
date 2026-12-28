@@ -36,7 +36,7 @@
       "labelLanguage" : "en",
       "valueLanguage" : "",
       "requireSitelink" : false,
-      "limit" : 5000,
+      "limit" : 8000,
       "rankBy" : "__sitelinks",
       "rankDescending" : true,
       "productionKind" : "AUTO",
@@ -295,7 +295,7 @@
           "throughRank" : 500,
           "limit" : 25
         }, {
-          "throughRank" : 5000,
+          "throughRank" : 8000,
           "limit" : 20
         } ] ],
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
@@ -556,27 +556,6 @@
         "operationId" : "aliases",
         "parameters" : {
           "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_POPULATION",
-        "className" : "Painter",
-        "fieldPath" : "",
-        "slot" : "ADDITIONAL_CLASS_POPULATION",
-        "classDeclarationId" : "decl:40fad4ac-00b3-30df-8e09-4210372040cb",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikipedia",
-        "operationId" : "article-list-population",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN",
-          "article" : "Okopo (artista grupo)",
-          "edition" : "eo",
-          "section" : "Anoj laŭ alfabeto"
         }
       }
     } ] ],
@@ -630,7 +609,7 @@
       "labelLanguage" : "en",
       "valueLanguage" : "",
       "requireSitelink" : false,
-      "limit" : 5000,
+      "limit" : 8000,
       "rankBy" : "__sitelinks",
       "rankDescending" : true,
       "productionKind" : "AUTO",
@@ -889,7 +868,7 @@
           "throughRank" : 500,
           "limit" : 25
         }, {
-          "throughRank" : 5000,
+          "throughRank" : 8000,
           "limit" : 20
         } ] ],
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
@@ -1150,27 +1129,6 @@
         "operationId" : "aliases",
         "parameters" : {
           "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_POPULATION",
-        "className" : "Painter",
-        "fieldPath" : "",
-        "slot" : "ADDITIONAL_CLASS_POPULATION",
-        "classDeclarationId" : "decl:40fad4ac-00b3-30df-8e09-4210372040cb",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikipedia",
-        "operationId" : "article-list-population",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN",
-          "article" : "Okopo (artista grupo)",
-          "edition" : "eo",
-          "section" : "Anoj laŭ alfabeto"
         }
       }
     } ] ],

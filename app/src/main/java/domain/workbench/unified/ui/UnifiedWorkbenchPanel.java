@@ -460,7 +460,18 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     showNewConstruct(source);
                     declarationChanged();
                     updateSave();
-                }, this::curationChanged);
+                }, this::curationChanged, (type, admissions) ->
+                        startGeneration("generating reviewed " + type + " cards", () -> {
+                            if (!canGenerateClass()) return null;
+                            var model = project.projectModel();
+                            var clazz = model.findClass(type);
+                            if (clazz == null || clazz.isImported() || !clazz.classKind().identityFromSource()) {
+                                saveStatus.setText("This class can no longer load reviewed Wikidata identities.");
+                                return null;
+                            }
+                            return generationWorkflows.generateReviewedMembers(model, clazz,
+                                    admissions, runState.current(), generationResultSave(true));
+                        }));
         attachBuildEditor();
         identityRunner.onRunningChanged(running -> {
             configuration.setEditingEnabled(!running);
@@ -518,14 +529,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private GenerationWorkflows.Action generateClass(boolean append) {
-        if (runState.hasUnsavedInstances()) {
-            saveStatus.setText("Save or reload the current instances before generating a class.");
-            return null;
-        }
-        if (!editedGroupTypes.isEmpty() || !graphReview.editedFiles().isEmpty()) {
-            saveStatus.setText("Save the group or graph changes before generating a class.");
-            return null;
-        }
+        if (!canGenerateClass()) return null;
         var live = project.projectModel();
         var clazz = generationClass();
         String problem = GenerationWorkflows.membershipProblem(live, clazz);
@@ -535,6 +539,18 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         }
         return generationWorkflows.generateClass(live, clazz, runSection.depth(), runState.current(),
                 append, generationResultSave(true));
+    }
+
+    private boolean canGenerateClass() {
+        if (runState.hasUnsavedInstances()) {
+            saveStatus.setText("Save or reload the current instances before generating a class.");
+            return false;
+        }
+        if (!editedGroupTypes.isEmpty() || !graphReview.editedFiles().isEmpty()) {
+            saveStatus.setText("Save the group or graph changes before generating a class.");
+            return false;
+        }
+        return true;
     }
 
     private GenerationWorkflows.ResultSave generationResultSave(boolean classUpdate) {

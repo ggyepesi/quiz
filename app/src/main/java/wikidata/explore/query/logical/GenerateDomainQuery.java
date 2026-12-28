@@ -20,6 +20,7 @@ import domain.build.GenerationRun;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.datasource.graph.store.GraphStoreProvider;
+import domain.datasource.api.acquisition.PopulationAcquisition;
 import wikidata.query.core.Datasource;
 import work.Query;
 import work.QueryContext;
@@ -29,6 +30,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
 import wikidata.query.core.WikidataAccess;
 import wikidata.api.FactDemandPlan;
 
@@ -165,6 +168,7 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                     RuleNode rootPlan = null;
                     int classesRun = 0;
                     int childQueryFailures = 0;
+                    List<String> populationWarnings = new ArrayList<>();
                     FactDemandPlan factDemandPlan =
                             domain.build.GenerationFactDemandPlan.compile(
                                     project, sourcePlan);
@@ -176,15 +180,38 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                                     .resolve(explicitPopulation() ? null : project, domainStorage);
                     if (!explicitPopulation()) materializedInputs.refreshRunSelections(project);
                     var catalogueRecords = new ArrayList<WikidataDynamicObject>();
+                    var reviewedAdmissions = compiledRun.request().capturedReviewedAdmissions();
                     for (GeneratedClassModel cls : project.classes()) {
                         List<String> supplemental = compiledRun.request()
                                 .supplementalPopulation(cls.className());
                         if (explicitPopulation() && supplemental.isEmpty()) continue;
-                        var populationInput = explicitPopulation()
-                                ? domain.build.PopulationSourceExecution.noPopulation()
-                                : domain.build.PopulationSourceExecution.resolve(
-                                        project, cls, sourcePlan, materializedInputs)
-                                        .acquire(context, genLog);
+                        var reviewed = reviewedAdmissions.map(inputs -> inputs.getOrDefault(cls.className(), List.of()));
+                        PopulationSourceExecution.Resolution populationInput;
+                        PopulationSourceExecution.Admission admission;
+                        try {
+                            if (explicitPopulation()) {
+                                populationInput = PopulationSourceExecution.noPopulation();
+                            } else {
+                                var configured = PopulationSourceExecution.resolve(project, cls, sourcePlan, materializedInputs);
+                                populationInput = reviewed.isPresent()
+                                        ? configured.acquire(context, genLog, reviewed.get())
+                                        : configured.acquire(context, genLog, project, cls, domainStorage);
+                            }
+                            admission = PopulationSourceExecution.admission(cls,
+                                    explicitPopulation() ? null : sourcePlan, context, genLog);
+                        } catch (PopulationAcquisition.Incomplete incomplete) {
+                            String warning = cls.className() + " population incomplete. " + incomplete.getMessage();
+                            populationWarnings.add(warning);
+                            genLog.message(warning + "\n");
+                            continue;
+                        }
+                        if (populationInput.ranked()) {
+                            var rankedMembers = Set.copyOf(populationInput.qids());
+                            supplemental = supplemental.stream().filter(id -> !rankedMembers.contains(id)).toList();
+                        } else if (reviewed.isPresent() && !reviewed.get().isEmpty()) {
+                            supplemental = Stream.concat(supplemental.stream(), reviewed.get().stream())
+                                    .distinct().toList();
+                        }
                         var additional = explicitPopulation() ? PopulationSourceExecution.AdditionalPopulation.empty()
                                 : PopulationSourceExecution.additionalPopulation(
                                         cls, sourcePlan, () -> pipeline.plan(project.copyWithRoot(cls)),
@@ -205,6 +232,10 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                         List<RuleNode> populationPlans = new ArrayList<>(populationPlans(
                                 configuredPlan, supplementalPlan,
                                 populationInput, supplemental));
+                        if (configuredPlan != null && !admission.restrict(configuredPlan)) {
+                            populationPlans.remove(configuredPlan);
+                            genLog.message("Admit only found no eligible primary candidates for " + cls.className() + ".\n");
+                        }
                         populationPlans.addAll(additionalPlans);
                         if (populationInput.importedPopulation()) {
                             genLog.message("Load imported population "
@@ -237,16 +268,25 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
 
                         int rootsFound = populationInput.materializedObjects().size() + additional.records().size();
                         for (RuleNode plan : populationPlans) {
-                            GenerationPipeline.ExtractionResult extraction =
-                                    pipeline.extractResult(
-                                    WikidataAccess.sparql(context, Datasource.WIKIDATA), plan,
-                                    cls.generationDepth(), genLog, shared,
-                                    context.cancellation(), entityApi,
-                                    factDemandPlan.forClass(cls.className()),
-                                    context.optional(RankedLookupRecovery.Step.class));
+                            GenerationPipeline.ExtractionResult extraction;
+                            try {
+                                extraction = pipeline.extractResult(
+                                        WikidataAccess.sparql(context, Datasource.WIKIDATA), plan,
+                                        cls.generationDepth(), genLog, shared,
+                                        context.cancellation(), entityApi,
+                                        factDemandPlan.forClass(cls.className()),
+                                        context.optional(RankedLookupRecovery.Step.class));
+                            } catch (PopulationAcquisition.Incomplete incomplete) {
+                                populationWarnings.add(incomplete.getMessage());
+                                genLog.message(incomplete.getMessage() + "\n");
+                                continue;
+                            }
                             rootsFound += extraction.objects().size();
                             PopulationSourceExecution.retainSources(extraction.objects(), populationInput.sources());
                             PopulationSourceExecution.retainSources(extraction.objects(), additional.sources());
+                            if (plan == configuredPlan) {
+                                PopulationSourceExecution.retainSources(extraction.objects(), admission.sources());
+                            }
                             childQueryFailures += extraction.childQueryFailures();
                             if (rootPlan == null) rootPlan = plan;
                             classesRun++;
@@ -595,7 +635,8 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                     // Acquisition and semantic processing are complete. Persist this
                     // exact final graph before generated-code mapping, so a local
                     // materialization defect never forces the remote work to run again.
-                    if (recovery != null) {
+                    boolean canSaveRecovery = recovery != null && populationWarnings.isEmpty();
+                    if (canSaveRecovery) {
                         GenerationRun.Quality recoveryQuality = qualityTracker.quality();
                         domain.datasource.graph.GraphDiscoveryState recoveryDiscovery =
                                 domain.build.WikidataGraphDiscoveryState.compute(
@@ -632,7 +673,7 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                     List<Viewable> allInstances = runState.instances();
                     completePhase(domain.build.GenerateDomainPipeline.MATERIALIZE,
                             allInstances.size() + " instances materialized");
-                    if (recovery != null) {
+                    if (canSaveRecovery) {
                         // Kept until the project save that persists this run succeeds:
                         // a refused or abandoned save must still be resumable.
                         genLog.message("Keeping finalized recovery graph until the project "
@@ -641,7 +682,11 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
 
                     StringBuilder summary = new StringBuilder(
                             generatedQidSummary(pool, classesRun));
-                    java.util.List<String> qualityWarnings = new java.util.ArrayList<>();
+                    java.util.List<String> qualityWarnings = new java.util.ArrayList<>(populationWarnings);
+                    if (!populationWarnings.isEmpty()) {
+                        partialPhase(domain.build.GenerateDomainPipeline.DISCOVER,
+                                String.join(" ", populationWarnings));
+                    }
                     java.util.Set<String> unavailableQids = new java.util.LinkedHashSet<>();
                     GenerationRun.Quality trackedQuality = qualityTracker.quality();
                     if (!trackedQuality.complete()) {

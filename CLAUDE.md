@@ -109,6 +109,14 @@ construct per thing produced:
 1. **Fix the construct, don't except it.** When a general mechanism misbehaves for one case,
    improve the mechanism — never wrap it in a name- or type-specific exception. An exception is
    evidence the construct is wrong. *(Trigger: "I'll just special-case X here.")*
+   **No domain-specific hacks.** Every domain-specific rule must be reproducible from
+   persistent configuration that the user can see and edit in its owning editor. Save the
+   datasource operation and its inputs, filters, ordering and limits. Shared code executes that
+   configuration. When a rule selects the input for another operation, save the selection rule
+   and bind its result as the input. Copying IDs from a preview records one run's result. An
+   explicit list of IDs is valid when the user intends to choose those exact items. Preview
+   and Build run the same configured operation. If the editor cannot express the rule, agree
+   on a reusable configuration first or leave the feature out.
 2. **A rename that relocates a symptom is not a fix.** Did this remove the cause or move it?
    *(Trigger: renaming to dodge a collision.)*
 3. **One discovery path per concept.** The same fact must be derived one way. Two paths are a
@@ -150,7 +158,10 @@ construct per thing produced:
    establishes the record itself. A cross-source match can fill in details or supply an
    already established identity, as in Glottolog languages matched to Wikidata.
    Preview and Generate execute that same acquisition query, then ordinary generation
-   materializes the exact resolved identities. A Wikipedia-category population means direct
+   materializes the exact resolved identities. **Admit only** restricts the primary
+   population before ranking and the cap. A completed empty admission yields no primary
+   members. Failed admission leaves the run partial.
+   A Wikipedia-category population means direct
    article members only unless recursive subcategory traversal is explicitly configured.
    A category can supply a group template's source records. Build reads the template's
    Members source and stores the resulting membership on the group. The model resolves
@@ -205,7 +216,9 @@ construct per thing produced:
    Source prose may nominate a reference only through a configured candidate-evidence
    binding, and its first bounded interpretation matches instances already admitted to the
    field's declared target class. A mention is a review candidate, never automatic class
-   admission or field mutation. A configured article-passage operation may retain bounded,
+   admission or field mutation. A member accepted from a member list on a cited web page is
+   saved as a reviewed admission whose origin is that page. Every Build acquires it, and its
+   card keeps the cited passage. A configured article-passage operation may retain bounded,
    versioned prose as a reviewable text value; it does not interpret that prose as entities,
    events, class membership or field relations. A separate configured passage-instance
    operation may propose one instance of a field's declared target class per bounded passage
@@ -273,6 +286,12 @@ construct per thing produced:
    label it keeps. Apply this to summaries as well as editors.
    Use the declared field name in cards, pickers, charts, explanations and logs. A source
    qualifier's label belongs in the source configuration.
+   **Use the same term for the same concept.** Reuse the established term in configuration,
+   controls, results, logs, tests, documentation and explanations. Give different terms to
+   concepts with different meanings. Name a reusable operation for what it reads or does,
+   and describe a particular source or use case as an example. A member list can come from
+   any applicable web page. Use **Subject**, **Property** and **Object** for the roles in a
+   Wikidata statement, and let the selected property and items supply its meaning.
    An agent or background process must not make a configuration change on the user's behalf
    without explicit approval of that exact change. Inspection, validation and preview may not
    mutate configuration.

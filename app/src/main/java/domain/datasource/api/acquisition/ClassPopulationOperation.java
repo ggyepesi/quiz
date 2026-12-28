@@ -17,7 +17,7 @@ public interface ClassPopulationOperation extends DatasourceOperation {
     default boolean suppliesExplicitMembers() { return false; }
 
     static boolean suppliesAdditionalCandidates(DatasourceOperation operation) {
-        return operation instanceof AcquiringClassPopulationOperation
+        return operation instanceof AcquiringClassPopulationOperation acquiring && acquiring.suppliesAdditionalCandidates()
                 || operation instanceof ClassPopulationOperation declared && declared.suppliesExplicitMembers();
     }
 

@@ -714,8 +714,9 @@ public class FieldSourcePanel extends JPanel {
         startingInstances.sharedLookup(sharedLookup);
         applicable(startingSubjectsRow, relatedLookup);
         boolean collection = shapeBox.getSelectedItem() == FieldCardinality.COLLECTION;
-        boolean rankedParents = owningClass != null && FieldSourceMapping.RANK_BY_SITELINKS.equals(
-                owningClass.effectiveInstanceMapping(projectModel).rankBy());
+        boolean rankedParents = owningClass != null && (FieldSourceMapping.RANK_BY_SITELINKS.equals(
+                owningClass.effectiveInstanceMapping(projectModel).rankBy())
+                || domain.config.ClassSourceBindings.rankedPopulationLimit(projectModel, owningClass) > 0);
         boolean hasRankLimits = !parentRankLimits.chosen().isEmpty();
         applicable(parentRankLimitsRow, relatedObjects && collection && (rankedParents || hasRankLimits));
         applicable(catalogueFallbackRow,

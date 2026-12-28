@@ -4,6 +4,7 @@ import domain.compile.codegen.GeneratedViewableRuntime;
 import domain.compile.transform.ModelInverts;
 import domain.compile.transform.PoolCopy;
 import domain.config.GeneratedProjectModel;
+import domain.datasource.api.acquisition.PopulationSource;
 import domain.runtime.WikidataDynamicObject;
 import objectview.Viewable;
 
@@ -59,6 +60,37 @@ public final class GenerationRuns {
         var newClasses = added.stream().flatMap(object -> object.directClassNames().stream())
                 .collect(Collectors.toSet());
         return combinedClassRun(snapshot, loaded, generated, pool, newClasses);
+    }
+
+    /** Add just the reviewed roots. Their acquired field values retain their own references. */
+    public static GenerationRun appendReviewedMembers(GeneratedProjectModel snapshot, String type,
+            GenerationRun loaded, GenerationRun generated,
+            Map<String, List<PopulationSource>> citations) throws Exception {
+        var existing = loaded.dynamicObjects().stream().filter(object -> object.directClassNames().stream()
+                .anyMatch(clazz -> snapshot.isSameOrSubclass(clazz, type)))
+                .map(WikidataDynamicObject::qid).filter(citations::containsKey).distinct().toList();
+        if (!existing.isEmpty()) {
+            throw new IllegalStateException("Already saved as " + type + ": " + String.join(", ", existing)
+                    + ". Open Review member list again.");
+        }
+        var accepted = new java.util.LinkedHashMap<String, WikidataDynamicObject>();
+        for (var object : generated.dynamicObjects()) {
+            if (citations.containsKey(object.qid()) && object.directClassNames().contains(type)) {
+                accepted.putIfAbsent(object.qid(), object);
+            }
+        }
+        var missing = citations.keySet().stream().filter(id -> !accepted.containsKey(id)).toList();
+        if (!missing.isEmpty()) {
+            throw new IllegalStateException("Could not generate these reviewed " + type + " cards: "
+                    + String.join(", ", missing));
+        }
+        var roots = List.copyOf(accepted.values());
+        roots.forEach(object -> object.addPopulationSources(citations.get(object.qid())));
+        // A linked reference may already carry the id without being a saved card.
+        // The acquired root then becomes the target of those existing links.
+        var replace = Set.copyOf(roots);
+        var pool = PoolCopy.combining(loaded.dynamicObjects(), roots, replace::contains);
+        return combinedClassRun(snapshot, loaded, generated, pool, Set.of(type));
     }
 
     /** Replace the selected class's direct population and keep the rest of the loaded graph. */

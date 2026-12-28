@@ -25,6 +25,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 /**
  * One workbench for every discovery source. The instance selection is supplied once —
@@ -263,9 +264,10 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
     }
 
     public void publicationProjectEdits(java.util.function.BooleanSupplier mayWrite,
-            java.util.function.Consumer<domain.config.TextSource> sourceSaved, Runnable linksAccepted) {
+            java.util.function.Consumer<domain.config.TextSource> sourceSaved, Runnable linksAccepted,
+            BiConsumer<String, List<domain.curation.ReviewedAdmission>> generateMembers) {
         publications.projectEdits(mayWrite, sourceSaved, linksAccepted,
-                saving -> selection.setRunning(publications, saving));
+                saving -> selection.setRunning(publications, saving), generateMembers);
     }
 
     private void addBuiltInActions() {

@@ -27,6 +27,8 @@ import domain.config.MembershipPattern;
 import domain.config.EntityBound;
 import domain.config.GeneratedProjectModel;
 import domain.datasource.graph.GraphDiscoveryState;
+import domain.datasource.api.acquisition.PopulationSource;
+import domain.curation.ReviewedAdmission;
 import domain.compile.transform.PoolCopy;
 import domain.persistence.ProjectSaveGuard;
 import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
@@ -42,6 +44,7 @@ import process.swing.workflow.ProcessWorkflowAction;
 import process.swing.workflow.ProcessWorkflowPlan;
 import process.swing.workflow.ProcessWorkflowResults;
 import wikidata.explore.query.logical.EnrichInstancesQuery;
+import wikidata.explore.query.logical.GenerateDomainQuery;
 import wikidata.explore.query.logical.GenerateInstancesQuery;
 import wikidata.explore.query.logical.RecoverFinalGraphQuery;
 import wikidata.explore.query.logical.RemapInstancesQuery;
@@ -236,6 +239,38 @@ public final class GenerationWorkflows {
         return action;
     }
 
+    /**
+     * Acquires the reviewed identities for review. Accept and save writes the new cards and
+     * the reviewed admissions together, so every later Build acquires the same members.
+     */
+    public Action generateReviewedMembers(GeneratedProjectModel model, GeneratedClassModel selected,
+            List<ReviewedAdmission> admissions, GenerationRun previous, ResultSave save) {
+        String type = selected.className();
+        var citations = new java.util.LinkedHashMap<String, List<PopulationSource>>();
+        for (var admission : admissions) {
+            citations.computeIfAbsent(admission.member().id(), ignored -> new java.util.ArrayList<>())
+                    .add(admission.citation());
+        }
+        var ids = List.copyOf(citations.keySet());
+        if (ids.isEmpty()) throw new IllegalArgumentException("Select at least one missing " + type + " card.");
+        var settings = new GenerationExecutionSettings();
+        var compiled = CompiledPipelineRun.compile(
+                PipelineRequest.loadIdentities(model.copy(), Map.of(type, ids)));
+        String phase = "generate-reviewed-members";
+        String title = "Generate " + ids.size() + " reviewed " + type + " cards";
+        String description = "Acquire these reviewed identities and keep their citations: " + String.join(", ", ids)
+                + ". Accept and save adds the new cards to the saved domain.";
+        var pipeline = new ProcessWorkflowPipeline(List.of(
+                new ProcessWorkflowPipeline.Phase(phase, title, description, ids)));
+        var query = new GenerateDomainQuery(compiled, null, settings, null, save.guard().storage());
+        var classUpdate = new ClassUpdateQuery(query, model.copy(), type, previous, true, save, citations, admissions);
+        var action = operation(title, description, phase, classUpdate, pipeline, model, previous, settings,
+                true, false, scope -> scope.put("Selected class", type));
+        action.classUpdate = classUpdate;
+        action.resultSave = classUpdate.resultSave;
+        return action;
+    }
+
     /** Returns no action when the reader cancels the recovery choice. */
     public Action generateDomain(GeneratedProjectModel model,
             GraphDiscoveryState ledger, Map<String, List<String>> graphAdditions,
@@ -415,18 +450,26 @@ public final class GenerationWorkflows {
         private final String selected;
         private final GenerationRun previous;
         private final boolean append;
+        private final Map<String, List<PopulationSource>> citations;
         final PreparedSave resultSave;
         private GenerationChanges changes;
         private boolean complete;
 
         ClassUpdateQuery(Query<GenerationRun> generation, GeneratedProjectModel model, String selected,
                 GenerationRun previous, boolean append, ResultSave save) {
+            this(generation, model, selected, previous, append, save, Map.of(), List.of());
+        }
+
+        ClassUpdateQuery(Query<GenerationRun> generation, GeneratedProjectModel model, String selected,
+                GenerationRun previous, boolean append, ResultSave save, Map<String, List<PopulationSource>> citations,
+                List<ReviewedAdmission> admissions) {
             this.generation = generation;
             this.model = model;
             this.selected = selected;
             this.previous = previous;
             this.append = append;
-            resultSave = new PreparedSave(model, save);
+            this.citations = Map.copyOf(citations);
+            resultSave = new PreparedSave(model, save, admissions);
         }
 
         @Override public String purpose() { return generation.purpose(); }
@@ -444,9 +487,11 @@ public final class GenerationWorkflows {
             var ledger = loaded != null && previous == null
                     ? loaded.projection().graphDiscovery() : resultSave.save.ledger();
             try {
-                var generated = generation.execute(context);
+                var generated = generation.execute(context.with(DomainStorage.class, storage));
                 try {
-                    var combined = append ? GenerationRuns.appendClass(model, saved, generated)
+                    var combined = !citations.isEmpty()
+                            ? GenerationRuns.appendReviewedMembers(model, selected, saved, generated, citations)
+                            : append ? GenerationRuns.appendClass(model, saved, generated)
                             : GenerationRuns.replaceClass(model, selected, saved, generated);
                     var inventory = ConstructInventory.of(model);
                     changes = GenerationChanges.between(inventory.visibleInstances(saved.instances()),
@@ -475,10 +520,16 @@ public final class GenerationWorkflows {
         private GraphDiscoveryState ledger;
         private ProjectSave plan;
         private String problem = "";
+        private final List<ReviewedAdmission> admissions;
 
         PreparedSave(GeneratedProjectModel model, ResultSave save) {
+            this(model, save, List.of());
+        }
+
+        PreparedSave(GeneratedProjectModel model, ResultSave save, List<ReviewedAdmission> admissions) {
             this.model = model;
             this.save = save;
+            this.admissions = List.copyOf(admissions);
             guard = save.guard().copy();
         }
 
@@ -498,7 +549,7 @@ public final class GenerationWorkflows {
                     run.loadedDeclarations(), run.selfReferenceAudit().ledger(), run.modelSnapshot(),
                     run.generatedFromSignature(), run.templateGroups());
             var input = new ProjectSave.Input(model.copy(), raw, ledger, save.annotations(), List.of(), save.groups());
-            return ProjectSave.planReviewedRun(input, guard.storage(), guard);
+            return ProjectSave.planReviewedRun(input, guard.storage(), guard).admitting(admissions);
         }
 
         ProjectSave.Result write(GenerationRun run) throws Exception {

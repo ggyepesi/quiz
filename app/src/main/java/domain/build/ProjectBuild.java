@@ -63,7 +63,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Runs a project's saved build without a window (directive 23): the thin coordinator over
@@ -807,12 +806,13 @@ public final class ProjectBuild {
                             observer, model.name());
                 }
                 case GENERATE_PROJECT -> {
-                    Map<String, List<String>> additions =
-                            acquisitionsOf(model, results, operation, step.reviewedAdmissions());
+                    var additions = orderedIdentities(acquisitionsOf(model, results, operation));
+                    var reviewed = step.reviewedAdmissions();
                     var publicationsRead = ImportedMaterializedPopulationInputs.fingerprints(model, storage);
-                    var lookupContext = lookupStep(context, recovery,
-                            operation.declarationId() + ":" + publicationsRead + ":" + additions);
-                    var generated = generate(PipelineRequest.generateDomain(model.copy(), additions),
+                    String lookupKey = operation.declarationId() + ":" + publicationsRead + ":" + additions;
+                    if (!reviewed.isEmpty()) lookupKey += ":reviewed=" + reviewed;
+                    var lookupContext = lookupStep(context, recovery, lookupKey);
+                    var generated = generate(PipelineRequest.generateDomain(model.copy(), additions, reviewed),
                             lookupContext.with(DomainStorage.class, storage)
                                     .with(PopulationSourceExecution.BuildCandidates.class, buildCandidates));
                     if (generated.status() != ProcessStatus.SUCCEEDED
@@ -835,7 +835,7 @@ public final class ProjectBuild {
                         continue;
                     }
                     List<String> missingAdmissions = missingReviewedAdmissions(
-                            step.reviewedAdmissions(), generated.result().dynamicObjects());
+                            reviewed, generated.result().dynamicObjects());
                     if (!missingAdmissions.isEmpty()) {
                         generated.result().runtime().close();
                         outcome = State.INCOMPLETE;
@@ -844,6 +844,7 @@ public final class ProjectBuild {
                                 + ". The last complete output was not replaced."), outcome, observer, model.name());
                         continue;
                     }
+                    attachCitations(step.reviewedInputs(), generated.result().dynamicObjects());
                     run = replace(run, generated.result());
                     groupMembership.clear();
                     ledger = GenerationRuns.ledgerAfter(ledger, run);
@@ -1086,14 +1087,6 @@ public final class ProjectBuild {
                 resultsAcquiredBy(model, results, generate), List.of());
     }
 
-    private static Map<String, List<String>> acquisitionsOf(GeneratedProjectModel model,
-            GraphResults results, BuildOperation generate, Map<String, List<String>> reviewed) {
-        Map<String, List<String>> combined = new LinkedHashMap<>(acquisitionsOf(model, results, generate));
-        reviewed.forEach((type, ids) -> combined.merge(type, ids, (graph, curated) ->
-                Stream.concat(graph.stream(), curated.stream()).distinct().toList()));
-        return orderedIdentities(combined);
-    }
-
     private static List<ReviewedInput> reviewedPopulation(GeneratedProjectModel model,
             List<ReviewedAdmission> admissions, List<WikidataDynamicObject> objects) {
         List<ReviewedInput> resolved = new ArrayList<>();
@@ -1109,12 +1102,16 @@ public final class ProjectBuild {
                 throw new IllegalArgumentException("Build cannot acquire a reviewed admission for "
                         + target.className() + ": choose a local source class.");
             }
-            var owner = admission.site().owner();
-            var ownerClass = model.findClassById(owner.declaration());
+            String origin;
+            if (admission.citedOutsideTheModel()) {
+                origin = admission.citedPage();
+            } else {
+                var owner = admission.site().owner();
+                var ownerClass = model.findClassById(owner.declaration());
+                origin = instanceLabel(objects, ownerClass == null ? "" : ownerClass.className(), owner.id());
+            }
             resolved.add(new ReviewedInput(target.className(),
-                    instanceLabel(objects, target.className(), member.id()),
-                    instanceLabel(objects, ownerClass == null ? "" : ownerClass.className(), owner.id()),
-                    admission));
+                    instanceLabel(objects, target.className(), member.id()), origin, admission));
         }
         return List.copyOf(resolved);
     }
@@ -1136,6 +1133,21 @@ public final class ProjectBuild {
         Map<String, List<String>> ordered = new java.util.TreeMap<>();
         ids.forEach((type, values) -> ordered.put(type, values.stream().distinct().sorted().toList()));
         return ordered;
+    }
+
+    /**
+     * A member nominated by a cited page outside the model has no group to carry that
+     * evidence, so its own card keeps the citation. Admissions from a modelled group keep
+     * their evidence on that group's membership instead.
+     */
+    static void attachCitations(List<ReviewedInput> inputs, List<WikidataDynamicObject> generated) {
+        for (var input : inputs) {
+            var admission = input.admission();
+            if (!admission.citedOutsideTheModel()) continue;
+            generated.stream().filter(value -> admission.member().id().equals(value.qid())
+                            && value.directClassNames().contains(input.className()))
+                    .forEach(value -> value.addPopulationSources(List.of(admission.citation())));
+        }
     }
 
     /** A successful provider response is not enough if it omits an admitted typed entity. */

@@ -17,6 +17,7 @@ import domain.config.FieldCardinality;
 import domain.config.FieldProductionKind;
 import domain.config.GeneratedProjectModel;
 import domain.datasource.api.SourceRecipe;
+import domain.datasource.api.acquisition.PopulationSource;
 import domain.datasource.graph.GraphDiscoveryState;
 import domain.datasource.schema.FieldType;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
@@ -424,11 +425,16 @@ class GenerationWorkflowsTest {
             @Override public String purpose() { return "Generate the test class"; }
             @Override public String skeleton() { return "Use supplied instance cards"; }
             @Override public Map<String, String> parameters() { return Map.of(); }
-            @Override public GenerationRun execute(work.QueryContext context) { return staged; }
+            @Override public GenerationRun execute(work.QueryContext context) {
+                assertEquals(snapshot, context.require(DomainStorage.class).snapshotFile(model.name()).toPath(),
+                        "Class preview reads the project it will save");
+                return staged;
+            }
             @Override public int rowCount(GenerationRun run) { return run.size(); }
         };
         var query = new GenerationWorkflows.ClassUpdateQuery(generation, model, "Position", null, false, resultSave(model));
-        var result = query.execute(new work.QueryContext());
+        var otherStorage = DomainStorage.in(directory.resolve("other-projects").toFile());
+        var result = query.execute(new work.QueryContext().with(DomainStorage.class, otherStorage));
         try {
             assertTrue(query.summary(result).startsWith("1 added, 1 removed, 1 updated"), () -> query.summary(result));
             assertArrayEquals(before, Files.readAllBytes(snapshot), "review leaves saved data alone");
@@ -446,6 +452,119 @@ class GenerationWorkflowsTest {
         } finally {
             GenerationRuns.handOver(result, null);
         }
+    }
+
+    @Test void acceptingReviewedIdentitiesAddsOnlySelectedCardsAndReopensTheirCitations() throws Exception {
+        var model = model();
+        model.getOrCreateClass("Office");
+        var existing = previous(model).dynamicObjects().getFirst();
+        var kept = new WikidataDynamicObject("Q4", "Existing office");
+        kept.type("Office");
+        var storage = DomainStorage.in(directory.toFile());
+        var before = new ArrayList<>(List.of(existing, kept));
+        domain.build.ProjectSave.plan(new domain.build.ProjectSave.Input(model,
+                new domain.build.ProjectSave.Run(before, List.of(), null, model), null, List.of()), storage).write();
+        var snapshot = storage.snapshotFile(model.name()).toPath();
+        byte[] saved = Files.readAllBytes(snapshot);
+        var added = new WikidataDynamicObject("Q2", "Reviewed position");
+        added.type("Position");
+        var unrelated = new WikidataDynamicObject("Q3", "Unselected position");
+        unrelated.type("Position");
+        String page = "https://museum.example/roster";
+        String passage = "The members include the Reviewed position.";
+        var document = new domain.datasource.evidence.SourceDocument("cited-web-record", "", "Museum roster",
+                page, "", domain.datasource.evidence.ContentDigest.sha256(passage), "2026-12-28T00:00:00Z");
+        var claim = new domain.datasource.evidence.ExtractedClaim(domain.datasource.EntityRef.wikidata("Q9"),
+                "named member", "Reviewed position", null,
+                List.of(new domain.datasource.evidence.EvidenceFragment(document, "", 0, passage.length(), passage, List.of())),
+                "museum roster review", "1", "", 1.0, List.of());
+        var admission = new domain.curation.ReviewedAdmission(null,
+                new domain.membership.CorroboratedMembership.Identity(model.findClass("Position").declarationId(), "Q2"),
+                new domain.curation.ValueSource("cited-web-record", page + "#:0", null, "Membership of The Circle",
+                        null, page, List.of(claim)));
+        var citation = admission.citation();
+        var requested = Map.of("Q2", List.of(citation));
+        var staged = new GenerationRun(model, 1, null, List.of(added, unrelated), null, List.of(added, unrelated));
+        var generation = new work.Query<GenerationRun>() {
+            @Override public String purpose() { return "Generate reviewed cards"; }
+            @Override public String skeleton() { return "Use supplied identities"; }
+            @Override public Map<String, String> parameters() { return Map.of(); }
+            @Override public GenerationRun execute(work.QueryContext context) { return staged; }
+            @Override public int rowCount(GenerationRun run) { return run.size(); }
+        };
+        var query = new GenerationWorkflows.ClassUpdateQuery(generation, model, "Position", null, true,
+                resultSave(model), requested, List.of(admission));
+        var result = query.execute(new work.QueryContext());
+        try {
+            assertTrue(query.summary(result).startsWith("1 added, 0 removed, 0 updated"), () -> query.summary(result));
+            assertArrayEquals(saved, Files.readAllBytes(snapshot), "review leaves the snapshot alone");
+            var curation = domain.curation.ManualCuration.forSnapshot(snapshot.toFile());
+            assertTrue(curation.reviewedAdmissions().isEmpty(), "review saves no admission");
+            assertTrue(query.resultSave.confirmation(model.name()).contains("Reviewed admissions: 1 -> "),
+                    () -> query.resultSave.confirmation(model.name()));
+            query.resultSave.write(result);
+            assertEquals(List.of(admission.member()), curation.reviewedAdmissions().stream()
+                    .map(domain.curation.ReviewedAdmission::member).toList(),
+                    "Accept and save records the admission so every Build acquires the member");
+            var reopened = domain.transform.app.DomainCatalog.openProject(
+                    snapshot.toFile(), storage.modelFile(model.name()), storage);
+            assertEquals(List.of("Q1", "Q2"), reopened.instancesOf("Position").stream()
+                    .map(objectview.Viewable::getIdentifier).sorted().toList());
+            assertEquals(List.of("Q4"), reopened.instancesOf("Office").stream()
+                    .map(objectview.Viewable::getIdentifier).toList());
+            var card = reopened.instancesOf("Position").stream().filter(value -> value.getIdentifier().equals("Q2"))
+                    .findFirst().orElseThrow();
+            var sources = (List<?>) FieldSet.of(card).read(domain.provenance.InstanceSources.FIELD);
+            var museum = sources.stream().filter(source -> source instanceof domain.provenance.InstanceSources.Entry entry
+                    && entry.provenance().equals("cited-web-record")).findFirst().orElseThrow();
+            var sourceFields = FieldSet.of((objectview.Viewable) museum);
+            assertEquals(citation.citedPassage(), sourceFields.read("citedPassage"));
+            assertEquals(List.of(citation.url()), ((objectview.field.LinkedTextSequence)
+                    sourceFields.read(sourceFields.displayField().name())).urls());
+            assertTrue(model.rootClass().seedQids().isEmpty());
+        } finally {
+            GenerationRuns.handOver(result, null);
+        }
+    }
+
+    @Test void aCurationWriteFailureKeepsTheSameReviewedResultRetryable() throws Exception {
+        var model = model();
+        var storage = DomainStorage.in(directory.toFile());
+        var existing = previous(model).dynamicObjects().getFirst();
+        domain.build.ProjectSave.plan(new domain.build.ProjectSave.Input(model,
+                new domain.build.ProjectSave.Run(new ArrayList<>(List.of(existing)), List.of(), null, model),
+                null, List.of()), storage).write();
+        var snapshot = storage.snapshotFile(model.name());
+        var before = Files.readAllBytes(snapshot.toPath());
+        var counts = storage.countsFile(model.name()).toPath();
+        var beforeCounts = Files.readAllBytes(counts);
+        var reviewed = new WikidataDynamicObject("Q2", "Reviewed position");
+        reviewed.type("Position");
+        var page = "https://museum.example/roster";
+        var admission = new domain.curation.ReviewedAdmission(null,
+                new domain.membership.CorroboratedMembership.Identity(model.rootClass().declarationId(), "Q2"),
+                new domain.curation.ValueSource("cited-web-record", page + "#roster:0", null, page));
+        var run = new GenerationRun(model, 1, null, List.of(existing, reviewed), null, List.of(existing, reviewed));
+        var owner = resultSave(model);
+        var prepared = new GenerationWorkflows.PreparedSave(model, owner, List.of(admission));
+        prepared.prepare(run, GraphDiscoveryState.EMPTY);
+
+        var curation = domain.curation.ManualCuration.forSnapshot(snapshot);
+        var blocked = Files.createDirectory(curation.file().toPath());
+        var blocker = Files.writeString(blocked.resolve("block-replace"), "Cannot replace a non-empty directory");
+        assertThrows(java.io.IOException.class, () -> prepared.write(run));
+        assertArrayEquals(before, Files.readAllBytes(snapshot.toPath()));
+        assertArrayEquals(beforeCounts, Files.readAllBytes(counts));
+        owner.guard().check();
+
+        Files.delete(blocker);
+        Files.delete(blocked);
+        assertEquals(2, prepared.write(run).instancesWritten(), "retry does not need another acquisition");
+        assertEquals(List.of("Q2"), curation.reviewedAdmissions().stream().map(value -> value.member().id()).toList());
+        var reopened = domain.transform.app.DomainCatalog.openProject(
+                snapshot, storage.modelFile(model.name()), storage);
+        assertEquals(List.of("Q1", "Q2"), reopened.instancesOf("Position").stream()
+                .map(objectview.Viewable::getIdentifier).sorted().toList());
     }
 
     private GenerationWorkflows.ResultSave resultSave(GeneratedProjectModel model) throws Exception {

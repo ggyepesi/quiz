@@ -274,6 +274,12 @@ public class RuleNode {
     // Class-level ranking: keep the top `limit` instances by this measure.
     // rankBySitelinks → wikibase:sitelinks (notability); else rankPropertyPid
     // (a sortable field's property, e.g. brightness/area). Empty = order by label.
+    // A prepared population has already selected and ordered these exact members.
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean orderedExplicitPopulation;
+    public boolean orderedExplicitPopulation() { return orderedExplicitPopulation; }
+    public void orderedExplicitPopulation(boolean ordered) { orderedExplicitPopulation = ordered; }
+
     private boolean rankBySitelinks = false;
     private String  rankPropertyPid = "";
     private boolean rankDescending  = true;

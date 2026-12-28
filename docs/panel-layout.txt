@@ -45,7 +45,7 @@
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 7 item(s)
+  combo: 8 item(s)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — property P31 points to Q5
     label: Instances produced: Person
@@ -88,10 +88,18 @@
     button: Find related objects…  (disabled)
     label: Matching subjects become instances of this class.
   check: Restrict population to a hierarchy
+  box: Admit only
+    list
+    label: Add:
+    combo: 9 item(s)
+    button: Add  (disabled)
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
   box: Additional population sources
     list
     label: Add:
-    combo: 8 item(s)
+    combo: 9 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -1232,16 +1240,24 @@ subjects from Person
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 8 item(s)
+  combo: 9 item(s)
   label: Geometry method *:
   combo: 3 item(s)
   label: Use Natural Earth English name if Wikidata has no label:
   label: Geometry method: Read the same declared Natural Earth layers as this map method. Use Natural Earth English name if Wikidata has no label: Use the English name on the same feature that supplied the map geometry.
   check: Restrict population to a hierarchy
+  box: Admit only
+    list
+    label: Add:
+    combo: 9 item(s)
+    button: Add  (disabled)
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
   box: Additional population sources
     list
     label: Add:
-    combo: 8 item(s)
+    combo: 9 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -1726,6 +1742,82 @@ subjects from Person
   button: Re-fetch on next enrich
   button: Apply field source
 
+== Painter - Sitelink ranking ==
+  box: Class settings
+  piece: ClassHeaderEditor
+    label: Class name:
+    text: [Painter]
+    label: Alias:
+    text: []
+    label: Superclass:
+    combo: 7 item(s)
+    label: QuizApp:
+    check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
+  label: How do we find instances of this class?
+  label: Population source:
+  combo: 8 item(s)
+  piece: TripleEditor  [Triple — subject · property · object]
+    label: ✓ Ready — property P106 points to Q1028181
+    label: Instances produced: Painter
+    label: Restrict to these subject QIDs:
+    ids: []
+      text: []
+      button: Add  (disabled)
+      list
+      button: Remove  (disabled)
+      button: Open  (disabled)
+    box: Property
+      label: Wikidata property:
+      text: [P106]
+      button: Find…
+      label: occupation
+      check: Follow property from selected subjects
+      label: Statement qualifier (optional):
+      label: Property:
+      ids: []
+        text: []
+        button: Set  (disabled)
+        button: Cancel  (disabled)
+      label: Allowed values:
+      ids: []
+        text: []
+        button: Add  (disabled)
+        list
+        button: Remove  (disabled)
+        button: Open  (disabled)
+      check: Only without the qualifier
+    piece: EntityEndEditor  [Object]
+      label: Entities allowed:
+      ids: [Q1028181]
+        text: []
+        button: Add  (disabled)
+        list
+        button: Remove  (disabled)
+        button: Open  (disabled)
+      check: include subclasses of these QIDs (P279*)
+      label: Bounding the object restricts which entities become instances of this class.
+    button: Find related objects…  (disabled)
+    label: Matching subjects become instances of this class.
+  check: Restrict population to a hierarchy
+  box: Admit only
+    list
+    label: Add:
+    combo: 9 item(s)
+    button: Add  (disabled)
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
+  box: Additional population sources
+    list
+    label: Add:
+    combo: 9 item(s)
+    button: Add  (disabled)
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
+
 == Limits by parent rank - Painter.works ==
   box: Field settings
   box: Field definition
@@ -1800,7 +1892,7 @@ subjects from Person
     button: Open  (disabled)
   label: Limits by parent rank (rank related items by sitelinks):
   piece: OrderedChoiceList
-    list: [Through rank 100 · up to 30, Through rank 500 · up to 25, Through rank 5000 · up to 20]
+    list: [Through rank 100 · up to 30, Through rank 500 · up to 25, Through rank 8000 · up to 20]
     button: Add rank band…
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -2182,7 +2274,7 @@ subjects from Person
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 8 item(s)
+  combo: 9 item(s)
   label: Method
   button: WaterDiscovery.Waters by Wikidata type(List types)
   piece: OrderedChoiceList  [Wikidata types]
@@ -2190,10 +2282,18 @@ subjects from Person
     button: Choose type and preview members…
     button: Remove  (disabled)
   check: Restrict population to a hierarchy
+  box: Admit only
+    list
+    label: Add:
+    combo: 9 item(s)
+    button: Add  (disabled)
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
   box: Additional population sources
     list
     label: Add:
-    combo: 8 item(s)
+    combo: 9 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -2649,7 +2749,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 7 item(s)
+  combo: 8 item(s)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — property P279 points to Q10884 or their subclasses
     label: Instances produced: Tree
@@ -2735,10 +2835,18 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [2]
     check: Unlimited
     label: Keep candidates at a limit node or within 2 links below one.
+  box: Admit only
+    list
+    label: Add:
+    combo: 9 item(s)
+    button: Add  (disabled)
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
   box: Additional population sources
     list
     label: Add:
-    combo: 8 item(s)
+    combo: 9 item(s)
     button: Add  (disabled)
     button: Remove
     button: Up  (disabled)

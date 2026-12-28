@@ -2,6 +2,7 @@ package domain.build;
 
 import dataset.DomainStorage;
 import domain.datasource.api.SourceExecutionPlan.Field;
+import domain.datasource.api.acquisition.PopulationAcquisition;
 import work.QueryContext;
 import wikidata.WikidataIds;
 import wikidata.query.core.Datasource;
@@ -54,6 +55,13 @@ public class GenerationPipeline {
 
     public record ExtractionResult(
             List<WikidataDynamicObject> objects, int childQueryFailures) { }
+
+    private GenerationRun partialPopulationPreview(GeneratedProjectModel snapshot, int depth, RuleNode plan,
+            GenerationLog log, PopulationAcquisition.Incomplete incomplete) throws Exception {
+        if (log != null) log.message(incomplete.getMessage() + "\n");
+        return new GenerationRun(snapshot, depth, plan, List.of(), buildRuntime(snapshot), List.of(),
+                null, List.of(), GenerationRun.Quality.partial(List.of(incomplete.getMessage()), List.of()));
+    }
 
     public RuleNode plan(GeneratedProjectModel snapshot) {
         return RuleTreeCompiler.compileProject(snapshot);
@@ -414,11 +422,18 @@ public class GenerationPipeline {
         materializedInputs.refreshRunSelections(snapshot);
         RuleNode plan = plan(snapshot);
         var acquisitionContext = sourceContext == null
-                ? new work.QueryContext().withCancellation(cancellation) : sourceContext;
-        PopulationSourceExecution.Resolution populationInput =
-                PopulationSourceExecution.resolve(
-                        snapshot, snapshot.rootClass(), sourcePlan, materializedInputs)
-                        .acquire(acquisitionContext, log);
+                ? WikidataAccess.of(client, entityApi).bind().withCancellation(cancellation) : sourceContext;
+        PopulationSourceExecution.Resolution populationInput;
+        PopulationSourceExecution.Admission admission;
+        try {
+            populationInput = PopulationSourceExecution.resolve(
+                    snapshot, snapshot.rootClass(), sourcePlan, materializedInputs)
+                    .acquire(acquisitionContext, log, snapshot, snapshot.rootClass(), storage)
+                    .sampled(run.request().limits().members());
+            admission = PopulationSourceExecution.admission(snapshot.rootClass(), sourcePlan, acquisitionContext, log);
+        } catch (PopulationAcquisition.Incomplete incomplete) {
+            return partialPopulationPreview(snapshot, depth, plan, log, incomplete);
+        }
         var additional = PopulationSourceExecution.additionalPopulation(snapshot.rootClass(),
                 sourcePlan, () -> plan(snapshot), acquisitionContext, log);
         var additionalPlans = additional.plans();
@@ -428,7 +443,14 @@ public class GenerationPipeline {
             GeneratedViewableRuntime runtime = buildRuntime(snapshot);
             return new GenerationRun(snapshot, depth, plan, List.of(), runtime, List.of());
         }
-        if (populationInput.requiresRootQuery()) populationInput.apply(plan);
+        boolean queryPrimary = populationInput.requiresRootQuery();
+        if (queryPrimary) {
+            populationInput.apply(plan);
+            queryPrimary = admission.restrict(plan);
+            if (!queryPrimary && log != null) {
+                log.message("Admit only found no eligible primary candidates for " + snapshot.rootClass().className() + ".\n");
+            }
+        }
         if (populationInput.importedPopulation() && log != null) {
             log.message("Load imported population "
                     + String.join(", ", populationInput.selectionNames()) + ": "
@@ -436,28 +458,29 @@ public class GenerationPipeline {
                     + snapshot.rootClass().className() + " QIDs.\n");
         }
 
-        List<WikidataDynamicObject> dynamicObjects;
+        List<WikidataDynamicObject> dynamicObjects = new ArrayList<>();
         if (populationInput.importedMaterialized()) {
-            dynamicObjects = new java.util.ArrayList<>(
-                    domain.compile.transform.PoolCopy.deepCopy(
-                            populationInput.materializedObjects()));
-            if (!populationInput.qidsRequiringAcquisition().isEmpty()) {
-                dynamicObjects.addAll(extract(client, plan, depth, log));
+            dynamicObjects.addAll(domain.compile.transform.PoolCopy.deepCopy(populationInput.materializedObjects()));
+        }
+        try {
+            if (additionalPlans.isEmpty() || populationInput.importedMaterialized()) {
+                if (queryPrimary) dynamicObjects.addAll(extract(client, plan, depth, log));
+                PopulationSourceExecution.retainSources(dynamicObjects, admission.sources());
+            } else {
+                var shared = new domain.runtime.WikidataObjectRegistry();
+                var members = new LinkedHashSet<WikidataDynamicObject>();
+                if (queryPrimary) {
+                    var primary = extract(client, plan, depth, log, shared, cancellation, entityApi);
+                    PopulationSourceExecution.retainSources(primary, admission.sources());
+                    members.addAll(primary);
+                }
+                for (RuleNode candidatePlan : additionalPlans) {
+                    members.addAll(extract(client, candidatePlan, depth, log, shared, cancellation, entityApi));
+                }
+                dynamicObjects.addAll(members);
             }
-        } else if (!additionalPlans.isEmpty()) {
-            var shared = new domain.runtime.WikidataObjectRegistry();
-            var members = new LinkedHashSet<WikidataDynamicObject>();
-            if (populationInput.requiresRootQuery()) {
-                members.addAll(extract(client, plan, depth, log, shared, cancellation, entityApi));
-            }
-            for (RuleNode candidatePlan : additionalPlans) {
-                members.addAll(extract(client, candidatePlan, depth, log, shared, cancellation, entityApi));
-            }
-            dynamicObjects = new ArrayList<>(members);
-        } else if (populationInput.requiresRootQuery()) {
-            dynamicObjects = extract(client, plan, depth, log);
-        } else {
-            dynamicObjects = new java.util.ArrayList<>();
+        } catch (PopulationAcquisition.Incomplete incomplete) {
+            return partialPopulationPreview(snapshot, depth, plan, log, incomplete);
         }
         PopulationSourceExecution.retainSources(dynamicObjects, populationInput.sources());
         PopulationSourceExecution.retainSources(dynamicObjects, additional.sources());

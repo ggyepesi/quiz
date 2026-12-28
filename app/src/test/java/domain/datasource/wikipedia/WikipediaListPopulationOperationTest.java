@@ -43,12 +43,20 @@ class WikipediaListPopulationOperationTest {
             "Bertalan Pór", "Q933502", "Lajos Tihanyi", "Q856707");
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    /**
+     * Painting no longer configures this list (its museum roster members are reviewed
+     * admissions), so the test adds the Esperanto list to Painter itself and checks that the
+     * operation still joins the ranked population by identity and keeps its citation.
+     */
     @Test void theEightJoinTheAdditionalPainterPopulationByIdAndKeepTheirCitation(@TempDir File directory)
             throws Exception {
         var storage = DomainStorage.in(new File("../data/wikidata"));
         var model = new GeneratedProjectModelStore().load(storage.modelFile("Painting"));
-        var plan = ModelSourceExecutionPlan.compileStored(model, Datasources.standard());
         var painter = model.findClass("Painter");
+        domain.config.ClassSourceBindings.additionalPopulationSources(painter, List.of(
+                new domain.datasource.api.SourceRecipe("wikipedia", "article-list-population", Map.of(
+                        "article", TITLE, "edition", "eo", "section", "Anoj laŭ alfabeto"))));
+        var plan = ModelSourceExecutionPlan.compileStored(model, Datasources.standard());
         var resolver = new WikimediaEntityLookup(uri -> {
             assertEquals("eo.wikipedia.org", uri.getHost());
             String titles = uri.getQuery().split("&titles=", 2)[1];
@@ -68,7 +76,7 @@ class WikipediaListPopulationOperationTest {
                     return article(TITLE, html);
                 }));
 
-        assertEquals(5000, painter.instanceMapping().limit());
+        assertEquals(8000, painter.instanceMapping().limit());
         assertEquals("__sitelinks", painter.instanceMapping().rankBy());
         var extra = PopulationSourceExecution.additionalPopulation(painter, plan,
                 () -> new GenerationPipeline().plan(model), context, null);
@@ -88,7 +96,13 @@ class WikipediaListPopulationOperationTest {
         assertTrue(copy.directory("Painting").mkdirs());
         var snapshot = copy.snapshotFile("Painting");
         new WikidataDynamicObjectJsonStore().saveWithFieldGraph(painters, snapshot, model);
-        var reopened = DomainCatalog.open(snapshot, storage.modelFile("Painting"), copy);
+        for (String dependency : List.of("Person", "Countries")) {
+            var target = copy.modelFile(dependency).toPath();
+            java.nio.file.Files.createDirectories(target.getParent());
+            java.nio.file.Files.copy(storage.modelFile(dependency).toPath(), target);
+        }
+        new GeneratedProjectModelStore().save(model, copy.modelFile("Painting"));
+        var reopened = DomainCatalog.open(snapshot, copy.modelFile("Painting"), copy);
         assertEquals(8, reopened.instancesOf("Painter").size());
         for (var card : reopened.instancesOf("Painter")) {
             var sources = assertInstanceOf(List.class, FieldSet.of(card).read(InstanceSources.FIELD));

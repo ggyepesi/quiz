@@ -53,6 +53,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
     public static final String DESCRIPTION = "description";
     /** A statement property read as the configured value of one model field. */
     public static final String PROPERTY_VALUE = "property-value";
+    public static final String COLLECTION_HOLDINGS = CollectionHoldingsPopulation.ID;
     public static final String ADDITIONAL_PROPERTY = "additionalProperty";
     public static final String ADDITIONAL_DIRECTION = "additionalDirection";
     public static final String ADDITIONAL_ABSENT_PROPERTY = "additionalAbsentProperty";
@@ -101,7 +102,9 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                     var entries = new ArrayList<domain.provenance.Source>();
                     entries.add(identity);
                     o.populationSources().stream()
-                            .filter(record -> CATALOGUE_SOURCE.equals(record.provenance()))
+                            .filter(record -> CATALOGUE_SOURCE.equals(record.provenance())
+                                    || CollectionHoldingsPopulation.ID.equals(record.provenance())
+                                    || record.citedPassage() != null)
                             .map(domain.provenance.InstanceSources::population).forEach(entries::add);
                     return List.copyOf(entries);
                 }
@@ -207,6 +210,8 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             new SourceReferenceSchema(ID, SourceReferenceSchema.Kind.PROPERTY, false));
 
     private final List<DatasourceOperation> operations = List.of(
+            new CollectionHoldingsPopulation(),
+            new RankedCollectionPopulation(),
             offering(IDENTIFIER, "Wikidata id (QID)", BindingScope.CLASS_IDENTITY,
                     new SourceValueSchema(SourceValueKind.ENTITY_REFERENCE, false, ID),
                     List.of()),

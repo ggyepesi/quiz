@@ -68,7 +68,7 @@ class PaintingModelTest {
             for (String id : excluded) assertTrue(query.contains("wd:" + id), query);
         }
         assertEquals(FieldSourceMapping.RANK_BY_SITELINKS, painter.instanceMapping().rankBy());
-        assertEquals(5000, painter.instanceMapping().limit());
+        assertEquals(8000, painter.instanceMapping().limit());
         var rank = field(model, "Painter", "sitelinkCount");
         assertEquals(domain.datasource.schema.FieldType.NUMBER, rank.type());
         assertEquals(FieldCardinality.SINGLE, rank.cardinality());
@@ -81,6 +81,31 @@ class PaintingModelTest {
         earlierModel.findClass("Painter").fields().removeIf(PopulationRankField::isRank);
         assertEquals(DomainSave.signature(earlierModel), DomainSave.signature(model));
         assertTrue(painter.seedQids().isEmpty());
+    }
+
+    @Test void paintingHasNoFixedPainterRosterAndCanSaveCollectionAdmission(@TempDir File directory) throws Exception {
+        var model = load();
+        var painter = model.findClass("Painter");
+        assertTrue(ClassSourceBindings.additionalPopulationSources(painter).isEmpty());
+
+        var admission = new domain.datasource.api.SourceRecipe("wikidata", "collection-holdings", Map.of(
+                "collections", "Q252071 Q1338832", "minimumCollections", "1"));
+        ClassSourceBindings.populationAdmission(painter, admission);
+        var tempStorage = DomainStorage.in(directory);
+        for (String dependency : List.of("Person", "Countries")) {
+            var target = tempStorage.modelFile(dependency).toPath();
+            Files.createDirectories(target.getParent());
+            Files.copy(STORAGE.modelFile(dependency).toPath(), target);
+        }
+        var file = tempStorage.modelFile("Painting");
+        Files.createDirectories(file.toPath().getParent());
+        var store = new GeneratedProjectModelStore();
+        store.save(model, file);
+        var reopened = store.load(file);
+        assertEquals(admission, ClassSourceBindings.populationAdmission(reopened.findClass("Painter")));
+        var plan = ModelSourceExecutionPlan.compileStored(reopened, domain.datasource.Datasources.standard());
+        var target = domain.datasource.api.SourceBindingTarget.populationAdmission("Painter");
+        assertEquals(admission, plan.step(target).recipe());
     }
 
     @Test void aCleanPaintingBuildPlansToGenerateAndSaveTheProject(@TempDir File directory) throws Exception {
@@ -100,13 +125,13 @@ class PaintingModelTest {
         assertEquals(Set.of("Q3305213"), works.mapping().allowedTypeQids());
         assertTrue(works.mapping().requireSitelink());
         var bands = List.of(new ParentRankLimit(100, 30), new ParentRankLimit(500, 25),
-                new ParentRankLimit(5000, 20));
+                new ParentRankLimit(8000, 20));
         assertEquals(bands, works.mapping().parentRankLimits());
         assertEquals(30, ParentRankLimit.limitAt(bands, 100));
         assertEquals(25, ParentRankLimit.limitAt(bands, 101));
         assertEquals(25, ParentRankLimit.limitAt(bands, 500));
         assertEquals(20, ParentRankLimit.limitAt(bands, 501));
-        assertEquals(20, ParentRankLimit.limitAt(bands, 5000));
+        assertEquals(20, ParentRankLimit.limitAt(bands, 8000));
 
         for (var root : List.of(RuleTreeCompiler.compileProject(model),
                 RuleTreeCompiler.compileProject(ProjectModelCompiler.compile(model)))) {
@@ -114,7 +139,7 @@ class PaintingModelTest {
                     .findFirst().orElseThrow().childNode();
             assertTrue(child.requireSitelink());
             assertTrue(root.rankBySitelinks());
-            assertEquals(5000, root.limit());
+            assertEquals(8000, root.limit());
             assertEquals(bands, child.parentRankLimits());
             assertEquals(30, child.limit());
             String query = RuleNodeQueryBuilder.rankedRelatedCandidatesBatch(

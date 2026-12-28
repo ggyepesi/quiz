@@ -183,6 +183,18 @@ public final class ClassSourceBindings {
         return binding(clazz, SourceBindingSlot.ARTICLE_CORRESPONDENCE);
     }
 
+    public static SourceRecipe populationAdmission(GeneratedClassModel clazz) {
+        var binding = binding(clazz, SourceBindingSlot.POPULATION_ADMISSION);
+        return binding == null ? null : binding.recipe();
+    }
+
+    public static void populationAdmission(GeneratedClassModel clazz, SourceRecipe recipe) {
+        remove(clazz, SourceBindingSlot.POPULATION_ADMISSION);
+        if (recipe != null) {
+            clazz.sourceBindings().add(new SourceBinding(SourceBindingTarget.populationAdmission(clazz.className()), recipe));
+        }
+    }
+
     public static List<SourceRecipe> additionalPopulationSources(GeneratedClassModel clazz) {
         return clazz.sourceBindings().stream()
                 .filter(binding -> binding.target().slot() == SourceBindingSlot.ADDITIONAL_CLASS_POPULATION)
@@ -194,6 +206,25 @@ public final class ClassSourceBindings {
         var target = SourceBindingTarget.additionalClassPopulation(clazz.className());
         recipes.stream().distinct().map(recipe -> new SourceBinding(target, recipe))
                 .forEach(clazz.sourceBindings()::add);
+    }
+
+    public static boolean canChooseAlternativePopulation(SourceRecipe recipe) {
+        return PopulationSourceBindings.ownsPopulation(recipe);
+    }
+
+    public static int rankedPopulationLimit(GeneratedProjectModel project, GeneratedClassModel owner) {
+        var recipe = alternativePopulationSource(owner);
+        if (recipe == null) return 0;
+        var binding = new SourceBinding(SourceBindingTarget.classPopulation(owner.className()), recipe);
+        try {
+            var operation = ModelSourceExecutionPlan.resolve(project, binding, domain.datasource.Datasources.standard());
+            var acquisition = operation.prepare(binding).configuration(
+                    domain.datasource.api.acquisition.PopulationAcquisition.class);
+            return acquisition == null ? 0 : acquisition.rankedLimit();
+        } catch (IllegalArgumentException invalid) {
+            // The population's own validator reports the invalid recipe.
+            return 0;
+        }
     }
 
     /** A population bound directly to a datasource method instead of a class triple. */

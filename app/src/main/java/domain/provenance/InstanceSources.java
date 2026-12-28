@@ -229,7 +229,8 @@ public final class InstanceSources {
     }
 
     public static Entry population(PopulationSource source) {
-        return new Entry(source.provenance(), source.id(), label(source.label(), source.url()), null);
+        return new Entry(source.provenance(), source.id(), label(source.label(), source.url()), null,
+                source.citedPassage(), List.of(), List.of());
     }
 
     private static Entry entry(Source source) {
@@ -255,21 +256,24 @@ public final class InstanceSources {
         @Hidden private final String id;
         @DisplayField private final LinkedTextSequence caption;
         @Inline @HiddenByDefault private final WikipediaArticle retainedArticle;
+        @objectview.annotations.Label("Cited passage") private final String citedPassage;
         @objectview.annotations.Label("Wikidata statements")
         private final List<WikidataStatementSource> wikidataStatements;
         @objectview.annotations.Label("Wikidata relation route matches")
         private final List<WikidataRelationRouteMatch> wikidataRelationRouteMatches;
 
         private Entry(String kind, String id, LinkedTextSequence caption, WikipediaArticle retainedArticle) {
-            this(kind, id, caption, retainedArticle, List.of(), List.of());
+            this(kind, id, caption, retainedArticle, null, List.of(), List.of());
         }
 
         private Entry(String kind, String id, LinkedTextSequence caption, WikipediaArticle retainedArticle,
+                String citedPassage,
                 List<WikidataStatementSource> statements, List<WikidataRelationRouteMatch> routes) {
             this.kind = kind == null ? "" : kind.strip();
             this.id = id == null ? "" : id.strip();
             this.caption = caption;
             this.retainedArticle = retainedArticle;
+            this.citedPassage = citedPassage;
             this.wikidataStatements = statements;
             this.wikidataRelationRouteMatches = routes;
         }
@@ -364,8 +368,9 @@ public final class InstanceSources {
                         .findFirst().orElse(new Key(WikidataDatasourceProvider.ID, ""));
                 var origin = entries.get(key);
                 entries.put(key, origin == null
-                        ? new Entry(key.provider(), "", InstanceSources.label("Wikidata", null), null, views, routeViews)
-                        : new Entry(origin.kind, origin.id, origin.caption, origin.retainedArticle, views, routeViews));
+                        ? new Entry(key.provider(), "", InstanceSources.label("Wikidata", null), null, null, views, routeViews)
+                        : new Entry(origin.kind, origin.id, origin.caption, origin.retainedArticle, origin.citedPassage,
+                                views, routeViews));
             }
             origins = List.copyOf(current);
             statements = List.copyOf(nextStatements);

@@ -35,6 +35,122 @@ public class WikidataQueryBuilder {
     // Static factory queries (unchanged)
     // ------------------------------------------------------------------
 
+    /** Counts distinct works per named creator and selected collection. */
+    public static String creatorsInCollections(Collection<String> collections, Collection<String> workTypes,
+            String creatorProperty, String collectionProperty) {
+        return collectionWorks(collections, workTypes, creatorProperty, collectionProperty)
+                .select("collection", "creator").countDistinct("work", "works")
+                .groupByNonAggregateSelects()
+                .build();
+    }
+
+    /** Preserves work identity so a work held in multiple collections counts only once per creator. */
+    public static String collectionWorkIdentities(Collection<String> collections, Collection<String> workTypes,
+            String creatorProperty, String collectionProperty) {
+        return collectionWorks(collections, workTypes, creatorProperty, collectionProperty)
+                .select("collection", "creator", "work").build();
+    }
+
+    private static WikidataQueryBuilder collectionWorks(Collection<String> collections, Collection<String> workTypes,
+            String creatorProperty, String collectionProperty) {
+        return new WikidataQueryBuilder()
+                .rawWhere("hint:Query hint:optimizer \"None\" .")
+                .valuesQids("collection", collections)
+                .triple("?work", "wdt:" + cleanPid(collectionProperty), "?collection")
+                .valuesQids("workType", workTypes)
+                .triple("?work", "wdt:P31", "?workType")
+                .triple("?work", "wdt:" + cleanPid(creatorProperty), "?creator")
+                .rawWhere("FILTER(STRSTARTS(STR(?creator), \"http://www.wikidata.org/entity/Q\"))");
+    }
+
+    /** Reads the eligible creator universe and its sitelink counts, without imposing a sitelink minimum. */
+    public static String creatorSitelinks(String memberProperty, Collection<String> memberValues,
+            Collection<String> memberTypes, Collection<String> exclusions) {
+        var query = new WikidataQueryBuilder().select("creator", "sitelinks")
+                .valuesQids("memberValue", memberValues)
+                .truthy("?creator", memberProperty, "?memberValue");
+        if (!memberTypes.isEmpty()) {
+            query.valuesQids("memberType", memberTypes).truthy("?creator", "P31", "?memberType");
+        }
+        if (!exclusions.isEmpty()) {
+            query.rawWhere("MINUS { VALUES ?creator { " + wdList(exclusions) + " } }");
+        }
+        return query.optional("?creator wikibase:sitelinks ?sitelinks .").build();
+    }
+
+    /** Finds named holdings from works of the requested types. */
+    public static String collectionsByWorkCount(Collection<String> workTypes, String collectionProperty, int limit) {
+        return new WikidataQueryBuilder().select("collection").countDistinct("work", "works")
+                .valuesQids("workType", workTypes)
+                .truthy("?work", "P31", "?workType")
+                .truthy("?work", collectionProperty, "?collection")
+                .rawWhere("FILTER(STRSTARTS(STR(?collection), \"http://www.wikidata.org/entity/Q\"))")
+                .groupByNonAggregateSelects()
+                .orderByRaw("DESC(?works) STR(?collection)")
+                .limit(limit).build();
+    }
+
+    /** Wikibase's outbound statement count for an already bounded set of candidates. */
+    public static String statementCounts(Collection<String> items) {
+        return new WikidataQueryBuilder().select("item", "statements")
+                .valuesQids("item", items)
+                .triple("?item", "wikibase:statements", "?statements")
+                .build();
+    }
+
+    /** One bounded name vocabulary for reviewing entity mentions in a cited text. */
+    public static String namesOfDirectInstances(Collection<String> types, int rowLimit) {
+        return new WikidataQueryBuilder().select("item", "label", "alias", "description")
+                .valuesQids("type", types)
+                .truthy("?item", "P31", "?type")
+                .triple("?item", "rdfs:label", "?label")
+                .rawWhere(LabelService.labelFilter("label", null))
+                .optional("?item skos:altLabel ?alias . " + LabelService.labelFilter("alias", null))
+                .optional("?item schema:description ?description . FILTER(LANG(?description) = \"en\")")
+                .limit(rowLimit)
+                .build();
+    }
+
+    /** Named people connected to any candidate group by an explicit membership statement. */
+    public static String groupMemberNames(Collection<String> groups, int rowLimit) {
+        return new WikidataQueryBuilder().select("group", "person", "property", "label", "alias")
+                // Start from the selected groups before joining to the much larger human and label indexes.
+                .rawWhere("hint:Query hint:optimizer \"None\" .")
+                .valuesQids("group", groups)
+                .rawWhere("""
+                        { ?person wdt:P463 ?group . BIND("P463" AS ?property) }
+                        UNION
+                        { ?group wdt:P527 ?person . BIND("P527" AS ?property) }
+                        """)
+                .truthy("?person", "P31", "wd:Q5")
+                .triple("?person", "rdfs:label", "?label")
+                .rawWhere(LabelService.labelFilter("label", null))
+                .optional("?person skos:altLabel ?alias . " + LabelService.labelFilter("alias", null))
+                .limit(rowLimit)
+                .build();
+    }
+
+    /** Exact label or alias matches of people named in a cited list. */
+    public static String peopleNamed(Collection<String> names, int rowLimit) {
+        var terms = new StringJoiner(" ");
+        names.forEach(name -> {
+            String literal = "\"" + sparqlString(name) + "\"";
+            for (String language : LabelService.language(null).split(",")) {
+                terms.add(literal + "@" + language.trim());
+            }
+        });
+        return new WikidataQueryBuilder().select("museumName", "person", "label", "description")
+                .rawWhere("hint:Query hint:optimizer \"None\" .")
+                .rawWhere("VALUES ?museumName { " + terms + " }")
+                .triple("?person", "(rdfs:label|skos:altLabel)", "?museumName")
+                .truthy("?person", "P31", "wd:Q5")
+                .optional("?person rdfs:label ?label . " + LabelService.labelFilter("label", null))
+                .optional("?person schema:description ?description . "
+                        + "FILTER(LANG(?description) = \"" + LabelService.searchLanguage(null) + "\")")
+                .limit(rowLimit)
+                .build();
+    }
+
     public static String entitySearch(String text, int limit) {
         String escaped = sparqlString(text);
         return """

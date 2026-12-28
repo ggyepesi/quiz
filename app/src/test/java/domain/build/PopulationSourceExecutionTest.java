@@ -1,5 +1,10 @@
 package domain.build;
 
+import dataset.DomainStorage;
+import domain.config.ModelSourceExecutionPlan;
+import domain.curation.ManualCuration;
+import domain.curation.ReviewedAdmission;
+import domain.curation.ValueSource;
 import domain.datasource.Datasources;
 import domain.datasource.EntityRef;
 import domain.datasource.api.BindingScope;
@@ -17,6 +22,11 @@ import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.api.SourceRecipe;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import domain.membership.CorroboratedMembership.Identity;
+import wikidata.WikidataBinding;
+import wikidata.WikidataSparqlClient;
+import wikidata.query.core.WikidataAccess;
 import domain.config.RuleDirection;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
@@ -24,14 +34,98 @@ import domain.config.PopulationSelection;
 import domain.config.SubclassCondition;
 import domain.compile.rule.RuleNode;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PopulationSourceExecutionTest {
+
+    @Test void classPreviewDoesNotQueryPrimaryAfterEmptyOrFailedAdmission() throws Exception {
+        var project = new GeneratedProjectModel();
+        var example = project.getOrCreateClass("Example");
+        example.membership(domain.config.EntityBound.relation("P106", List.of("Q1028181"), false));
+        example.instanceMapping().rankBy(domain.config.FieldSourceMapping.RANK_BY_SITELINKS);
+        project.rootClass(example);
+        domain.config.ClassSourceBindings.populationAdmission(example, new SourceRecipe("wikidata",
+                "collection-holdings", Map.of("collections", "Q811 Q812", "minimumCollections", "1")));
+        for (boolean unavailable : List.of(false, true)) {
+            try (var client = new wikidata.WikidataSparqlClient("test") {
+                @Override public List<wikidata.WikidataBinding> query(String sparql) throws Exception {
+                    assertTrue(sparql.contains("COUNT(DISTINCT ?work)"), sparql);
+                    if (unavailable) throw new java.net.http.HttpTimeoutException("collection unavailable");
+                    return List.of();
+                }
+            }) {
+                var preview = new GenerationPipeline().fullRun(project.copy(), 1, client, null);
+                try {
+                    assertEquals(List.of(), preview.dynamicObjects());
+                    assertEquals(!unavailable, preview.quality().complete());
+                } finally {
+                    preview.runtime().close();
+                }
+            }
+        }
+    }
+
+    @Test void rankedPreviewReadsOnlyTheRequestedProjectsReviewedAdmissions(@TempDir Path directory)
+            throws Exception {
+        var project = new GeneratedProjectModel();
+        project.name("Ranked example");
+        var type = project.getOrCreateClass("Example");
+        project.rootClass(type);
+        type.populationSource(new SourceRecipe("wikidata", "collection-works-and-sitelinks", Map.of(
+                "collectionSource", "Use selected collections", "collections", "Q819",
+                "memberProperty", "P31", "memberValues", "Q5", "limit", "1")));
+        var withApproval = DomainStorage.in(directory.resolve("approved").toFile());
+        var withoutApproval = DomainStorage.in(directory.resolve("unreviewed").toFile());
+        var citation = new ValueSource("cited-web-record", "example-list", null, "Named example",
+                null, "https://example.org/list", List.of());
+        ManualCuration.forSnapshot(withApproval.snapshotFile(project.name()))
+                .saveReviewedAdmission(new ReviewedAdmission(null, new Identity(type.declarationId(), "Q2"), citation));
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(project, Datasources.standard());
+        var pending = PopulationSourceExecution.resolve(project, type, plan);
+
+        var missingStorage = assertThrows(IllegalArgumentException.class,
+                () -> pending.acquire(new work.QueryContext(), null, project, type, null));
+        assertEquals("Project storage is required to read reviewed admissions for Example.", missingStorage.getMessage());
+        try (var client = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String query) {
+                return query.contains("wikibase:sitelinks")
+                        ? List.of(new WikidataBinding(Map.of("creator", "Q1", "sitelinks", "80")))
+                        : List.of();
+            }
+        }) {
+            var context = WikidataAccess.of(client, null).bind();
+            var approved = pending.acquire(context, null, project, type, withApproval);
+            assertEquals(List.of("Q2"), approved.qids());
+            assertEquals("https://example.org/list",
+                    approved.sources().get(EntityRef.wikidata("Q2")).getFirst().url());
+            var unreviewed = pending.acquire(context, null, project, type, withoutApproval);
+            assertEquals(List.of("Q1"), unreviewed.qids());
+            assertTrue(unreviewed.sources().isEmpty());
+        }
+    }
+
+    @Test void anEmptyAdmissionNeverBecomesAnUnrestrictedPrimaryPopulation() {
+        var root = new RuleNode("Example", "value");
+        root.sourceQid("Q5");
+        root.addIncludedQid("Q20");
+        var empty = new PopulationSourceExecution.Admission(
+                new domain.datasource.api.acquisition.AcquiredPopulation(List.of(), List.of()));
+        var differentIds = new PopulationSourceExecution.Admission(
+                new domain.datasource.api.acquisition.AcquiredPopulation(
+                        List.of(domain.datasource.EntityRef.wikidata("Q21")), List.of()));
+        assertFalse(empty.restrict(root));
+        assertFalse(differentIds.restrict(root));
+        assertTrue(new PopulationSourceExecution.Admission(null).restrict(root));
+        assertEquals(Set.of("Q20"), root.includedQids());
+    }
 
     @Test void aSelfAcquiredPopulationBecomesTheExactOrdinaryRootSet() throws Exception {
         AcquiringClassPopulationOperation operation = new AcquiringClassPopulationOperation() {

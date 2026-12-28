@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * What a run was asked to do — the whole of it, before anything runs.
@@ -39,7 +40,14 @@ public record PipelineRequest(
         Acquisition acquisition,
         PipelineLimits limits,
         Output output,
-        Map<String, List<String>> supplementalPopulations) {
+        Map<String, List<String>> supplementalPopulations,
+        Optional<Map<String, List<String>>> capturedReviewedAdmissions) {
+
+    public PipelineRequest(GeneratedProjectModel model, PipelineInput input, PipelineScope scope,
+            Acquisition acquisition, PipelineLimits limits, Output output,
+            Map<String, List<String>> supplementalPopulations) {
+        this(model, input, scope, acquisition, limits, output, supplementalPopulations, Optional.empty());
+    }
 
     /**
      * Whether external facts may be requested.
@@ -73,19 +81,10 @@ public record PipelineRequest(
         }
         limits = limits == null ? PipelineLimits.asConfigured() : limits;
         output = output == null ? Output.PREVIEW : output;
-        Map<String, List<String>> additions = new LinkedHashMap<>();
-        if (supplementalPopulations != null) {
-            supplementalPopulations.forEach((className, qids) -> {
-                String name = className == null ? "" : className.trim();
-                if (name.isBlank()) return;
-                LinkedHashSet<String> distinct = new LinkedHashSet<>();
-                if (qids != null) qids.stream().filter(java.util.Objects::nonNull)
-                        .map(String::trim).filter(value -> !value.isBlank())
-                        .forEach(distinct::add);
-                if (!distinct.isEmpty()) additions.put(name, List.copyOf(distinct));
-            });
-        }
-        supplementalPopulations = Map.copyOf(additions);
+        supplementalPopulations = normalizeIdentities(supplementalPopulations);
+        capturedReviewedAdmissions = java.util.Objects.requireNonNull(capturedReviewedAdmissions,
+                "The run must say whether reviewed admissions have already been captured")
+                .map(PipelineRequest::normalizeIdentities);
         // An empty graph and no permission to fill it can produce nothing at all. Every
         // other combination is a run that does something; this one is a request that
         // cannot be answered, and refusing it here beats explaining it later.
@@ -97,6 +96,22 @@ public record PipelineRequest(
             throw new IllegalArgumentException(
                     "A run starting from nothing has no existing population to scope to");
         }
+    }
+
+    private static Map<String, List<String>> normalizeIdentities(Map<String, List<String>> identities) {
+        Map<String, List<String>> additions = new LinkedHashMap<>();
+        if (identities != null) {
+            identities.forEach((className, qids) -> {
+                String name = className == null ? "" : className.trim();
+                if (name.isBlank()) return;
+                LinkedHashSet<String> distinct = new LinkedHashSet<>();
+                if (qids != null) qids.stream().filter(java.util.Objects::nonNull)
+                        .map(String::trim).filter(value -> !value.isBlank())
+                        .forEach(distinct::add);
+                if (!distinct.isEmpty()) additions.put(name, List.copyOf(distinct));
+            });
+        }
+        return Map.copyOf(additions);
     }
 
     public static PipelineRequest generateDomain(GeneratedProjectModel model) {
@@ -111,6 +126,14 @@ public record PipelineRequest(
         return new PipelineRequest(model, PipelineInput.empty(), PipelineScope.wholeDomain(),
                 Acquisition.ALL_REQUIRED, PipelineLimits.asConfigured(),
                 Output.REPLACEMENT_CANDIDATE, supplementalPopulations);
+    }
+
+    /** A Build supplies the reviewed admissions captured in its plan, including an empty set. */
+    public static PipelineRequest generateDomain(GeneratedProjectModel model,
+            Map<String, List<String>> supplementalPopulations, Map<String, List<String>> reviewedAdmissions) {
+        return new PipelineRequest(model, PipelineInput.empty(), PipelineScope.wholeDomain(),
+                Acquisition.ALL_REQUIRED, PipelineLimits.asConfigured(), Output.REPLACEMENT_CANDIDATE,
+                supplementalPopulations, Optional.of(reviewedAdmissions));
     }
 
     /** Acquire named members without reading any configured population sources. */
@@ -166,7 +189,7 @@ public record PipelineRequest(
     /** The same settled request over the compiler's normalized model snapshot. */
     public PipelineRequest withModel(GeneratedProjectModel snapshot) {
         return new PipelineRequest(snapshot, input, scope, acquisition, limits, output,
-                supplementalPopulations);
+                supplementalPopulations, capturedReviewedAdmissions);
     }
 
     @Override public String toString() {

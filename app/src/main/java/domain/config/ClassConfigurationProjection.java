@@ -88,7 +88,7 @@ public final class ClassConfigurationProjection {
 
     private static String bindingSection(SourceBindingSlot slot) {
         return switch (slot) {
-            case CLASS_POPULATION -> PRODUCTION;
+            case CLASS_POPULATION, POPULATION_ADMISSION -> PRODUCTION;
             case CLASS_IDENTITY -> IDENTITY;
             case CLASS_LABEL, CLASS_ALIASES -> DISPLAY_NAME;
             case ARTICLE_CORRESPONDENCE -> SOURCE_LINKS;

@@ -3,6 +3,7 @@ package domain.runtime;
 import domain.datasource.http.SharedHttpTransport;
 import domain.datasource.api.acquisition.PopulationSource;
 import domain.datasource.wikidata.CatalogueReferenceFallback;
+import domain.datasource.api.acquisition.PopulationAcquisition;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 
 import wikidata.WikidataIds;
@@ -249,9 +250,10 @@ public class RuleTreeExtractor {
         System.out.println("Inlined fields: " + inlinedFields.size());
         List<WikidataDynamicObject> roots;
 
-        List<RuleIncludedField> membershipTargets = needsRankedParents(rootNode)
-                ? List.of() : membershipFields(rootNode, !inlinedFields.isEmpty());
-        if (!inlinedFields.isEmpty() || !membershipTargets.isEmpty() || needsRankedParents(rootNode)) {
+        List<RuleIncludedField> membershipTargets = needsRankedParents(rootNode) || rankedCandidatePopulation(rootNode)
+                || rootNode.orderedExplicitPopulation() ? List.of() : membershipFields(rootNode, !inlinedFields.isEmpty());
+        if (!inlinedFields.isEmpty() || !membershipTargets.isEmpty() || needsRankedParents(rootNode)
+                || rankedCandidatePopulation(rootNode) || rootNode.orderedExplicitPopulation()) {
             // Stage 1 – Membership backbone.
             //
             // Logical operation:
@@ -417,11 +419,25 @@ public class RuleTreeExtractor {
         // an equivalent target field from the backbone itself.
         boolean largeMembership = !needsRankedParents(rootNode)
                 && rootNode.additionalSourceQids().size() > membershipTargetBatchSize;
-        List<RuleIncludedField> membershipTargets = needsRankedParents(rootNode)
-                ? List.of() : membershipFields(rootNode, !inlinedFields.isEmpty());
-        boolean useBackbone = !inlinedFields.isEmpty() || !membershipTargets.isEmpty() || needsRankedParents(rootNode);
+        List<RuleIncludedField> membershipTargets = needsRankedParents(rootNode) || rankedCandidatePopulation(rootNode)
+                || rootNode.orderedExplicitPopulation() ? List.of() : membershipFields(rootNode, !inlinedFields.isEmpty());
+        boolean useBackbone = !inlinedFields.isEmpty() || !membershipTargets.isEmpty()
+                || needsRankedParents(rootNode) || rankedCandidatePopulation(rootNode)
+                || rootNode.orderedExplicitPopulation();
 
-        if (useBackbone && largeMembership) {
+        if (rootNode.orderedExplicitPopulation()) {
+            var candidates = List.copyOf(rootNode.includedQids());
+            if (!candidates.isEmpty()) {
+                queries.add("# Load " + candidates.size() + " selected members in rank order, in QID batches. First batch:\n"
+                        + explicitMemberQuery(rootNode, candidates.subList(0, Math.min(memberFieldBatchSize, candidates.size()))));
+            }
+        } else if (rankedCandidatePopulation(rootNode)) {
+            var candidates = List.copyOf(rootNode.includedQids());
+            int previewCount = Math.min(candidates.size(), memberFieldBatchSize);
+            queries.add("# Rank " + candidates.size() + " candidates in QID batches, "
+                    + "then apply the limit to the merged ranking. First batch:\n"
+                    + RuleNodeQueryBuilder.rankedPopulationCandidates(rootNode, candidates.subList(0, previewCount)));
+        } else if (useBackbone && largeMembership) {
             // Stage 1 – show the actual physical membership queries that load()
             // executes. Previewing the original node would misleadingly display one
             // large VALUES query even though runBackbone() partitions the roots.
@@ -683,6 +699,12 @@ public class RuleTreeExtractor {
         // from an object another class run already put in the shared pool.
         Set<String> pooledBefore = registry.qids();
 
+        if (rootNode.orderedExplicitPopulation()) {
+            return new MembershipBackbone(runOrderedMembers(rootNode, progress), new LinkedHashMap<>());
+        }
+        if (rankedCandidatePopulation(rootNode)) {
+            return new MembershipBackbone(runRankedCandidates(rootNode, progress), new LinkedHashMap<>());
+        }
         if (needsRankedParents(rootNode) && !explicitMembers(rootNode)) {
             return new MembershipBackbone(runBandedBackbone(rootNode, pooledBefore, progress), new LinkedHashMap<>());
         }
@@ -1490,6 +1512,76 @@ public class RuleTreeExtractor {
         }
     }
 
+    private static String explicitMemberQuery(RuleNode root, List<String> ids) {
+        RuleNode batch = root.backboneCopy(Integer.MAX_VALUE);
+        batch.includedQids().clear();
+        ids.forEach(batch::addIncludedQid);
+        return RuleNodeQueryBuilder.valuesQuery(batch);
+    }
+
+    private List<WikidataDynamicObject> runOrderedMembers(RuleNode root, GenerationLog progress) throws Exception {
+        var ids = List.copyOf(root.includedQids());
+        List<batch.WorkUnit<List<WikidataBinding>>> units = new ArrayList<>();
+        for (int first = 0; first < ids.size(); first += memberFieldBatchSize) {
+            var candidates = ids.subList(first, Math.min(first + memberFieldBatchSize, ids.size()));
+            units.add(new MemberBatchQueryUnit("wikidata.orderedPopulation", "Load selected " + root.name()
+                    + " members", candidates, qids -> explicitMemberQuery(root, qids), client, Map.of()));
+        }
+        var members = new LinkedHashMap<String, WikidataDynamicObject>();
+        try (GenerationLog.Group group = progress.group("Load " + ids.size() + " selected "
+                + root.name() + " members in " + units.size() + " batches")) {
+            var failed = executor(group, relatedLookupConcurrency()).runBestEffort(units, (descriptor, rows) ->
+                    mapValueRows(root, rows).forEach(member -> members.putIfAbsent(member.qid(), member)));
+            if (!failed.isEmpty()) throw new PopulationAcquisition.Incomplete(
+                    "Could not load " + root.name() + " after " + failed.size() + " incomplete member batches.");
+        } catch (batch.BatchExecutor.BatchFailedException failed) {
+            throw new PopulationAcquisition.Incomplete(failed.getMessage(), failed);
+        }
+        var missing = ids.stream().filter(qid -> !members.containsKey(qid)).toList();
+        if (!missing.isEmpty()) throw new PopulationAcquisition.Incomplete("Wikidata omitted " + missing.size()
+                + " selected " + root.name() + " members, including " + String.join(", ", missing.stream().limit(5).toList()) + ".");
+        return ids.stream().map(members::get).toList();
+    }
+
+    private static boolean rankedCandidatePopulation(RuleNode root) {
+        return root.rankBySitelinks() && !root.includedQids().isEmpty()
+                && (!root.allSourceQids().isEmpty() || root.hasQualifiedMembership());
+    }
+
+    private List<WikidataDynamicObject> runRankedCandidates(RuleNode root, GenerationLog progress) throws Exception {
+        var ids = List.copyOf(root.includedQids());
+        List<batch.WorkUnit<List<WikidataBinding>>> units = new ArrayList<>();
+        for (int first = 0; first < ids.size(); first += memberFieldBatchSize) {
+            var candidates = ids.subList(first, Math.min(first + memberFieldBatchSize, ids.size()));
+            units.add(new MemberBatchQueryUnit("wikidata.rankPopulationCandidates", "Rank " + root.name()
+                    + " candidates", candidates, qids -> RuleNodeQueryBuilder.rankedPopulationCandidates(root, qids),
+                    client, Map.of()));
+        }
+        var rowsByQid = new LinkedHashMap<String, List<WikidataBinding>>();
+        try (GenerationLog.Group group = progress.group("Rank " + ids.size() + " " + root.name()
+                + " candidates in " + units.size() + " batches before applying the limit of " + root.limit())) {
+            var failed = executor(group, relatedLookupConcurrency()).runBestEffort(units, (descriptor, rows) -> {
+                for (var row : rows) {
+                    var qid = row.qid("value");
+                    if (WikidataIds.isQid(qid)) rowsByQid.computeIfAbsent(qid, ignored -> new ArrayList<>()).add(row);
+                }
+            });
+            if (!failed.isEmpty()) throw new PopulationAcquisition.Incomplete(
+                    "Could not rank " + root.name() + " after " + failed.size() + " incomplete candidate batches.");
+        } catch (batch.BatchExecutor.BatchFailedException failed) {
+            throw new PopulationAcquisition.Incomplete(failed.getMessage(), failed);
+        }
+        var rank = Comparator.<String>comparingLong(qid -> populationSitelinks(rowsByQid.get(qid).getFirst()));
+        if (root.rankDescending()) rank = rank.reversed();
+        var ordered = rowsByQid.keySet().stream().sorted(rank.thenComparing(Comparator.naturalOrder()))
+                .limit(root.limit()).flatMap(qid -> rowsByQid.get(qid).stream()).toList();
+        return mapValueRows(root, ordered);
+    }
+
+    private static long populationSitelinks(WikidataBinding row) {
+        return Long.parseLong(row.value("sitelinkCount"));
+    }
+
     private static boolean needsRankedParents(RuleNode parent) {
         return parent.edges().stream().anyMatch(edge -> !edge.childNode().parentRankLimits().isEmpty());
     }
@@ -1506,7 +1598,7 @@ public class RuleTreeExtractor {
             GenerationLog progress) throws Exception {
         RuleNode child = edge.childNode();
         boolean rankedBatch = !child.parentRankLimits().isEmpty();
-        boolean additionalMembers = rankedBatch && explicitMembers(parentNode);
+        boolean additionalMembers = rankedBatch && explicitMembers(parentNode) && !parentNode.orderedExplicitPopulation();
         Map<String, String> parents = new LinkedHashMap<>();
         for (WikidataDynamicObject parent : parentObjects) {
             if (parent != null && WikidataIds.isQid(parent.qid()) && edge.readsSubject(parent.qid())
@@ -1542,8 +1634,9 @@ public class RuleTreeExtractor {
     private EdgeResult loadRankedEdgeBatches(RuleEdge edge, RuleNode parentNode,
             Map<String, String> parents, List<WikidataDynamicObject> rankedParents,
             GenerationLog.Group progress) throws Exception {
-        boolean additionalMembers = explicitMembers(parentNode);
-        if (!additionalMembers && (!parentNode.rankBySitelinks() || !parentNode.rankDescending())) {
+        boolean additionalMembers = explicitMembers(parentNode) && !parentNode.orderedExplicitPopulation();
+        if (!additionalMembers && !parentNode.orderedExplicitPopulation()
+                && (!parentNode.rankBySitelinks() || !parentNode.rankDescending())) {
             throw new IllegalArgumentException("Limits by parent rank need parents ranked by descending sitelinks.");
         }
         RuleNode child = edge.childNode();

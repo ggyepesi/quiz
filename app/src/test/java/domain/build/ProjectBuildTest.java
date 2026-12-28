@@ -42,6 +42,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -347,6 +348,159 @@ class ProjectBuildTest {
         assertEquals("Source label of Q2", saved.objects().stream()
                 .filter(object -> "Q2".equals(object.qid())).findFirst().orElseThrow().getDisplayName(),
                 "the saved record contains the acquired label, not a curation placeholder");
+    }
+
+    /**
+     * A museum roster names a painter outside the model: no group card carries that
+     * evidence. Accepting the painter used to add the card to the snapshot only, so the
+     * next Build dropped it. A reviewed admission from the cited page is acquired by every
+     * Build and its card keeps the cited passage.
+     */
+    @Test void theReviewedPainterUsesOneRankedPlaceAndKeepsBothPassagesFromTheSamePage() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Reviewed painters");
+        var painter = new GeneratedClassModel("Painter");
+        model.rootClass(painter);
+        painter.populationSource(new domain.datasource.api.SourceRecipe("wikidata",
+                "collection-works-and-sitelinks", Map.of(
+                        "collectionSource", "Rank collections by work count", "maximumCollections", "1",
+                        "memberProperty", "P106", "memberValues", "Q1028181", "limit", "2")));
+        model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""),
+                new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        String page = "https://museum.example/the-eight";
+        String passage = "The Eight (Róbert Berény, Béla Czóbel and others) exhibited together.";
+        String secondPassage = "The members of The Eight (Róbert Berény and colleagues) held a third exhibition.";
+        var document = new domain.datasource.evidence.SourceDocument("cited-web-record", "", "The Eight · Museum",
+                page, "", domain.datasource.evidence.ContentDigest.sha256(passage + secondPassage), "2026-12-28T00:00:00Z");
+        var fragment = domain.datasource.evidence.EvidenceFragment.positioned(document, "Text block 1", 0, passage);
+        var secondFragment = domain.datasource.evidence.EvidenceFragment.positioned(
+                document, "Text block 2", 0, secondPassage);
+        var claim = new domain.datasource.evidence.ExtractedClaim(domain.datasource.EntityRef.wikidata("Q9"),
+                "named member", "Róbert Berény", null, List.of(fragment), "museum roster review", "1", "", 1.0, List.of());
+        var secondClaim = new domain.datasource.evidence.ExtractedClaim(domain.datasource.EntityRef.wikidata("Q9"),
+                "named member", "Róbert Berény", null, List.of(secondFragment), "museum roster review", "1", "", 1.0, List.of());
+        var member = new Identity(painter.declarationId(), "Q2");
+        var admission = new ReviewedAdmission(null, member,
+                new ValueSource("cited-web-record", page + "#Text block 1:0", null, "Membership of The Eight", null, page,
+                        List.of(claim)));
+        var secondAdmission = new ReviewedAdmission(null, member,
+                new ValueSource("cited-web-record", page + "#Text block 2:0", null, "Membership of The Eight", null, page,
+                        List.of(secondClaim)));
+        var curation = ManualCuration.forSnapshot(storage.snapshotFile(model.name()));
+        curation.saveReviewedAdmissionsWithinLimit(painter.declarationId(), 1, List.of(admission, secondAdmission));
+        curation.saveReviewedAdmissionsWithinLimit(painter.declarationId(), 1, List.of(admission, secondAdmission));
+        var tooMany = new ReviewedAdmission(null, new Identity(painter.declarationId(), "Q3"), admission.source());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () ->
+                curation.saveReviewedAdmissionsWithinLimit(painter.declarationId(), 1, List.of(tooMany)));
+        assertEquals(List.of(admission.citation(), secondAdmission.citation()), curation.reviewedAdmissions().stream()
+                .map(ReviewedAdmission::citation).toList(), "repeat acceptance keeps each distinct passage once");
+
+        var plan = ProjectBuild.plan(model, storage);
+        assertEquals(Map.of("Painter", List.of("Q2")), plan.getFirst().reviewedAdmissions());
+        assertTrue(BuildSourcesTest.mappings(BuildSources.of(model, plan)).anyMatch(mapping -> mapping.reviewed() != null
+                && mapping.settings().stream().anyMatch(setting -> setting.caption().equals("Cited by: The Eight · Museum"))));
+
+        assertTrue(BuildSources.of(model, plan).stream().flatMap(source -> source.contributions().stream())
+                .anyMatch(contribution -> contribution.how().contains("2-member population limit")));
+
+        try (var source = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String sparql) {
+                if (sparql.contains("COUNT(DISTINCT ?work)")) {
+                    assertTrue(sparql.contains("?work wdt:P195 ?collection") && sparql.contains("LIMIT 1"), sparql);
+                    return List.of(new WikidataBinding(Map.of("collection", "Q819", "works", "50")));
+                }
+                if (sparql.contains("wikibase:sitelinks")) {
+                    return List.of(new WikidataBinding(Map.of("creator", "Q1", "sitelinks", "80")),
+                            new WikidataBinding(Map.of("creator", "Q4", "sitelinks", "40")));
+                }
+                if (sparql.contains("VALUES ?collection")) {
+                    assertTrue(sparql.contains("VALUES ?collection { wd:Q819 }"), sparql);
+                    return List.of();
+                }
+                assertTrue(sparql.contains("wd:Q1") && sparql.contains("wd:Q2") && !sparql.contains("wd:Q4"), sparql);
+                return List.of("Q2", "Q1").stream().map(id -> new WikidataBinding(Map.of(
+                        "value", "http://www.wikidata.org/entity/" + id, "valueLabel", "Painter " + id))).toList();
+            }
+        }) {
+            var context = WikidataAccess.of(source, null).with(Datasource.DBPEDIA, source).bind();
+            var previewPlan = domain.config.ModelSourceExecutionPlan.synchronizeAndCompile(
+                    model, domain.datasource.Datasources.standard());
+            var preview = PopulationSourceExecution.resolve(model, painter, previewPlan)
+                    .acquire(context, null, model, painter, storage);
+            assertEquals(List.of("Q1", "Q2"), preview.qids());
+            assertEquals(List.of(admission.citation(), secondAdmission.citation()),
+                    preview.sources().get(EntityRef.wikidata("Q2")));
+            assertEquals(List.of("Q1"), preview.sampled(1).qids());
+            var report = ProjectBuild.run(model, storage, context, null);
+            assertEquals(ProjectBuild.State.CURRENT, report.outcome(), report.steps().toString());
+        }
+        var saved = ProjectLoad.project(model, storage, storage.snapshotFile(model.name()));
+        assertEquals(List.of("Q1", "Q2"), saved.objects().stream()
+                .filter(object -> object.directClassNames().contains("Painter"))
+                .map(WikidataDynamicObject::qid).sorted().toList());
+        var berény = saved.objects().stream().filter(object -> "Q2".equals(object.qid())
+                && object.directClassNames().contains("Painter")).findFirst().orElseThrow();
+        var citations = berény.populationSources().stream().filter(value -> page.equals(value.url())).toList();
+        assertEquals(List.of(admission.citation(), secondAdmission.citation()), citations);
+        var unrelated = saved.objects().stream().filter(object -> "Q1".equals(object.qid())).findFirst().orElseThrow();
+        assertTrue(unrelated.populationSources().isEmpty(), "only the cited member keeps the citation");
+
+        var snapshot = storage.snapshotFile(model.name()).toPath();
+        byte[] before = Files.readAllBytes(snapshot);
+        try (var source = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String sparql) throws Exception {
+                assertTrue(sparql.contains("COUNT(DISTINCT ?work)"), sparql);
+                throw new java.net.http.HttpTimeoutException("Collection ranking timed out");
+            }
+        }) {
+            var context = WikidataAccess.of(source, null).with(Datasource.DBPEDIA, source).bind();
+            var report = ProjectBuild.run(model, storage, context, null);
+            assertEquals(ProjectBuild.State.INCOMPLETE, report.outcome(), report.steps().toString());
+            assertTrue(report.steps().toString().contains("Could not rank collections by work count"));
+        }
+        org.junit.jupiter.api.Assertions.assertArrayEquals(before, Files.readAllBytes(snapshot));
+    }
+
+    @Test void additiveGraphResultsDoNotTakeRankedPlacesReservedForReviewedAdmissions() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = additiveProject(false);
+        var position = model.findClass("Position");
+        position.populationSource(new domain.datasource.api.SourceRecipe("wikidata",
+                "collection-works-and-sitelinks", Map.of(
+                        "collectionSource", "Use selected collections", "collections", "Q819",
+                        "memberProperty", "P31", "memberValues", "Q4164871", "limit", "2")));
+        saveAppliedAdditiveResult(model, storage);
+        var sourceCitation = new ValueSource("cited-web-record", "reviewed-list", null, "Named position",
+                null, "https://example.org/positions", List.of());
+        ManualCuration.forSnapshot(storage.snapshotFile(model.name())).saveReviewedAdmission(
+                new ReviewedAdmission(null, new Identity(position.declarationId(), "Q2"), sourceCitation));
+
+        var loadedBatches = new java.util.concurrent.CopyOnWriteArrayList<Set<String>>();
+        try (var source = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String sparql) {
+                if (sparql.contains("wikibase:sitelinks")) {
+                    return List.of(new WikidataBinding(Map.of("creator", "Q4", "sitelinks", "80")),
+                            new WikidataBinding(Map.of("creator", "Q5", "sitelinks", "40")));
+                }
+                if (sparql.contains("VALUES ?collection")) return List.of();
+                assertTrue(sparql.contains("VALUES ?value"), sparql);
+                var ids = List.of("Q1", "Q2", "Q3", "Q4", "Q5").stream()
+                        .filter(id -> sparql.contains("wd:" + id)).toList();
+                loadedBatches.add(Set.copyOf(ids));
+                return ids.stream().map(id -> new WikidataBinding(Map.of(
+                        "value", "http://www.wikidata.org/entity/" + id, "valueLabel", "Position " + id))).toList();
+            }
+        }) {
+            var context = WikidataAccess.of(source, null).with(Datasource.DBPEDIA, source).bind();
+            var report = ProjectBuild.run(model, storage, context, null);
+            assertEquals(ProjectBuild.State.CURRENT, report.outcome(), report.steps().toString());
+        }
+        assertEquals(List.of(Set.of("Q2", "Q4"), Set.of("Q1", "Q3")), loadedBatches);
+        var saved = ProjectLoad.project(model, storage, storage.snapshotFile(model.name()));
+        assertEquals(List.of("Q1", "Q2", "Q3", "Q4"), saved.objects().stream()
+                .filter(object -> object.directClassNames().contains("Position"))
+                .map(WikidataDynamicObject::qid).sorted().toList());
     }
 
     @Test void aReturnedQidInTheWrongClassIsNotAnAcquiredAdmission() {

@@ -9,6 +9,9 @@ import domain.datasource.api.acquisition.PopulationAcquisition;
 import domain.datasource.api.acquisition.PopulationRequest;
 import domain.datasource.api.acquisition.ClassPopulationOperation;
 import wikidata.WikidataIds;
+import dataset.DomainStorage;
+import domain.curation.ManualCuration;
+import domain.curation.ReviewedAdmission;
 import domain.config.RuleDirection;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
@@ -75,6 +78,25 @@ public final class PopulationSourceExecution {
         public boolean importedMaterialized() { return kind == Kind.IMPORTED_MATERIALIZED; }
         public boolean pendingAcquisition() { return kind == Kind.LOCAL_ACQUISITION; }
 
+        public boolean ranked() {
+            if (step == null) return false;
+            var acquisition = step.prepared().configuration(PopulationAcquisition.class);
+            return acquisition != null && acquisition.ranked();
+        }
+
+        /** A preview can materialize a prefix without changing which members qualify. */
+        public Resolution sampled(int limit) {
+            if (!ranked() || limit == PipelineLimits.AS_CONFIGURED || qids.size() <= limit) return this;
+            var members = qids.subList(0, limit);
+            var retained = new LinkedHashMap<EntityRef, List<PopulationSource>>();
+            for (String qid : members) {
+                var identity = EntityRef.wikidata(qid);
+                if (sources.containsKey(identity)) retained.put(identity, sources.get(identity));
+            }
+            return new Resolution(kind, members, selectionNames, step, reason, materializedObjects,
+                    Map.copyOf(retained));
+        }
+
         /** Whether this resolved population still has identities for Wikidata to materialize. */
         public boolean requiresRootQuery() {
             return switch (kind) {
@@ -102,7 +124,11 @@ public final class PopulationSourceExecution {
                         ? root : PopulationSourceExecution.apply(root, step);
                 case LOCAL_ACQUISITION -> throw new IllegalStateException(
                         "Population source must be acquired before it is applied");
-                case LOCAL_ACQUIRED -> PopulationSourceExecution.applyExact(root, qids);
+                case LOCAL_ACQUIRED -> {
+                    PopulationSourceExecution.applyExact(root, qids);
+                    root.orderedExplicitPopulation(ranked());
+                    yield root;
+                }
                 case IMPORTED_POPULATION -> PopulationSourceExecution.applyExact(root, qids);
                 case IMPORTED_MATERIALIZED -> PopulationSourceExecution.applyExact(
                         root, qidsRequiringAcquisition());
@@ -115,13 +141,48 @@ public final class PopulationSourceExecution {
          * Executes a self-acquiring population operation once, then returns the exact
          * identities which the ordinary extraction rule will materialize.
          */
-        public Resolution acquire(
-                work.QueryContext context,
-                domain.runtime.GenerationLog log) throws Exception {
+        public Resolution acquire(work.QueryContext context, domain.runtime.GenerationLog log) throws Exception {
+            return acquire(context, log, List.of());
+        }
+
+        /** Use the reviewed identities captured in the Build plan. */
+        public Resolution acquire(work.QueryContext context, domain.runtime.GenerationLog log,
+                List<String> reviewedIdentities) throws Exception {
+            return acquire(context, log, reviewedIdentities, List.of());
+        }
+
+        /** Read the ranked population's review decisions from the project being previewed. */
+        public Resolution acquire(work.QueryContext context, domain.runtime.GenerationLog log,
+                GeneratedProjectModel project, GeneratedClassModel clazz, DomainStorage storage) throws Exception {
+            if (!pendingAcquisition() || !ranked()) return acquire(context, log);
+            if (storage == null) {
+                throw new IllegalArgumentException("Project storage is required to read reviewed admissions for "
+                        + clazz.className() + ".");
+            }
+            var reviewed = ManualCuration.forSnapshot(storage.snapshotFile(project.name()))
+                    .reviewedAdmissions().stream()
+                    .filter(input -> input.member().declaration().equals(clazz.declarationId())).toList();
+            var identities = reviewed.stream().map(input -> input.member().id()).distinct().toList();
+            return acquire(context, log, identities, reviewed);
+        }
+
+        private Resolution acquire(work.QueryContext context, domain.runtime.GenerationLog log,
+                List<String> reviewedIdentities, List<ReviewedAdmission> reviewed) throws Exception {
             if (!pendingAcquisition()) return this;
+            if (ranked()) {
+                if (context == null) context = new work.QueryContext();
+                context = context.with(PopulationAcquisition.RequiredMembers.class,
+                        new PopulationAcquisition.RequiredMembers(reviewedIdentities));
+            }
             var population = acquirePopulation(step, context, log);
+            var citations = new LinkedHashMap<>(population.sources());
+            for (var input : reviewed) {
+                if (!input.citedOutsideTheModel()) continue;
+                citations.merge(EntityRef.wikidata(input.member().id()), List.of(input.citation()), (first, second) ->
+                        java.util.stream.Stream.concat(first.stream(), second.stream()).distinct().toList());
+            }
             return new Resolution(Kind.LOCAL_ACQUIRED, qidsOf(population), List.of(), step, "",
-                    recordsOf(population, step.target().className()), population.sources());
+                    recordsOf(population, step.target().className()), Map.copyOf(citations));
         }
     }
 
@@ -168,6 +229,34 @@ public final class PopulationSourceExecution {
 
     private static List<String> qidsOf(AcquiredPopulation population) {
         return population.members().stream().map(EntityRef::id).distinct().toList();
+    }
+
+    /** A configured admission source restricts primary membership before the cap. */
+    public record Admission(AcquiredPopulation population) {
+        public boolean restrict(RuleNode primary) {
+            if (population == null) return true;
+            var admitted = new LinkedHashSet<>(qidsOf(population));
+            if (!primary.includedQids().isEmpty()) admitted.retainAll(primary.includedQids());
+            if (admitted.isEmpty()) return false;
+            primary.includedQids().clear();
+            primary.includedQids().addAll(admitted);
+            return true;
+        }
+
+        public Map<EntityRef, List<PopulationSource>> sources() {
+            return population == null ? Map.of() : population.sources();
+        }
+    }
+
+    public static Admission admission(GeneratedClassModel clazz, SourceExecutionPlan plan,
+            work.QueryContext context, domain.runtime.GenerationLog log) throws Exception {
+        if (clazz.isImported() || plan == null) return new Admission(null);
+        var steps = plan.steps(SourceBindingTarget.populationAdmission(clazz.className()));
+        if (steps.isEmpty()) return new Admission(null);
+        var cache = context == null ? null : context.optional(BuildCandidates.class);
+        var step = steps.getFirst();
+        return new Admission(cache == null
+                ? acquirePopulation(step, context, log) : cache.population(step, context, log));
     }
 
     public record AdditionalPopulation(List<RuleNode> plans, Map<EntityRef, List<PopulationSource>> sources,

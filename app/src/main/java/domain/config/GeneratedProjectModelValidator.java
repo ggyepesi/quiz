@@ -7,6 +7,7 @@ import domain.datasource.wikipedia.WikipediaTableReferenceFieldOperation;
 import objectview.field.TypedMapEntries;
 
 import domain.datasource.Datasources;
+import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.SourceBinding;
@@ -238,6 +239,7 @@ public final class GeneratedProjectModelValidator {
             validateGroupClass(project, clazz, problems);
             validateAlternativePopulationSource(project, clazz, problems);
             validateAdditionalPopulationSource(project, clazz, problems);
+            validatePopulationAdmission(project, clazz, problems);
             if (clazz.reifiesStatements()) {
                 validateStatementClass(
                         project,
@@ -259,6 +261,34 @@ public final class GeneratedProjectModelValidator {
             }
         } catch (IllegalArgumentException invalid) {
             problems.add(Problem.error(path(owner, field), invalid.getMessage()));
+        }
+    }
+
+    private static void validatePopulationAdmission(GeneratedProjectModel project,
+            GeneratedClassModel clazz, List<Problem> problems) {
+        if (clazz.isImported()) return;
+        var recipe = ClassSourceBindings.populationAdmission(clazz);
+        if (recipe == null) return;
+        try {
+            var primary = clazz.populationSource();
+            var mapping = clazz.effectiveInstanceMapping(project);
+            if (clazz.classKind() != ClassKind.SOURCE || primary == null
+                    || !WikidataDatasourceProvider.ID.equals(primary.providerId())
+                    || !WikidataDatasourceProvider.STATEMENT_MEMBERSHIP.equals(primary.operationId())
+                    || !FieldSourceMapping.RANK_BY_SITELINKS.equals(mapping.rankBy())) {
+                throw new IllegalArgumentException("Admit only needs a Wikidata statement population ranked by sitelinks.");
+            }
+            var binding = new SourceBinding(SourceBindingTarget.populationAdmission(clazz.className()), recipe);
+            var operation = ModelSourceExecutionPlan.resolve(project, binding, Datasources.standard());
+            if (operation instanceof AcquiringClassPopulationOperation acquiring) {
+                acquiring.acquisition(recipe);
+            } else if (operation instanceof ClassPopulationOperation declared && declared.suppliesExplicitMembers()) {
+                declared.selection(recipe);
+            } else {
+                throw new IllegalArgumentException("Choose a datasource that supplies candidate identities.");
+            }
+        } catch (IllegalArgumentException invalid) {
+            problems.add(Problem.error(clazz.className() + " admit only", invalid.getMessage()));
         }
     }
 
@@ -920,12 +950,14 @@ public final class GeneratedProjectModelValidator {
                     && !owner.reifiesStatements() && targetClass != null;
             if (!bands.isEmpty()) {
                 var parentSource = owner.effectiveInstanceMapping(project);
+                int preparedLimit = ClassSourceBindings.rankedPopulationLimit(project, owner);
+                boolean sitelinks = FieldSourceMapping.RANK_BY_SITELINKS.equals(parentSource.rankBy())
+                        && parentSource.rankDescending() && owner.populationSource() != null;
                 if (!relatedField || !field.collection() || namedLookup
                         || !ranking.isEmpty() || !candidates.isBlank()
-                        || !FieldSourceMapping.RANK_BY_SITELINKS.equals(parentSource.rankBy())
-                        || !parentSource.rankDescending() || owner.populationSource() == null) {
+                        || (!sitelinks && preparedLimit == 0)) {
                     problems.add(Problem.error(where, "Limits by parent rank need a Wikidata related-object collection "
-                            + "on a population ranked by descending sitelinks. They rank related items by sitelinks."));
+                            + "on an ordered population. They rank related items by sitelinks."));
                 }
                 int previousRank = 0;
                 for (var band : bands) {
@@ -935,7 +967,7 @@ public final class GeneratedProjectModelValidator {
                     }
                     previousRank = band.throughRank();
                 }
-                if (previousRank < parentSource.limit()) {
+                if (previousRank < (preparedLimit > 0 ? preparedLimit : parentSource.limit())) {
                     problems.add(Problem.error(where, "The bands must cover the parent population limit."));
                 }
             }

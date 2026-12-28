@@ -182,6 +182,11 @@ public final class ManualCuration implements CorrectionSource {
     }
 
     public void save() throws IOException {
+        saveWithReviewedAdmissions(List.of());
+    }
+
+    /** Save the working curation and newly accepted admissions in one replacement. */
+    public void saveWithReviewedAdmissions(List<ReviewedAdmission> admissions) throws IOException {
         write(() -> {
             // These decisions are saved independently. A general curation save must
             // carry them forward, not replace them with its earlier working copy.
@@ -193,6 +198,7 @@ public final class ManualCuration implements CorrectionSource {
             doc.membershipReviewChoices = saved.membershipReviewChoices;
             doc.membershipSentenceLists = saved.membershipSentenceLists;
             doc.reviewedAdmissions = saved.reviewedAdmissions;
+            recordReviewedAdmissions(doc, admissions);
             doc.membershipIdentityReviews = saved.membershipIdentityReviews;
             doc.classDeclarations = classDeclarations;
             for (Correction c : entries) doc.corrections.add(new Entry(c));
@@ -297,14 +303,44 @@ public final class ManualCuration implements CorrectionSource {
     }
 
     public void saveReviewedAdmission(ReviewedAdmission admission) throws IOException {
+        saveReviewedAdmissions(List.of(admission));
+    }
+
+    /** Record a review batch while preserving unrelated curation on disk. */
+    public void saveReviewedAdmissions(List<ReviewedAdmission> admissions) throws IOException {
+        if (admissions.isEmpty()) return;
         write(() -> {
             Doc doc = readDoc();
-            doc.reviewedAdmissions.removeIf(previous -> previous.site().equals(admission.site())
-                    && previous.member().equals(admission.member()));
-            doc.reviewedAdmissions.add(admission);
+            recordReviewedAdmissions(doc, admissions);
             writeDoc(doc);
             return null;
         });
+    }
+
+    /** Save approvals only if their distinct identities still fit the class's population. */
+    public void saveReviewedAdmissionsWithinLimit(String declaration, int limit,
+            List<ReviewedAdmission> admissions) throws IOException {
+        if (admissions.isEmpty()) return;
+        write(() -> {
+            Doc doc = readDoc();
+            recordReviewedAdmissions(doc, admissions);
+            long members = doc.reviewedAdmissions.stream()
+                    .filter(row -> row.member().declaration().equals(declaration))
+                    .map(row -> row.member().id()).distinct().count();
+            if (members > limit) {
+                throw new IllegalArgumentException("The selected approvals would reserve " + members
+                        + " places in a population limited to " + limit + ".");
+            }
+            writeDoc(doc);
+            return null;
+        });
+    }
+
+    private static void recordReviewedAdmissions(Doc doc, List<ReviewedAdmission> admissions) {
+        for (var admission : admissions) {
+            doc.reviewedAdmissions.removeIf(admission::sameDecision);
+            doc.reviewedAdmissions.add(admission);
+        }
     }
 
     /**

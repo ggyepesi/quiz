@@ -17,6 +17,8 @@ public interface AcquiringClassPopulationOperation extends DatasourceOperation {
 
     PopulationAcquisition acquisition(SourceRecipe recipe);
 
+    default boolean suppliesAdditionalCandidates() { return true; }
+
     @Override default PreparedSourceOperation prepare(SourceBinding binding) {
         if (binding == null) throw new IllegalArgumentException("binding is required");
         try {
