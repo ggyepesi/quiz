@@ -1730,7 +1730,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 9 item(s)
+    combo: 10 item(s)
       text: [Painting]
     check: no class (keep label)
     label: Count:
@@ -1815,7 +1815,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 9 item(s)
+    combo: 10 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
