@@ -3,6 +3,7 @@ package domain.workbench.modelbuilder.web;
 import com.sun.net.httpserver.BasicAuthenticator;
 
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -40,6 +41,14 @@ public class ModelBuilderAuth extends BasicAuthenticator {
 
     public boolean hasPassword() {
         return password != null;
+    }
+
+    /** Reports the effective quiz editor username to the server's startup console, never the password. */
+    public void printQuizEditorCredentials(PrintStream output) {
+        output.println("Quiz editor username: " + user);
+        if (!hasPassword()) {
+            output.println("Quiz editor password is not configured. Set it in " + PASSWORD_FILE + ".");
+        }
     }
 
     @Override

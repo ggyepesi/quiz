@@ -67,6 +67,7 @@ final class GroupTemplateEditor {
     private static final String ALL_RECORDS = "All group records";
     private static final String CHILD_LINKS = "Child links";
     private static final String PARENT_LINKS = "Parent links";
+    private static final String RECORD_IS_CARD = "The group record is the card";
 
     private GroupTemplateEditor() { }
 
@@ -163,6 +164,7 @@ final class GroupTemplateEditor {
             var clazz = project.findClass(selected(source));
             if (clazz == null) return;
             refill(description, project, clazz, "Use the group record", GroupTemplate::acceptsDescriptionField);
+            description.insertItemAt(RECORD_IS_CARD, 1);
             population.removeAllItems();
             population.addItem(ALL_RECORDS);
             project.selections().stream().filter(PopulationSelection.class::isInstance)
@@ -181,6 +183,7 @@ final class GroupTemplateEditor {
         }
         choices.run();
         if (original != null) {
+            if (original.recordAsCard()) description.setSelectedItem(RECORD_IS_CARD);
             if (!original.descriptionField().isBlank()) description.setSelectedItem(original.descriptionField());
             members.setSelectedItem(original.membersField());
             if (original.memberClass(project) != null) memberClass.setSelectedItem(original.memberClass(project).className());
@@ -208,13 +211,14 @@ final class GroupTemplateEditor {
             var selectedPopulation = population.getSelectedIndex() > 0
                     && project.findSelection(selected(population)) instanceof PopulationSelection selection ? selection : null;
             var template = new GroupTemplate(id, name.getText(), clazz == null ? "" : clazz.declarationId(),
-                    description.getSelectedIndex() == 0 ? "" : selected(description),
+                    description.getSelectedIndex() <= 1 ? "" : selected(description),
                     selected(members), parents ? "" : relation,
                     includeDescendants.isSelected(), generated.values(),
                     type == null ? "" : type.declarationId(), type == null ? "" : type.className(),
                     parents ? relation : "", selectedPopulation == null ? "" : selectedPopulation.declarationId(),
                     selectedPopulation == null ? "" : selectedPopulation.name())
-                    .withReferenceSubgroups(referenceSubgroups.get());
+                    .withReferenceSubgroups(referenceSubgroups.get())
+                    .withRecordAsCard(RECORD_IS_CARD.equals(selected(description)));
             var problems = template.problems(project);
             if (problems.isEmpty() && project.groupTemplates().stream()
                     .noneMatch(other -> !other.id().equals(id) && other.name().equals(template.name()))) {

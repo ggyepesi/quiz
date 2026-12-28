@@ -2,6 +2,9 @@ package domain.compile.codegen;
 
 import wikidata.WikidataIds;
 
+import domain.compile.transform.PopulationRanks;
+import domain.compile.transform.ProductCompiler;
+import domain.config.PopulationRankField;
 import domain.provenance.InstanceSources;
 import domain.runtime.Quantity;
 import domain.runtime.WikidataDynamicObject;
@@ -115,6 +118,8 @@ public class GeneratedViewableMapper {
     public List<Viewable> mapRoots(List<WikidataDynamicObject> roots) throws Exception {
         List<Viewable> out = new ArrayList<>();
         if (roots == null) return out;
+        var project = runtime.project();
+        PopulationRanks.apply(project, roots, () -> ProductCompiler.classSchemas(project));
         var reachable = WikidataObjectGraph.reachable(roots);
         prepareSourceCanonicalization(reachable);
         // Distinct instances: two roots that are the same entity (same qid, e.g. a
@@ -370,7 +375,9 @@ public class GeneratedViewableMapper {
             // nomination), so first-wins would drop the rest of the targets.
             if (onlyIfNull && existing != null && !collection) continue;
 
-            Object raw = source.get(fieldModel.name());
+            Object raw = PopulationRankField.isRank(fieldModel)
+                    ? source.viewFieldValues().get(fieldModel.name())
+                    : source.get(fieldModel.name());
             if (raw == null) continue;
 
             Object mapped = mapFieldValue(fieldModel, raw);

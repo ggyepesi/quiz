@@ -28,6 +28,8 @@ public enum FieldProductionKind {
      *  at one or more field paths on the same instance. Source order is retained and
      *  duplicate values are removed by their normal identity. */
     UNION,
+    /** The card's position among the loaded instances of its declaring class. */
+    POPULATION_RANK,
     /** DERIVED, not fetched as a value: a BOOLEAN that is true iff a companion
      *  statement ({@code companionProperty[value, roleQualifier]}) exists on this
      *  record's subject with the same value and role. E.g. {@code Nomination.won} =
@@ -48,7 +50,7 @@ public enum FieldProductionKind {
         return switch (this) {
             case OWNED_COMPONENT, STATEMENT_SUBJECT, STATEMENT_OBJECT,
                     STATEMENT_SUBJECT_MAP, STATEMENT_OBJECT_MAP,
-                    STATEMENT_PARTICIPANTS, INVERT, UNION, COMPANION_MATCH,
+                    STATEMENT_PARTICIPANTS, INVERT, UNION, POPULATION_RANK, COMPANION_MATCH,
                     OWNER_REFERENCE -> true;
             case INLINE_VALUE, DELAYED_ENTITY_FIELD, CHILD_OBJECTS, ON_DEMAND, AUTO -> false;
         };
@@ -68,6 +70,7 @@ public enum FieldProductionKind {
             case STATEMENT_PARTICIPANTS -> "Statement participants";
             case INVERT -> "Invert (reverse of another field)";
             case UNION -> "Union of fields";
+            case POPULATION_RANK -> "Rank within class";
             case COMPANION_MATCH -> "Companion match (outcome flag)";
             case OWNER_REFERENCE -> "Owner reference (producing instance)";
             case ON_DEMAND -> "On demand";

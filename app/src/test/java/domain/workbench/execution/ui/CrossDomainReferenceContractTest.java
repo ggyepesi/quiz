@@ -20,6 +20,7 @@ import domain.provenance.CitedText;
 import domain.runtime.TemplateGroupSnapshot;
 import domain.runtime.TemplateGroupSnapshot.InstanceRef;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.transform.app.DomainCatalog;
 import domain.workbench.unified.ui.UnifiedWorkbenchPanel;
 import objectview.field.TypedMapEntries;
@@ -91,6 +92,69 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Builds both reciprocal domains offline and follows the saved links from their actual cards. */
 class CrossDomainReferenceContractTest {
     @TempDir Path root;
+
+    @Test void savedCitizenshipsOpenCountryCardsAndKeepHistoricalNamesWithoutCards() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var existing = savedProjectStorage();
+        for (String name : List.of("Person", "Painting")) {
+            var file = storage.modelFile(name).toPath();
+            Files.createDirectories(file.getParent());
+            Files.copy(existing.modelFile(name).toPath(), file);
+        }
+        var modelStore = new GeneratedProjectModelStore();
+        var countrySource = modelStore.load(existing.modelFile("Countries"));
+        var countries = new GeneratedProjectModel();
+        countries.name("Countries");
+        countries.rootClass().className("Country");
+        countries.rootClass().declarationId(countrySource.findClass("Country").declarationId());
+        countries.rootClass().addField("isoCode", FieldType.STRING, FieldCardinality.SINGLE);
+        modelStore.save(countries, storage.modelFile("Countries"));
+        var italy = new WikidataDynamicObject("Q38", "Italy");
+        italy.type("Country");
+        italy.put("isoCode", "IT");
+        var snapshots = new WikidataDynamicObjectJsonStore();
+        snapshots.saveWithFieldGraph(List.of(italy), storage.snapshotFile("Countries"), countries);
+
+        var paintingFile = storage.modelFile("Painting");
+        var painting = modelStore.load(paintingFile);
+        var declared = painting.findClass("Painter").effectiveFields(painting).stream()
+                .filter(field -> field.name().equals("citizenship")).findFirst().orElseThrow();
+        assertEquals("P27", declared.mapping().propertyPid());
+        assertEquals("Countries:Country", declared.entityClassName());
+        assertNull(declared.linkPopulationBound(), "A filter would discard citizenships without cards");
+        var sculptor = new WikidataDynamicObject("Q1122412", "Giannino Castiglioni");
+        sculptor.type("Painter");
+        sculptor.put("citizenship", List.of(new WikidataDynamicObject("Q172579", "Kingdom of Italy"),
+                new WikidataDynamicObject("Q38", "Italy")));
+        var snapshot = storage.snapshotFile("Painting");
+        snapshots.saveWithFieldGraph(List.of(sculptor), snapshot, painting);
+        var domain = DomainCatalog.runBacked(storage).stream()
+                .filter(entry -> entry.name().equals("Painting")).findFirst().orElseThrow().opener().open();
+        var card = domain.instancesOf("Painter").getFirst();
+        var citizenships = assertInstanceOf(List.class, FieldSet.of(card).read("citizenship"));
+        assertEquals(2, citizenships.size());
+        assertAddress(assertInstanceOf(Viewable.class, citizenships.getLast()), "Countries:Country", "Q38");
+        assertWorkbenchClick(domain, card, "citizenship", "Countries", "Italy", "isoCode", "IT");
+        assertWorkbenchMissing(domain, card, "citizenship", "Kingdom of Italy", true);
+
+        var store = new ViewableStore();
+        DomainModelSource.register(store, "Painting", domain);
+        DomainModelSource.register(store, "Countries", DomainCatalog.open(
+                storage.snapshotFile("Countries"), storage.modelFile("Countries"), storage));
+        var server = new ViewableHttpServer(store);
+        server.start(0);
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            var person = response(http, server, "/api/viewable/Painting:Painter/Q1122412");
+            var refs = cardField(person, "citizenship").path("refs");
+            assertEquals("Kingdom of Italy", refs.get(0).path("name").asText());
+            assertEquals("Q172579", refs.get(0).path("id").asText());
+            var destination = follow(http, server, refs.get(1));
+            assertEquals("Countries:Country", destination.path("type").asText());
+            assertEquals("Q38", destination.path("id").asText());
+        } finally {
+            server.stop();
+        }
+    }
 
     @Test void theCountriesAndLanguagesModelsDeclareReciprocalSavedReferences() throws Exception {
         var storage = savedProjectStorage();
@@ -1053,8 +1117,12 @@ class CrossDomainReferenceContractTest {
     }
 
     private static JsonNode cardRef(JsonNode card, String name) {
+        return cardField(card, name).path("ref");
+    }
+
+    private static JsonNode cardField(JsonNode card, String name) {
         for (JsonNode field : card.path("fields")) {
-            if (field.path("name").asText().equals(name)) return field.path("ref");
+            if (field.path("name").asText().equals(name)) return field;
         }
         throw new AssertionError(card.toPrettyString());
     }

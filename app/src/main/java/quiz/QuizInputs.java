@@ -4,6 +4,7 @@ import domain.DomainModel;
 import objectview.Viewable;
 import objectview.field.FieldPath;
 import objectview.field.FieldRef;
+import objectview.field.FieldKind;
 import objectview.field.FieldRole;
 import objectview.plan.TypeShape;
 
@@ -61,6 +62,25 @@ public final class QuizInputs {
     public static boolean offersField(FieldRef field) {
         return field != null && !field.structural()
                 && field.role() != FieldRole.PROVENANCE && field.role() != FieldRole.IDENTITY;
+    }
+
+    /** A path can produce several values if any of its steps is a collection. */
+    public static boolean collectionPath(TypeShape shape, FieldPath path) {
+        for (String name : path.segments()) {
+            if (shape == null) return false;
+            var field = shape.fields().stream().filter(ref -> ref.name().equals(name)).findFirst().orElse(null);
+            if (field == null) return false;
+            if (field.collection() || field.kind() == FieldKind.COLLECTION) return true;
+            shape = shape.nested(field);
+        }
+        return false;
+    }
+
+    /** A selected child supplies the content instead of the standalone parent caption. */
+    public static List<String> withoutCoveredParents(List<String> fields) {
+        if (fields == null) return List.of();
+        return fields.stream().filter(field -> fields.stream().noneMatch(
+                other -> other.startsWith(field + "."))).toList();
     }
 
     public record ConnectionField(FieldPath path, String label, FieldRef field) { }

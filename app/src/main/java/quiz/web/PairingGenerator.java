@@ -1,11 +1,14 @@
 package quiz.web;
 
+import quiz.QuizInputs;
+
 import objectview.Viewable;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -28,38 +31,35 @@ public final class PairingGenerator {
             List<String> promptFields,
             List<String> answerFields,
             int n) throws Exception {
-        return generate(store, address, group, promptFields, answerFields, n, null, false, false);
+        return generate(store, address, store.members(address, group), promptFields, answerFields, n,
+                null, false, false, Map.of());
     }
 
-    static Pairing generate(ViewableStore store, ViewableStore.Address address, String group,
+    static Pairing generate(ViewableStore store, ViewableStore.Address address, Collection<Viewable> all,
             List<String> promptFields, List<String> answerFields, int n, HintField hint,
-            boolean hideQueryLinks, boolean hideAnswerLinks) throws Exception {
+            boolean hideQueryLinks, boolean hideAnswerLinks, Map<String, Integer> promptLimits) {
 
         String type = address.toString();
 
         // Drop a bare parent path when a child path under it is also selected
         // (e.g. "stars" + "stars.name" would render the names twice).
-        promptFields = QuizGenerator.withoutCoveredParents(promptFields);
-        answerFields = QuizGenerator.withoutCoveredParents(answerFields);
+        promptFields = QuizInputs.withoutCoveredParents(promptFields);
+        answerFields = QuizInputs.withoutCoveredParents(answerFields);
 
-        Collection<Viewable> all = store.members(address, group);
         var renderer = store.renderer(address);
-        String prompt = QuizGenerator.fieldLabels(renderer, all, promptFields);
-        String ask = QuizGenerator.fieldLabels(renderer, all, answerFields);
+        var sample = all == null || all.isEmpty() ? null : all.iterator().next();
+        String prompt = QuizGenerator.fieldLabels(renderer, sample, address.type(), promptFields);
+        String ask = QuizGenerator.fieldLabels(renderer, sample, address.type(), answerFields);
         if (all == null || promptFields.isEmpty() || answerFields.isEmpty()) {
             return new Pairing(type, prompt, ask, List.of());
         }
+        var clueFields = QuizPrompt.of(renderer, sample, promptFields,
+                answerFields, promptLimits, hideQueryLinks, null);
 
         List<Pairing.Pair> pairs = new ArrayList<>();
         for (Viewable q : all) {
-            List<ViewableView.Field> prompts = new ArrayList<>();
-            for (String pf : promptFields) {
-                ViewableView.Field fv = renderer.servedField(q, pf, hideQueryLinks);
-                if (fv != null) {
-                    prompts.add(QuizGenerator.blurredIfNeeded(type, q, pf, fv));
-                }
-            }
-            if (prompts.isEmpty()) {
+            var display = clueFields.render(renderer, type, q);
+            if (display == null || display.fields().isEmpty()) {
                 continue;
             }
 
@@ -75,7 +75,7 @@ public final class PairingGenerator {
             }
 
             String answer = String.join(JOIN, answerParts);
-            pairs.add(new Pairing.Pair(prompts, answer, hint == null ? null : hint.render(renderer, type, q),
+            pairs.add(new Pairing.Pair(display.fields(), answer, hint == null ? null : hint.render(renderer, type, q),
                     QuizGenerator.answerPresentation(renderer, type, q, answerFields, answer, hideAnswerLinks)));
         }
 

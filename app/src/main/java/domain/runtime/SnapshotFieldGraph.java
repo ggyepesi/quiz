@@ -9,6 +9,7 @@ import objectview.field.FieldSchema;
 import objectview.Viewable;
 import domain.DomainModel;
 import domain.config.GeneratedClassModel;
+import domain.config.FieldDefinitions;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupClassSpec;
@@ -342,7 +343,7 @@ public final class SnapshotFieldGraph {
                             || generatedField.name() == null || generatedField.name().isBlank()) {
                         continue;
                     }
-                    FieldRef declared = domain.transform.ui.FieldDefinitions.toFieldRef(
+                    FieldRef declared = FieldDefinitions.toFieldRef(
                             generatedField.definition());
                     if (generatedField.cardinality() == domain.config.FieldCardinality.MAP) {
                         declared = FieldRef.withMapKeyType(declared, generatedField.mapKeyClassName());

@@ -157,7 +157,7 @@
     } ] ],
     "limit" : 5000,
     "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
-    "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+    "excludedQids" : [ "java.util.LinkedHashSet", [ "Q207", "Q5879", "Q392", "Q8016" ] ],
     "allowedTypeQids" : [ "java.util.LinkedHashSet", [ "Q5" ] ],
     "excludedPredicateObjects" : [ "java.util.ArrayList", [ ] ],
     "valueFilters" : [ "java.util.ArrayList", [ ] ],

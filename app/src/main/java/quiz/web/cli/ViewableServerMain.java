@@ -29,7 +29,9 @@ public class ViewableServerMain {
         // produces them on demand. Keeps the (image-heavy) State load fast.
         System.setProperty("objectview.lazyImages", "true");
 
-        createServer(DomainStorage.inDefaultLocation()).start(port);
+        var server = createServer(DomainStorage.inDefaultLocation());
+        server.start(port);
+        server.printQuizEditorCredentials(System.out);
         Thread.currentThread().join();
     }
 

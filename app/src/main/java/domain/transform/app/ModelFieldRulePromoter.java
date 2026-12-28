@@ -11,7 +11,7 @@ import domain.curation.FieldRulePromoter;
 import domain.curation.FieldSourceRecipe;
 import domain.curation.ValueSource;
 import domain.DomainModel;
-import domain.transform.ui.FieldDefinitions;
+import domain.config.FieldDefinitions;
 import domain.config.FieldProductionKind;
 import domain.config.FieldCardinality;
 import domain.config.FieldSourceBindings;

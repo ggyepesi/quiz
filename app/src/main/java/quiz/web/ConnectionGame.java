@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import objectview.Viewable;
 import objectview.field.FieldPath;
+import quiz.QuizInputs;
 import quiz.graph.ConnectionRule;
 import quiz.graph.SixDegreesPaths;
 
@@ -37,7 +38,7 @@ record ConnectionGame(List<Round> rounds,
             Collection<Viewable> loaded, Collection<Viewable> scope, List<FieldPath> cards,
             List<ConnectionRule> connections, int count, boolean yesNo, HintField hint, boolean hideQueryLinks,
             SixDegreesPaths.MoveMode moveMode) {
-        var fields = QuizGenerator.withoutCoveredParents(cards.stream().map(FieldPath::dotted).toList());
+        var fields = QuizInputs.withoutCoveredParents(cards.stream().map(FieldPath::dotted).toList());
         var cardPaths = fields.stream().map(FieldPath::parse).toList();
         var random = new Random();
         var playable = yesNo ? null : SixDegreesPaths.game(loaded, scope, connections, renderer::schema,

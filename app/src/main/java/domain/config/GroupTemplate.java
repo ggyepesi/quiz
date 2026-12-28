@@ -11,6 +11,9 @@ import domain.datasource.api.SourceRecipe;
 import domain.datasource.schema.FieldType;
 import domain.runtime.TemplateGroupSnapshot.InstanceRef;
 import objectview.Viewable;
+import objectview.field.FieldKind;
+import objectview.field.FieldRef;
+import objectview.field.FieldRole;
 import objectview.group.ViewableGroupFields;
 import wikidata.WikidataIds;
 
@@ -37,7 +40,8 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String inheritMembershipFrom,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String storedTextSetField,
                             @JsonInclude(JsonInclude.Include.NON_NULL) ReferenceSubgroups referenceSubgroups,
-                            @JsonInclude(JsonInclude.Include.NON_NULL) StoredReferenceGroups storedReferenceGroups) {
+                            @JsonInclude(JsonInclude.Include.NON_NULL) StoredReferenceGroups storedReferenceGroups,
+                            @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean recordAsCard) {
     /** Named groups that match any of their configured references in one saved field. */
     public record StoredReferenceGroups(String field, List<ReferenceValueGroup> groups,
             @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeSubclasses) {
@@ -107,6 +111,19 @@ public record GroupTemplate(String id, String name, String sourceClassId,
         public boolean isFor(String classId, String id) {
             return ownerClassId.equals(classId) && ownerId.equals(id);
         }
+    }
+
+    public GroupTemplate(String id, String name, String sourceClassId, String descriptionField,
+                         String membersField, String childrenField, boolean includeChildGroupMembers,
+                         List<GeneratedGroupRule> generatedGroups, String memberClassId, String memberClassName,
+                         String parentField, String populationSelectionId, String populationSelectionName,
+                         Acquisition acquisition, SourceRecipe groupSource, String unmatchedGroupName,
+                         String inheritMembershipFrom, String storedTextSetField, ReferenceSubgroups referenceSubgroups,
+                         StoredReferenceGroups storedReferenceGroups) {
+        this(id, name, sourceClassId, descriptionField, membersField, childrenField, includeChildGroupMembers,
+                generatedGroups, memberClassId, memberClassName, parentField, populationSelectionId,
+                populationSelectionName, acquisition, groupSource, unmatchedGroupName, inheritMembershipFrom,
+                storedTextSetField, referenceSubgroups, storedReferenceGroups, false);
     }
 
     public GroupTemplate(String id, String name, String sourceClassId, String descriptionField,
@@ -292,6 +309,21 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                 ? membersField : ViewableGroupFields.MEMBERS;
     }
 
+    /** The members of the group on its own typed card, at the authored field path. */
+    public FieldRef cardMembers(GeneratedProjectModel project) {
+        var type = memberClass(project);
+        return type == null ? null : FieldRef.described(membersField(), "Members", FieldRole.NONE,
+                FieldKind.COLLECTION, FieldKind.REFERENCE, type.className(), true, true, type.className(),
+                false, false, false, false, "", true);
+    }
+
+    public GroupTemplate withRecordAsCard(boolean value) {
+        return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
+                includeChildGroupMembers, generatedGroups, memberClassId, memberClassName, parentField,
+                populationSelectionId, populationSelectionName, acquisition, groupSource, unmatchedGroupName,
+                inheritMembershipFrom, storedTextSetField, referenceSubgroups, storedReferenceGroups, value);
+    }
+
     public GeneratedClassModel source(GeneratedProjectModel project) {
         return project.resolveClass(sourceClassId, "");
     }
@@ -402,35 +434,35 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                     return from.equals(population.className()) ? rule.withPopulation(
                             new GeneratedGroupRule.MemberPopulation(to, population.matching())) : rule;
                 }).toList(), memberClassId, memberClassName, parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups, storedReferenceGroups);
+                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups, storedReferenceGroups, recordAsCard);
     }
 
     public GroupTemplate withGeneratedGroups(List<GeneratedGroupRule> rules) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, rules, memberClassId, memberClassName,
                 parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups, storedReferenceGroups);
+                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups, storedReferenceGroups, recordAsCard);
     }
 
     GroupTemplate withMemberClass(String declarationId, String className) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, declarationId, className,
                 parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups, storedReferenceGroups);
+                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups, storedReferenceGroups, recordAsCard);
     }
 
     GroupTemplate withPopulation(String declarationId, String selectionName) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, memberClassId, memberClassName,
                 parentField, declarationId, selectionName, acquisition, groupSource, unmatchedGroupName,
-                inheritMembershipFrom, storedTextSetField, referenceSubgroups, storedReferenceGroups);
+                inheritMembershipFrom, storedTextSetField, referenceSubgroups, storedReferenceGroups, recordAsCard);
     }
 
     public GroupTemplate withReferenceSubgroups(ReferenceSubgroups value) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, memberClassId, memberClassName,
                 parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, value, storedReferenceGroups);
+                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, value, storedReferenceGroups, recordAsCard);
     }
 
     public List<GeneratedFieldModel> referenceSubgroupFields(GeneratedProjectModel project) {
@@ -510,6 +542,10 @@ public record GroupTemplate(String id, String name, String sourceClassId,
             problems.add("Choose a parent group and a collection of member references to supply its subgroups.");
         }
         if (id.isBlank() || name.isBlank()) problems.add("Name the group template.");
+        if (recordAsCard && (groupsSavedValues() || groupSource != null
+                || !descriptionField.isBlank() || acquisition != null)) {
+            problems.add("The group record can be the card only for a group from a loaded class.");
+        }
         if (groupsSavedValues()) {
             var member = memberClass(project);
             var field = savedValueSource(project);

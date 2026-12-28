@@ -19,7 +19,6 @@ import wikipedia.WikipediaArticleClient;
 import work.Query;
 import work.QueryContext;
 
-import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -116,15 +115,7 @@ public final class WikipediaGroupListOperation implements WikipediaGroupSource {
     static WikipediaArticle structuredArticle(String title, QueryContext context) throws Exception {
         var client = context.optional(WikipediaArticleClient.class);
         if (client == null) client = new WikipediaArticleClient();
-        var page = client.structuredByTitle(title).execute(context);
-        if (page == null || page.article().structuredArticle() == null) {
-            throw new IOException("Wikipedia could not supply a structured article for " + title);
-        }
-        var article = page.article().structuredArticle();
-        if (!article.document().revision().matches("[0-9]+")) {
-            throw new IOException("Wikipedia did not supply the revision of " + title);
-        }
-        return article;
+        return client.requiredStructuredArticle(WikipediaArticleClient.Site.WIKIPEDIA, title, context);
     }
 
     private static Reading read(Settings settings, List<? extends Viewable> cards, QueryContext context) throws Exception {

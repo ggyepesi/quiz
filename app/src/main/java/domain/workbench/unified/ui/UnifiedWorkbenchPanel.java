@@ -50,7 +50,7 @@ import domain.datasource.api.SourceExecutionPlan;
 import domain.transform.ui.ConfiguredFieldEvidenceActions;
 import domain.transform.ui.IdentityResolutionWorkflow;
 import domain.transform.ui.ProjectBacking;
-import domain.transform.ui.FieldDefinitions;
+import domain.config.FieldDefinitions;
 import domain.transform.ui.TransformController;
 import domain.transform.app.DomainCatalog;
 import domain.transform.ui.ValidationPanel;

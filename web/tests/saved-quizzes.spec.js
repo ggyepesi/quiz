@@ -13,7 +13,7 @@ test('a viewBox-only flag has a contrasting background in a quiz and when zoomed
   await page.route('**/api/quiz-setup', route => route.fulfill({ json: { formats: [{ mode: 'ABCD', label: 'ABCD' }] } }));
   await page.route('**/api/saved-quizzes/play?**', route => ++starts === 1
     ? route.fulfill({ status: 503, json: { error: 'Could not open Flags.' } })
-    : route.fulfill({ json: { questions: [{
+    : route.fulfill({ json: { ask: 'Country', classAnswer: true, questions: [{
     prompts: [{ name: 'currentFlag', kind: 'image', url: flagUrl }],
     options: ['Svalbard and Jan Mayen', 'Denmark'],
     answer: 'Svalbard and Jan Mayen'
@@ -24,6 +24,7 @@ test('a viewBox-only flag has a contrasting background in a quiz and when zoomed
   await expect(page.getByRole('alert')).toHaveText('Could not open Flags.');
   await expect(page.getByRole('button', { name: 'Choose another quiz' })).toBeVisible();
   await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByText('Which Country?', { exact: true })).toBeVisible();
   const zoom = page.getByRole('button', { name: 'Zoom image' });
   const image = zoom.locator('img');
   await expect(image).toHaveJSProperty('complete', true);
@@ -56,6 +57,7 @@ test('a quiz image carousel can move past a failed download', async ({ page }) =
 
   await page.goto('/play');
   await page.getByRole('button', { name: 'Flags Country' }).click();
+  await expect(page.getByText('Which one is this?', { exact: true })).toBeVisible();
   const status = page.getByText('Couldn’t load image', { exact: true });
   await expect(status).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Couldn’t load the prompt image for Flags.');
@@ -715,6 +717,65 @@ test('editing a saved quiz tries the draft, handles clue errors and returns to i
   await page.reload();
   await picker.selectOption('Identify elements');
   await expect(description).toHaveValue('Draft description');
+});
+
+test('Configure saves and reopens Top N independently of question and work-image counts', async ({ page }) => {
+  let saved = {
+    name: 'Identify the painter', className: 'Painter', mode: 'LIST', size: 5, group: '',
+    queryFields: ['works.image'], answerFields: ['@view:display']
+  };
+  await page.route('**/api/**', route => {
+    const url = new URL(route.request().url());
+    switch (url.pathname) {
+      case '/api/quiz-setup': return route.fulfill({ json: {
+        domains: [{ name: 'Painting', types: ['Painting:Painter'] }],
+        formats: [{ mode: 'LIST', label: 'List', defaultSize: 10, min: 1, max: 50 }]
+      } });
+      case '/api/fields':
+        return route.fulfill({ json: url.searchParams.get('path') === 'works'
+          ? [{ name: 'image', label: 'Image', kind: 'image', collection: true }]
+          : [{ name: 'works', label: 'Works', kind: 'refs', expandable: true, collection: true },
+            { name: 'sitelinkCount', label: 'sitelinkCount', kind: 'text', canRank: true },
+            { name: '@view:display', label: 'Painter name', kind: 'text' }] });
+      case '/api/groups': return route.fulfill({ json: null });
+      case '/api/dimensions': return route.fulfill({ json: [] });
+      case '/api/saved-quizzes': return route.fulfill({ json: [{ domain: 'Painting', quizzes: [saved] }] });
+      case '/api/quiz-setup/save': {
+        const { original, quiz } = route.request().postDataJSON();
+        expect(original).toEqual(saved);
+        expect(quiz.promptLimits).toEqual({ 'works.image': 1 });
+        expect(quiz.topN).toEqual({ field: 'sitelinkCount', limit: 100 });
+        expect(quiz.size).toBe(5);
+        saved = quiz;
+        return route.fulfill({ json: { quiz, count: 5 } });
+      }
+      default: return route.fulfill({ status: 404 });
+    }
+  });
+
+  await page.goto('/configure');
+  const picker = page.getByRole('combobox', { name: 'Saved quiz', exact: true });
+  const query = page.getByRole('region', { name: 'Query fields' });
+  await picker.selectOption(saved.name);
+  await query.getByRole('button', { name: 'Expand Works' }).click();
+  const limit = query.getByRole('spinbutton', { name: 'Max items for works.image' });
+  await expect(limit).toHaveAttribute('placeholder', 'All');
+  await expect(limit).toHaveValue('');
+  await limit.fill('1');
+  const rankingField = page.getByRole('combobox', { name: 'Top N by field', exact: true });
+  const topN = page.getByLabel('Top N', { exact: true });
+  await rankingField.selectOption('sitelinkCount');
+  await topN.fill('100');
+  await page.getByLabel('Editor password').fill('editor');
+  await page.getByRole('button', { name: 'Check and save changes' }).click();
+  await expect.poll(() => saved.promptLimits?.['works.image']).toBe(1);
+  await page.reload();
+  await picker.selectOption(saved.name);
+  await query.getByRole('button', { name: 'Expand Works' }).click();
+  await expect(limit).toHaveValue('1');
+  await expect(rankingField).toHaveValue('sitelinkCount');
+  await expect(topN).toHaveValue('100');
+  await expect(page.getByLabel('Questions', { exact: true })).toHaveValue('5');
 });
 
 test('skipping a failed pairing clue removes only one matching answer', async ({ page }) => {

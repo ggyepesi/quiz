@@ -27,8 +27,11 @@
   let fields = $state([]);
   let groupTree = $state(null);
   let group = $state('');
+  let rankingField = $state('');
+  let topN = $state();
   let dimensions = $state([]);
   let promptFields = $state([]);
+  let promptLimits = $state({});
   let answerFields = $state([]);
   let cardFields = $state([]);
   let connectionRules = $state({});
@@ -60,6 +63,7 @@
   const categorize = $derived(mode === 'CATEGORIZE');
   const supportsMaps = $derived(mode === 'ABCD' || mode === 'LIST');
   const storedFields = $derived(fields.filter((field) => !field.mapOptions));
+  const rankingFields = $derived(fields.filter((field) => field.canRank));
   const mapClue = $derived(supportsMaps
     ? fields.find((field) => field.mapOptions && promptFields.includes(field.name))?.mapOptions : null);
   const currentGroup = $derived(group ? findNode(groupTree, group) : groupTree);
@@ -68,6 +72,7 @@
   const connectionFields = $derived(Object.keys(connectionRules));
   const responseSelection = $derived(connectionMode ? connectionFields : answerFields.filter((path) => !hidden(path)));
   const ready = $derived(!loadingClass && querySelection.length > 0 &&
+    (!rankingField || (Number.isInteger(topN) && topN > 0 && topN <= 2147483647)) &&
     (categorize ? currentGroup?.canCategorize : responseSelection.length > 0));
 
   onMount(loadSetup);
@@ -129,9 +134,12 @@
     type = next;
     groupTree = null;
     group = '';
+    rankingField = '';
+    topN = undefined;
     dimensions = [];
     fields = [];
     promptFields = [];
+    promptLimits = {};
     answerFields = [];
     cardFields = [];
     connectionRules = {};
@@ -197,7 +205,10 @@
     moveMode = quiz.moveMode ?? 'FREE';
     size = quiz.size;
     group = quiz.group ?? '';
+    rankingField = quiz.topN?.field ?? '';
+    topN = quiz.topN?.limit;
     promptFields = connectionMode ? [] : [...(quiz.queryFields ?? [])];
+    promptLimits = { ...(quiz.promptLimits ?? {}) };
     cardFields = connectionMode ? [...(quiz.queryFields ?? [])] : [];
     answerFields = [...(quiz.answerFields ?? [])];
     connectionRules = Object.fromEntries([
@@ -271,6 +282,11 @@
     clearUsedHint();
   }
 
+  function setPromptLimit(path, max) {
+    if (Number.isNaN(max)) delete promptLimits[path];
+    else promptLimits[path] = max;
+  }
+
   function toggleAnswer(path, checked) {
     answerFields = selectField(answerFields, path, checked);
     if (checked) promptFields = selectField(promptFields, path, false);
@@ -292,6 +308,7 @@
       name, description, className: typeLabel(type), mode, group, size,
       queryFields: querySelection,
       ...(hintField ? { hintField } : {}),
+      ...(rankingField ? { topN: { field: rankingField, limit: topN } } : {}),
       ...(hideQueryLinks ? { hideQueryLinks } : {}),
       ...(hideAnswerLinks && !connectionMode && !categorize ? { hideAnswerLinks } : {})
     };
@@ -299,6 +316,11 @@
       quiz.mapClue = { field: mapClue.field, extent: mapExtent,
         ...(mapClue.appearanceOptions?.backgrounds?.length ? { background: mapAppearance.background } : {}),
         ...(mapClue.appearanceOptions?.placeNames ? { placeNames: mapAppearance.placeNames } : {}) };
+    }
+    if (!connectionMode) {
+      const limits = Object.fromEntries(Object.entries(promptLimits).filter(([path]) =>
+        querySelection.includes(path) && !querySelection.some((field) => field.startsWith(`${path}.`))));
+      if (Object.keys(limits).length) quiz.promptLimits = limits;
     }
     if (connectionMode) {
       quiz.connectionFields = connectionFields.filter((field) => connectionRules[field] === 'RELATION');
@@ -409,6 +431,29 @@
               </div>
             </section>
           {/if}
+          {#if rankingFields.length || rankingField}
+            <div class="row">
+              <label>Top N by field
+                <select bind:value={rankingField}>
+                  <option value="">All cards</option>
+                  {#if rankingField && !rankingFields.some((field) => field.name === rankingField)}
+                    <option value={rankingField}>{rankingField} (unavailable)</option>
+                  {/if}
+                  {#each rankingFields as field (field.name)}
+                    <option value={field.name}>{field.label ?? field.name}</option>
+                  {/each}
+                </select>
+              </label>
+              {#if rankingField}
+                <label>Top N
+                  <input type="number" min="1" max="2147483647" step="1" bind:value={topN} required />
+                </label>
+              {/if}
+            </div>
+            {#if rankingField}
+              <p class="hint">Rank cards in the selected group from highest to lowest before checking clues.</p>
+            {/if}
+          {/if}
           {#if fields.length}
             {#key `${type}:${connectionMode}:${categorize}`}
               <div class="field-panels">
@@ -417,6 +462,7 @@
                   <div class="fields">
                     <FieldPicker {type} initialFields={fields} label={connectionMode ? 'Card' : 'Query'}
                       selected={querySelection} onToggle={toggleQuery}
+                      limits={promptLimits} onLimit={connectionMode ? null : setPromptLimit}
                       canSelect={(field, path) => !hidden(path) && (!field.mapOptions || supportsMaps)}
                       canExpand={(_, path) => !hidden(path)} />
                   </div>

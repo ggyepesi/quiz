@@ -16,13 +16,13 @@
     "kind" : "CLASS",
     "artifact" : "painting.snapshot.json"
   }, {
-    "declarationId" : "decl:ef3a3002-a838-36eb-b33a-43261587dc3a",
-    "name" : "Museum",
+    "declarationId" : "decl:3f4eb333-413e-45ea-8ada-5c8e94a0ea3b",
+    "name" : "Collection",
     "kind" : "CLASS",
     "artifact" : "painting.snapshot.json"
   }, {
-    "declarationId" : "decl:3f4eb333-413e-45ea-8ada-5c8e94a0ea3b",
-    "name" : "Collection",
+    "declarationId" : "decl:781e1605-eccc-4e32-8198-ad89469ecdf1",
+    "name" : "Museum",
     "kind" : "CLASS",
     "artifact" : "painting.snapshot.json"
   }, {
@@ -35,6 +35,11 @@
     "name" : "Name",
     "kind" : "CLASS",
     "artifact" : "painting.snapshot.json"
+  }, {
+    "declarationId" : "decl:34ac18d9-a977-45b2-899b-d731db15db02",
+    "name" : "Movements",
+    "kind" : "GROUP_TEMPLATE",
+    "artifact" : "painting.model.json"
   } ],
-  "snapshotSignature" : "model-v2:05ecec8ddda095a45f5ef4bc46de325940dbd4fb67bce48ee7df4e491e9054be"
+  "snapshotSignature" : "model-v2:b3e694c263826c2bf63b060220fbc376c93cc60d1b014acc02560c430199193c"
 }

@@ -19,10 +19,12 @@ public final class ClassExtensionRules {
         return !clazz.ownedClass() || candidate.ownedClass();
     }
 
+    /** A link to another domain brings a schema for field references, not a base to select. */
     public static List<GeneratedClassModel> candidates(
             GeneratedProjectModel project, GeneratedClassModel clazz) {
         if (project == null || clazz == null) return List.of();
         return project.classes().stream()
+                .filter(candidate -> !candidate.isReferenced())
                 .filter(candidate -> mayExtend(clazz, candidate))
                 .toList();
     }

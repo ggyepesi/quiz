@@ -1,5 +1,6 @@
 package domain.transform.ui;
 
+import domain.config.FieldDefinitions;
 import domain.datasource.schema.FieldType;
 
 import aux.FlexibleDate;

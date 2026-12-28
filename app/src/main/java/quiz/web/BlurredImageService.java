@@ -52,6 +52,11 @@ public class BlurredImageService {
         return BLUR_TYPES.contains(type);
     }
 
+    static String maskType(String address, String name) {
+        return QuizImageBlurrer.maskFile(address, name).isFile() ? address
+                : address.substring(address.lastIndexOf(ViewableStore.Address.SEPARATOR) + 1);
+    }
+
     /** The endpoint URL the quiz should point an image prompt at. */
     public static String blurUrl(String type, String id, String field) {
         return "/api/chart/" + enc(type) + "/" + enc(id) + "/" + enc(field);
@@ -69,7 +74,8 @@ public class BlurredImageService {
         // A hand-authored mask is authoritative — apply it even over a pre-built
         // OCR chart (cached in memory; chartsDir holds OCR output).
         String mName = mq == null ? null : mq.getDisplayName();
-        java.io.File maskF = mName == null ? null : quiz.ocr.QuizImageBlurrer.maskFile(type, mName);
+        String maskType = maskType(type, mName);
+        java.io.File maskF = mName == null ? null : QuizImageBlurrer.maskFile(maskType, mName);
         if (maskF != null && maskF.isFile()) {
             byte[] mraw = rawBytes(field, mq);
             if (mraw == null) {
@@ -86,7 +92,7 @@ public class BlurredImageService {
         }
 
         // Runtime OCR (constellation charts only).
-        if (quiz.ocr.QuizImageBlurrer.OCR_BLUR_TYPES.contains(type)) {
+        if (QuizImageBlurrer.OCR_BLUR_TYPES.contains(maskType)) {
             java.io.File stored = new java.io.File(chartsDir, id + ".png");
             if (stored.isFile()) {
                 byte[] bytes = java.nio.file.Files.readAllBytes(stored.toPath());
@@ -122,7 +128,7 @@ public class BlurredImageService {
         try {
             String url = imageUrl(q, field);
             if (url != null) {
-                return download(url);
+                return download(QuizGenerator.previewUrl(url));
             }
             java.lang.reflect.Field f =
                     q == null ? null : ViewableAdapter.getField(q.getClass(), field);

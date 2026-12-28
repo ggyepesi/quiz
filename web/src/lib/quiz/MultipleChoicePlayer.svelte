@@ -78,7 +78,7 @@
     <QuizPromptProblem {recovery} skip={skipQuestion} {leave} />
     {#if skipped}<p role="status">Questions skipped: {skipped}</p>{/if}
     <p class="ask">
-      {mode !== 'CATEGORIZE' && q.prompts.length === 1 && ['image', 'images', 'blind-map'].includes(q.prompts[0].kind)
+      {!game.classAnswer && mode !== 'CATEGORIZE' && q.prompts.length === 1 && ['image', 'images', 'blind-map'].includes(q.prompts[0].kind)
         ? 'Which one is this?'
         : `Which ${game.ask}?`}
     </p>

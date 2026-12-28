@@ -20,13 +20,13 @@ import java.util.Map;
 import java.util.UUID;
 
 /** Options and lazy drawing for a map selected as a quiz field. */
-final class QuizMapClue {
-    record Selection(String field, String extent,
+public final class QuizMapClue {
+    public record Selection(String field, String extent,
                      @JsonInclude(JsonInclude.Include.NON_EMPTY) String background,
                      @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean placeNames) {
         MapViewOperation.Appearance appearance() { return new MapViewOperation.Appearance(background, placeNames); }
     }
-    record Offer(String field, List<MapViewOperation.Extent> extents, MapViewOperation.AppearanceOptions appearanceOptions,
+    public record Offer(String field, List<MapViewOperation.Extent> extents, MapViewOperation.AppearanceOptions appearanceOptions,
                  String defaultExtent, MapViewOperation.Appearance defaultAppearance) { }
     private record Operation(String field, MapViewOperation method) { }
     static final String PATH = "/api/saved-quizzes/map-clue";

@@ -1,10 +1,7 @@
-package domain.transform.ui;
+package domain.config;
 
 import objectview.field.FieldKind;
 import objectview.field.FieldRef;
-import domain.config.FieldCardinality;
-import domain.config.FieldDefinition;
-import domain.config.FieldRenderMode;
 import domain.datasource.schema.FieldType;
 
 /** Adapts the shared producer-neutral field definition to the runtime schema. */

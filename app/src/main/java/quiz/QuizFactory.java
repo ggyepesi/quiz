@@ -1,11 +1,14 @@
 package quiz;
 
 import aux.SplitPaneUtils;
+import dataset.DomainStorage;
 import objectview.Viewable;
 import quiz.QuizInputs.QuizClass;
 import quiz.graph.ConnectionRule;
 import quiz.graph.SixDegreesPaths.MoveMode;
 import quiz.ui.QuizConnectionEditor;
+import quiz.ui.SavedQuizEditor;
+import quiz.web.SavedQuizzes;
 import objectview.field.FieldPath;
 import objectview.field.FieldSet;
 import objectview.field.ViewableFieldPaths.PathInfo;
@@ -337,14 +340,29 @@ public class QuizFactory {
 
     private static JFrame showQuizzes(String domainName, DomainModel domain) {
         JFrame frame = new JFrame("Quiz - " + domainName);
-        frame.setContentPane(domainSetupPanel(domain,
-                LinkedInstancesWindow.forDomain(domainName, domain)));
+        var tabs = new JTabbedPane();
+        tabs.addTab("Create quiz", domainSetupPanel(domain, LinkedInstancesWindow.forDomain(domainName, domain)));
+        var savedTab = new JPanel(new BorderLayout());
+        tabs.addTab("Saved quizzes", savedTab);
+        tabs.addChangeListener(event -> {
+            if (tabs.getSelectedComponent() != savedTab || savedTab.getComponentCount() != 0) return;
+            savedTab.add(savedQuizEditor(DomainStorage.inDefaultLocation(), domainName, domain));
+            savedTab.revalidate();
+            savedTab.repaint();
+        });
+        frame.setContentPane(tabs);
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         frame.setPreferredSize(new Dimension(1400, 900));
         frame.pack();
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
         return frame;
+    }
+
+    static SavedQuizEditor savedQuizEditor(DomainStorage storage, String name, DomainModel domain) {
+        var service = SavedQuizzes.forDomain(storage, name, domain);
+        return new SavedQuizEditor(name, domain, service,
+                (type, config) -> fieldEditor(domain, type, config, domain.configSample(type)));
     }
 
     static JPanel domainSetupPanel(DomainModel domain) {

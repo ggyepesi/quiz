@@ -86,6 +86,7 @@ public final class ConfigurationReferenceInventory {
         COMPANION_ROLE_FIELD,
         INVERSE_FIELD,
         UNION_SOURCE_FIELD,
+        POPULATION_RANK_FIELD,
         RANKED_CANDIDATE_FIELD,
         OWNED_FIELD_OVERRIDE,
         RELATED_RANKING_FIELD,
@@ -571,6 +572,10 @@ public final class ConfigurationReferenceInventory {
                 addField(entries, source, fieldTarget(project, field.entityClassName(), rank.field()),
                         Relation.RELATED_RANKING_FIELD, "ranking field", true, null);
             }
+        }
+        if (PopulationRankField.isRank(field)) {
+            addLocalField(entries, project, owner, source, mapping.rankBy(),
+                    Relation.POPULATION_RANK_FIELD, "class ranking field");
         }
         var chart = field.collectionChart();
         if (chart != null) {

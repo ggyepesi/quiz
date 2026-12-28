@@ -170,6 +170,7 @@ public class FieldSourcePanel extends JPanel {
     private FormRow propertyDirectionRow;
     private FormRow inverseFieldRow;
     private FormRow exactInverseSourceRow;
+    private FormRow populationRankRow;
     private FormRow unionSourcesRow;
     private FormRow unionFilterFieldRow;
     private FormRow unionFilterValueRow;
@@ -324,6 +325,7 @@ public class FieldSourcePanel extends JPanel {
                             && !StatementMapFields.isMapProduction(kind))
                     .toArray(FieldProductionKind[]::new));
     private final JComboBox<String> inverseFieldBox = new JComboBox<>();
+    private final JComboBox<String> populationRankBox = new JComboBox<>();
     private final JCheckBox exactInverseSource = new JCheckBox("Exclude subclasses of the source class");
     // A union's sources are picked from the owning class's declared field tree with
     // the finite field picker the quiz key uses; a typed path is how a model drifts
@@ -523,6 +525,8 @@ public class FieldSourcePanel extends JPanel {
         productionBox.setToolTipText(
                 productionExplain((FieldProductionKind) productionBox.getSelectedItem()));
         inverseFieldBox.setName("field.source.inverseField");
+        populationRankBox.setName("field.source.populationRank");
+        populationRankBox.setToolTipText("Rank all loaded instances of this class by this value, highest first.");
         exactInverseSource.setName("field.source.exactInverseClass");
         inverseFieldBox.setToolTipText("The forward reference on the target class whose "
                 + "values this collection reverses. No datasource query is issued.");
@@ -872,6 +876,7 @@ public class FieldSourcePanel extends JPanel {
                 && production != FieldProductionKind.OWNED_COMPONENT
                 && production != FieldProductionKind.INVERT
                 && production != FieldProductionKind.UNION
+                && production != FieldProductionKind.POPULATION_RANK
                 && production != FieldProductionKind.OWNER_REFERENCE
                 && production != FieldProductionKind.STATEMENT_SUBJECT
                 && production != FieldProductionKind.STATEMENT_OBJECT
@@ -2471,6 +2476,8 @@ public class FieldSourcePanel extends JPanel {
         subjectBox.removeAllItems();
         matchValueBox.removeAllItems();
         matchRoleBox.removeAllItems();
+        populationRankBox.removeAllItems();
+        populationRankBox.addItem("");
 
         // Subject may be a sibling field OR the reify "source" — offer both.
         subjectBox.addItem("source");
@@ -2493,6 +2500,8 @@ public class FieldSourcePanel extends JPanel {
 
         if (field != null) {
             FieldSourceMapping m = field.mapping();
+            PopulationRankField.measures(projectModel, owner, field).forEach(populationRankBox::addItem);
+            if (PopulationRankField.isRank(field)) populationRankBox.setSelectedItem(m.rankBy());
             subjectBox.setSelectedItem(
                     m.subjectField().isEmpty() ? "source" : m.subjectField());
             matchValueBox.setSelectedItem(m.matchValueField());
@@ -2509,6 +2518,7 @@ public class FieldSourcePanel extends JPanel {
         applicable(unionSourcesRow, pk == FieldProductionKind.UNION);
         applicable(unionFilterFieldRow, pk == FieldProductionKind.UNION);
         applicable(unionFilterValueRow, pk == FieldProductionKind.UNION);
+        applicable(populationRankRow, pk == FieldProductionKind.POPULATION_RANK);
         // A DATE field (Auto production) can overlay its value from a referenced
         // date — year ← via.source (e.g. edition.date) — a field-level transform
         // that composes with the field's own source. Enable via (Subject field) +
@@ -2625,6 +2635,7 @@ public class FieldSourcePanel extends JPanel {
         productionRow = FormRow.add(form, c, y++, "Load as:", productionBox);
         inverseFieldRow = FormRow.add(form, c, y++, "Inverse of:", inverseFieldBox);
         exactInverseSourceRow = FormRow.add(form, c, y++, "Source scope:", exactInverseSource);
+        populationRankRow = FormRow.add(form, c, y++, "Rank by field:", populationRankBox);
         unionSourcesRow = FormRow.add(form, c, y++, "Union of fields:",
                 unionSourcesHolder);
         unionFilterFieldRow = FormRow.add(form, c, y++, "Filter by field on each member", unionFilterField);
@@ -3576,6 +3587,15 @@ public class FieldSourcePanel extends JPanel {
         WikidataValueFilterOperator filter = operatorOf((String) filterOpBox.getSelectedItem());
         Double filterValue;
         FieldProductionKind pk = (FieldProductionKind) productionBox.getSelectedItem();
+        boolean populationRank = pk == FieldProductionKind.POPULATION_RANK;
+        if (populationRank && (definition.type() != FieldType.NUMBER
+                || definition.cardinality() != FieldCardinality.SINGLE)) {
+            return new WriteResult("A class rank holds one number.", "", false);
+        }
+        String rankMeasure = selectedText(populationRankBox);
+        if (populationRank && !PopulationRankField.measures(projectModel, owner, field).contains(rankMeasure)) {
+            return new WriteResult("Choose a single numeric field to rank the class by.", "", false);
+        }
         boolean sharedLookup = selectedRelatedLookup() != null;
         boolean relatedObjects = pk == FieldProductionKind.CHILD_OBJECTS && selectedSourceType() == FieldSourceType.SPARQL;
         boolean relatedLookup = relatedObjects || sharedLookup;
@@ -3584,7 +3604,7 @@ public class FieldSourcePanel extends JPanel {
         int limit = field.mapping().limit();
         var subjects = relatedLookup ? configuredStartingSubjects() : null;
         try {
-            datasourceBinding = selectedSourceType() == FieldSourceType.DATASOURCE
+            datasourceBinding = !populationRank && selectedSourceType() == FieldSourceType.DATASOURCE
                     ? editedDatasourceBinding() : null;
             filterValue = filter == null ? null : editedNumericFilterValue();
             if (WikipediaTableReferenceFieldOperation.readsReferences(datasourceBinding)) {
@@ -3627,6 +3647,7 @@ public class FieldSourcePanel extends JPanel {
         // to revisit it.
 
         FieldSourceMapping m = field.mapping();
+        if (populationRank || PopulationRankField.isRank(field)) m.rankBy(populationRank ? rankMeasure : "");
         boolean editedValueRestriction = supportsAllowedEntityValues(definition, selectedSourceType(), pk);
         boolean hadValueRestriction = supportsAllowedEntityValues(field.definition(), m.sourceType(),
                 m.productionKind());
@@ -3700,7 +3721,7 @@ public class FieldSourcePanel extends JPanel {
         boolean statementObject = pk == FieldProductionKind.STATEMENT_OBJECT;
         boolean statementParticipants =
                 pk == FieldProductionKind.STATEMENT_PARTICIPANTS;
-        if (ownedComponent || inverse || union || statementSubject || statementObject) {
+        if (ownedComponent || inverse || union || populationRank || statementSubject || statementObject) {
             // The edge itself is the producer. The component's declared fields load
             // their own properties using the owner's identifier.
             m.propertyPid("");
@@ -3709,7 +3730,8 @@ public class FieldSourcePanel extends JPanel {
             m.valueLanguage("");
             m.qualifierCondition(null);
             m.qualifierDateMode(QualifierDateMode.YEAR);
-            if (statementSubject || statementObject) {
+            if (populationRank) m.sourceType(FieldSourceType.SPARQL);
+            if (populationRank || statementSubject || statementObject) {
                 // Every OTHER producer goes with it. Clearing only the bindings left
                 // the fallback mapping and the category rule standing, and the next
                 // save re-derived their bindings from those — so the field came back
@@ -4043,6 +4065,7 @@ public class FieldSourcePanel extends JPanel {
                     + "combine the values already present at the configured field paths, "
                     + "preserving their order and removing duplicates.<br><i>Example:</i> "
                     + "allMoons = moons + moonKinds.moons.</html>";
+            case POPULATION_RANK -> "Rank all loaded instances of this class by a numeric field, highest first.";
             case OWNER_REFERENCE -> "<html><b>Owner reference</b> — <b>derived</b>, "
                     + "not fetched: the instance at the production site that produced "
                     + "this owned instance. Declared once on every Owned class; it is "

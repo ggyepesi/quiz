@@ -68,16 +68,21 @@ public final class ConfiguredGroups {
 
         /** Groups with their own card identity can reveal this section from a link. */
         public List<Viewable> independentTargets() {
-            var targets = new ArrayList<Viewable>();
+            return nodes().stream().filter(group -> group.groupCardTarget() == group)
+                    .map(Viewable.class::cast).toList();
+        }
+
+        List<ViewableGroup<?>> nodes() {
+            var nodes = new ArrayList<ViewableGroup<?>>();
             var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<ViewableGroup<?>, Boolean>());
             var pending = new java.util.ArrayDeque<ViewableGroup<?>>(root.getChildren());
             while (!pending.isEmpty()) {
                 var group = pending.removeFirst();
                 if (!seen.add(group)) continue;
-                if (group.groupCardTarget() == group) targets.add(group);
+                nodes.add(group);
                 pending.addAll(group.getChildren());
             }
-            return List.copyOf(targets);
+            return List.copyOf(nodes);
         }
     }
 

@@ -45,7 +45,7 @@
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 6 item(s)
+  combo: 7 item(s)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — property P31 points to Q5
     label: Instances produced: Person
@@ -91,7 +91,7 @@
   box: Additional population sources
     list
     label: Add:
-    combo: 7 item(s)
+    combo: 8 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -699,7 +699,7 @@ subjects from Person
     combo: 4 item(s)
     check: Hide by default
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾
@@ -757,7 +757,7 @@ subjects from Person
     combo: 4 item(s)
     check: Hide by default
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾
@@ -940,7 +940,7 @@ subjects from Person
     combo: 5 item(s)
     check: Hide by default
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾
@@ -1221,14 +1221,14 @@ subjects from Person
     label: Alias:
     text: []
     label: Superclass:
-    combo: 24 item(s)
+    combo: 7 item(s)
     label: QuizApp:
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 7 item(s)
+  combo: 8 item(s)
   label: Geometry method *:
   combo: 3 item(s)
   label: Use Natural Earth English name if Wikidata has no label:
@@ -1237,7 +1237,7 @@ subjects from Person
   box: Additional population sources
     list
     label: Add:
-    combo: 7 item(s)
+    combo: 8 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -1261,7 +1261,7 @@ subjects from Person
     combo: 4 item(s)
     check: Hide by default
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   label: Reads
   label: From:
   button: Wikipedia — Infobox value ▾
@@ -1320,7 +1320,7 @@ subjects from Person
     combo: 4 item(s)
     check: Hide by default
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾
@@ -1373,7 +1373,7 @@ subjects from Person
     combo: 4 item(s)
     check: Hide by default
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾
@@ -1433,7 +1433,7 @@ subjects from Person
     combo: 4 item(s)
     check: Hide by default
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   box: On demand datasource
     button: NaturalEarth.country(Text isoCode, …)
     button: Edit result view…
@@ -1470,7 +1470,7 @@ subjects from Person
     combo: 4 item(s)
     check: Hide by default
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   box: On demand datasource
     button: NaturalEarth.settlement(Text wikidataId, …)
     button: Edit result view…
@@ -1507,7 +1507,7 @@ subjects from Person
     combo: 4 item(s)
     check: Hide by default
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   box: On demand datasource
     button: NaturalEarth.river(Text wikidataId, …)
     button: Edit result view…
@@ -1550,7 +1550,7 @@ subjects from Person
     combo: 4 item(s)
     check: Hide by default
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   box: On demand datasource
     button: NaturalEarth.waterBody(Text wikidataId, …)
     button: Edit result view…
@@ -1625,7 +1625,7 @@ subjects from Person
   label: Allowed link population
   combo: 1 item(s)
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   label: Inverse of:
   combo: 3 item(s)
   label: Source scope:
@@ -1650,7 +1650,7 @@ subjects from Person
     combo: 4 item(s)
     check: Hide by default
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾
@@ -1730,7 +1730,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 10 item(s)
+    combo: 34 item(s)
       text: [Painting]
     check: no class (keep label)
     label: Count:
@@ -1741,7 +1741,7 @@ subjects from Person
   box: Collection chart
     check: Show comparison chart
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾
@@ -1807,15 +1807,15 @@ subjects from Person
   button: Re-fetch on next enrich
   button: Apply field source
 
-== Wikidata method - Movement.start ==
+== Rank within class - Painter.sitelinkRank ==
   box: Field settings
   box: Field definition
     label: Field name:
-    text: [start]
+    text: [sitelinkRank]
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 10 item(s)
+    combo: 34 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1824,7 +1824,30 @@ subjects from Person
     combo: 4 item(s)
     check: Hide by default
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
+  label: Rank by field:
+  combo: 2 item(s)
+  button: Examples…
+  button: Apply field source
+
+== Wikidata method - Movement.start ==
+  box: Field settings
+  box: Field definition
+    label: Field name:
+    text: [start]
+    label: Holds:
+    combo: 9 item(s)
+    label: Of class:
+    combo: 34 item(s)
+      text: [(none)]
+    check: no class (keep label)  (disabled)
+    label: Count:
+    combo: 2 item(s)
+    label: Display:
+    combo: 4 item(s)
+    check: Hide by default
+  label: Load as:
+  combo: 13 item(s)
   label: Reads
   label: From:
   button: Wikidata — Date with fallback ▾
@@ -1857,9 +1880,9 @@ subjects from Person
     button: Remove  (disabled)
     button: Open  (disabled)
   label: Subject field:
-  combo: 3 item(s)
+  combo: 4 item(s)
   label: Match value field:
-  combo: 3 item(s)
+  combo: 4 item(s)
     text: []
   button: Examples…
   button: Re-fetch on next enrich
@@ -1897,7 +1920,7 @@ subjects from Person
   box: Collection chart
     check: Show comparison chart
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   label: Reads
   label: From:
   button: RegionDiscovery — Regions of a country ▾
@@ -1949,7 +1972,7 @@ subjects from Person
     check: Hide by default
   label: Keys link to Country instances.
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   label: Reads
   label: From:
   button: Wikipedia — Links from matching table rows ▾
@@ -2021,7 +2044,7 @@ subjects from Person
     check: Hide by default
   label: Keys link to Country instances.
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   label: Reads
   label: From:
   button: Wikipedia — Links from matching table rows ▾
@@ -2142,14 +2165,14 @@ subjects from Person
     label: Alias:
     text: [Body of water]
     label: Superclass:
-    combo: 24 item(s)
+    combo: 7 item(s)
     label: QuizApp:
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 7 item(s)
+  combo: 8 item(s)
   label: Method
   button: WaterDiscovery.Waters by Wikidata type(List types)
   piece: OrderedChoiceList  [Wikidata types]
@@ -2160,7 +2183,7 @@ subjects from Person
   box: Additional population sources
     list
     label: Add:
-    combo: 7 item(s)
+    combo: 8 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -2266,7 +2289,7 @@ subjects from Person
     combo: 4 item(s)
     check: Hide by default
   label: Load as:
-  combo: 12 item(s)
+  combo: 13 item(s)
   label: Corroborated membership:
   check: Agreement and group-side lists decide; review the rest
   label: Reads
@@ -2616,7 +2639,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 6 item(s)
+  combo: 7 item(s)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — property P279 points to Q10884 or their subclasses
     label: Instances produced: Tree
@@ -2705,7 +2728,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   box: Additional population sources
     list
     label: Add:
-    combo: 7 item(s)
+    combo: 8 item(s)
     button: Add  (disabled)
     button: Remove
     button: Up  (disabled)
@@ -2773,7 +2796,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 4 item(s)  (disabled)
     check: Hide by default  (disabled)
   label: Load as:
-  combo: 12 item(s)  (disabled)
+  combo: 13 item(s)  (disabled)
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾  (disabled)
@@ -2852,7 +2875,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 4 item(s)  (disabled)
     check: Hide by default  (disabled)
   label: Load as:
-  combo: 12 item(s)  (disabled)
+  combo: 13 item(s)  (disabled)
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾  (disabled)
@@ -2915,7 +2938,7 @@ Members of group (Member-side claim): Related record → P463 → this record
       combo: 4 item(s)
       check: Hide by default
     label: Load as:
-    combo: 12 item(s)
+    combo: 13 item(s)
     label: Reads
     label: From:
     button: Wikidata — Statement property ▾

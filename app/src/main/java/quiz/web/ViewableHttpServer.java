@@ -27,11 +27,13 @@ import com.sun.net.httpserver.HttpServer;
 import domain.group.ViewableGroup;
 import domain.workbench.modelbuilder.web.ModelBuilderApi;
 import domain.workbench.modelbuilder.web.ModelBuilderAuth;
+import objectview.field.FieldPath;
 import objectview.media.ImageRef;
 import objectview.Viewable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import quiz.QuizInputs;
+import quiz.data.QuizTopN;
 import quiz.graph.ConnectionRule;
 import quiz.ordering.EqualValuePolicy;
 import quiz.ordering.OrderKey;
@@ -43,6 +45,7 @@ import quiz.web.ordering.OrderingQuizView;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.PrintStream;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
@@ -133,6 +136,12 @@ public class ViewableHttpServer {
         savedQuizzes = new SavedQuizzes(storage, store, classes, mapServices);
         quizAuthors = authors;
         return this;
+    }
+
+    public void printQuizEditorCredentials(PrintStream output) {
+        if (quizAuthors instanceof ModelBuilderAuth auth) {
+            auth.printQuizEditorCredentials(output);
+        }
     }
 
     public void start(int port) throws IOException {
@@ -596,14 +605,19 @@ public class ViewableHttpServer {
             var renderer = store.renderer(address);
             var connections = path == null || path.isBlank()
                     ? renderer.quizConnectionFields(first) : List.<QuizInputs.ConnectionField>of();
+            boolean topLevel = path == null || path.isBlank();
             List<Map<String, Object>> out = new ArrayList<>();
+            boolean withinCollection = renderer.quizCollectionPath(first, FieldPath.parse(path));
             for (var field : renderer.quizFieldChoices(first, path)) {
                 String kind = ViewableJson.webKind(field);
                 out.add(Map.of("name", field.name(), "label", field.label(), "kind", kind,
+                        "collection", withinCollection || field.collection()
+                                || field.kind() == objectview.field.FieldKind.COLLECTION,
                         "expandable", field.role() != objectview.field.FieldRole.DISPLAY
                                 && ("ref".equals(kind) || "refs".equals(kind)),
                         "connection", ConnectionRule.Kind.RELATION.supports(field),
                         "sharedValueConnection", ConnectionRule.Kind.SHARED_VALUE.supports(field),
+                        "canRank", topLevel && QuizTopN.offers(field),
                         "nestedConnections", connections.stream().filter(choice -> choice.path().size() > 1
                                 && field.name().equals(choice.path().first()))
                                 .map(choice -> Map.of("name", choice.path().dotted(), "label", choice.label(),

@@ -1,6 +1,9 @@
 package quiz.web;
 
+import static quiz.QuizInputs.withoutCoveredParents;
+
 import objectview.Viewable;
+import objectview.media.ImagePreviewProvider;
 import quiz.QuizHints;
 import quiz.data.FixedChoiceOptions;
 import quiz.ocr.QuizImageBlurrer;
@@ -10,6 +13,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
@@ -34,20 +38,14 @@ public final class QuizGenerator {
             List<String> promptFields,
             List<String> answerFields,
             int n) throws Exception {
-        return generate(store, address, group, promptFields, answerFields, n, null, false, false, false);
+        return generate(store, address, store.members(address, group), promptFields, answerFields, n,
+                null, false, false, false, null, null, Map.of());
     }
 
-    static Quiz generate(ViewableStore store, ViewableStore.Address address, String group,
-            List<String> promptFields, List<String> answerFields, int n, HintField hint,
-            boolean allOptions, boolean hideQueryLinks, boolean hideAnswerLinks) throws Exception {
-        return generate(store, address, group, promptFields, answerFields, n, hint,
-                allOptions, hideQueryLinks, hideAnswerLinks, null, null);
-    }
-
-    static Quiz generate(ViewableStore store, ViewableStore.Address address, String group,
+    static Quiz generate(ViewableStore store, ViewableStore.Address address, Collection<Viewable> all,
             List<String> promptFields, List<String> answerFields, int n, HintField hint,
             boolean allOptions, boolean hideQueryLinks, boolean hideAnswerLinks,
-            QuizMapClue.Prepared map, QuizMapClue.Run maps)
+            QuizMapClue.Prepared map, QuizMapClue.Run maps, Map<String, Integer> promptLimits)
             throws Exception {
 
         String type = address.toString();
@@ -61,16 +59,20 @@ public final class QuizGenerator {
         promptFields = withoutCoveredParents(promptFields);
         answerFields = withoutCoveredParents(answerFields);
 
-        Collection<Viewable> all = store.members(address, group);
         var renderer = store.renderer(address);
+        var sample = all == null || all.isEmpty() ? null : all.iterator().next();
         var mapField = map == null ? null : map.selection().field();
-        String prompt = map == null ? fieldLabels(renderer, all, promptFields)
+        String prompt = map == null ? fieldLabels(renderer, sample, address.type(), promptFields)
                 : promptFields.stream().map(field -> field.equals(mapField) ? "Blind map"
-                        : fieldLabels(renderer, all, List.of(field))).collect(java.util.stream.Collectors.joining(", "));
-        String ask = fieldLabels(renderer, all, answerFields);
+                        : renderer.quizFieldLabel(sample, field, address.type()))
+                        .collect(java.util.stream.Collectors.joining(", "));
+        String ask = fieldLabels(renderer, sample, address.type(), answerFields);
         if (all == null || (map == null && promptFields.isEmpty()) || answerFields.isEmpty()) {
             return new Quiz(type, prompt, ask, List.of());
         }
+        boolean classAnswer = answerFields.size() == 1 && renderer.quizDisplayAnswer(sample, answerFields.getFirst());
+        var clueFields = QuizPrompt.of(renderer, sample, promptFields,
+                answerFields, promptLimits, hideQueryLinks, mapField);
 
         // exclude = this entity's own answer value(s); a distractor must not be
         // one of them. For a collection answer field (e.g. sharesBorderWith) the
@@ -97,21 +99,11 @@ public final class QuizGenerator {
         selected.addAll(answerFields);
 
         for (Viewable q : all) {
-            List<ViewableView.Field> prompts = new ArrayList<>();
-            int mapIndex = 0;
-            for (String pf : promptFields) {
-                if (pf.equals(mapField)) {
-                    mapIndex = prompts.size();
-                    continue;
-                }
-                ViewableView.Field fv = imageField(renderer, type, q, pf, selected, hideQueryLinks);
-                if (fv != null) {
-                    prompts.add(fv);
-                }
-            }
+            var display = clueFields.render(renderer, type, q);
+            if (display == null) continue;
             String mapArgument = map == null ? null : map.argument(q);
-            if (map == null ? prompts.isEmpty() : mapArgument == null) continue;
-            var questionPrompt = new Prompt(prompts, mapArgument, mapIndex);
+            if (map == null ? display.fields().isEmpty() : mapArgument == null) continue;
+            var questionPrompt = new Prompt(display.fields(), mapArgument, display.mapIndex());
 
             String answer;
             Set<String> exclude;
@@ -214,7 +206,7 @@ public final class QuizGenerator {
 
         var choices = allOptions ? pool.stream().sorted(String.CASE_INSENSITIVE_ORDER).map(value ->
                 new Quiz.Choice(value, value, answerImages.get(value), renderedAnswers.get(value))).toList() : null;
-        return new Quiz(type, prompt, ask, questions, choices);
+        return new Quiz(type, prompt, ask, questions, choices, classAnswer);
     }
 
     static List<ViewableView.Field> answerPresentation(ViewableJson renderer, String type, Viewable owner,
@@ -237,26 +229,19 @@ public final class QuizGenerator {
     // field for a non-image. A nested collection image strip is blurred per
     // member unless the sibling display field is also selected (so it doesn't reveal
     // the answer); a top-level image uses the name-blur endpoint as before.
-    private static ViewableView.Field imageField(
+    static ViewableView.Field imageField(
             ViewableJson renderer, String type, Viewable q, String field, Set<String> selected, boolean hideInstanceLinks) {
-        ViewableView.Field fv = renderer.servedField(q, field, hideInstanceLinks);
-        if (fv == null) {
-            return null;
-        }
-        boolean image = "image".equals(fv.kind()) || "images".equals(fv.kind());
-        if (!image) {
-            return fv;
-        }
-        if (field.indexOf('.') > 0) {
-            if (!selected.contains(siblingNamePath(field))) {
-                ViewableView.Field blurred = ViewableJson.blurredImageStrip(q, field);
-                if (blurred != null) {
-                    return blurred;
-                }
-            }
-            return fv; // nested, name revealed -> direct images
-        }
-        return blurredIfNeeded(type, q, field, fv);
+        boolean nested = field.indexOf('.') > 0;
+        boolean hideName = !nested || !selected.contains(siblingNamePath(field));
+        return renderer.servedField(q, field, hideInstanceLinks, (occurrence, value) -> {
+            var member = occurrence.renderOwner();
+            if (!hideName || member == null) return value.withImageUrls(QuizGenerator::previewUrl);
+            String memberType = member.typeName();
+            int split = type.lastIndexOf(ViewableStore.Address.SEPARATOR);
+            String address = !nested ? type : split < 0 || memberType.indexOf(ViewableStore.Address.SEPARATOR) >= 0
+                    ? memberType : type.substring(0, split + 1) + memberType;
+            return blurredIfNeeded(address, member, occurrence.field().name(), value);
+        });
     }
 
     // The image URLs of an image field: [url] for a single, all values for a
@@ -274,34 +259,9 @@ public final class QuizGenerator {
         return List.of();
     }
 
-    static String fieldLabels(ViewableJson renderer, Collection<Viewable> instances, List<String> fields) {
-        Viewable sample = instances == null || instances.isEmpty() ? null : instances.iterator().next();
-        return fields.stream().map(field -> renderer.quizFieldLabel(sample, field))
+    static String fieldLabels(ViewableJson renderer, Viewable sample, String className, List<String> fields) {
+        return fields.stream().map(field -> renderer.quizFieldLabel(sample, field, className))
                 .collect(java.util.stream.Collectors.joining(", "));
-    }
-
-    // Drops a path that is a strict prefix of another selected path: "stars" is
-    // dropped when "stars.name" (or "stars.apparentMagnitude") is also present,
-    // since the child paths now define what to show for that field. Preserves
-    // order and keeps standalone paths untouched.
-    static List<String> withoutCoveredParents(List<String> fields) {
-        if (fields == null) {
-            return List.of();
-        }
-        List<String> out = new ArrayList<>();
-        for (String f : fields) {
-            boolean covered = false;
-            for (String other : fields) {
-                if (!other.equals(f) && other.startsWith(f + ".")) {
-                    covered = true;
-                    break;
-                }
-            }
-            if (!covered) {
-                out.add(f);
-            }
-        }
-        return out;
     }
 
     // For a nested field path, the sibling display path under the same parent.
@@ -320,12 +280,15 @@ public final class QuizGenerator {
         // a top-level image of this entity — the blur OCRs *this* entity's name,
         // which is meaningless for a nested (dotted-path) image of some other
         // object, so those are left as their direct image URL.
-        if ("image".equals(fv.kind())
-                && field.indexOf('.') < 0
-                && QuizImageBlurrer.blurs(type, q.getDisplayName())) {
-            return ViewableView.Field.image(
-                    fv.name(), BlurredImageService.blurUrl(type, q.getIdentifier(), field));
+        if ("image".equals(fv.kind()) && field.indexOf('.') < 0
+                && QuizImageBlurrer.blurs(BlurredImageService.maskType(type, q.getDisplayName()), q.getDisplayName())) {
+            return fv.withImageUrls(url -> BlurredImageService.blurUrl(type, q.getIdentifier(), field));
         }
-        return fv;
+        return fv.withImageUrls(QuizGenerator::previewUrl);
+    }
+
+    static String previewUrl(String url) {
+        String preview = ImagePreviewProvider.forSource(url);
+        return preview.isBlank() ? url : preview;
     }
 }

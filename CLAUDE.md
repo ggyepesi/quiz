@@ -683,6 +683,8 @@ construct per thing produced:
   cannot resolve reliably.
 - **The quiz generator handles question and answer ambiguity.** Keep source values
   intact in Build and saved domain curation when they are unsuitable for a particular quiz.
+- **Keep QuizApp and the web quiz in sync.** Implement shared configuration and gameplay
+  behavior once, and verify changes in both clients.
 - **Quiz types share selection semantics.** Question/answer indexing, correctness and
   exhaustion are common quiz-domain processing; a quiz type owns only its genuinely distinct
   layout and interaction. A fixed-size choice set is constructed once and rendering never
@@ -707,6 +709,11 @@ construct per thing produced:
   instance still exceeds the indexable combination limit, quiz creation stops without a
   partial index and reports that instance together with the contributing fields and their
   value counts.
+  A saved quiz can set a display maximum for each selected collection clue. It shows the
+  first available values in presentation order before questions with the same clue are
+  grouped. Answer values and the saved collections retain all of their items.
+  A selected collection clue is required: an instance with no value for it produces no
+  question. An empty single-value clue is left out and the remaining clues still show.
 - **ObjectView DISPLAY is an ordinary field with one presentation role.** It is selected,
   hidden, searched, sorted and projected by the same `ViewConfig` rules as every other field.
   When selected, its one painted occurrence is that object's title/caption; it is not repeated
@@ -843,9 +850,10 @@ construct per thing produced:
   A group holds members. A subclass classifies instances.
   A project declares its group templates independently of its classes. The template supplies
   a fixed structure for members and child groups, and gives each group a separate identity and
-  a class instance or text as its description. A template can also acquire groups directly
-  with no description class. Their source identities supply names and evidence, and the
-  template declares the member class, sources and review policy for the built-in Members field.
+  a class instance or text as its description, unless the record is the card. A template can
+  also acquire groups directly with no description class. Their source identities supply names
+  and evidence, and the template declares the member class, sources and review policy for the
+  built-in Members field.
   A Wikipedia list template reads the same structured entries and links as Discovery and links
   existing members. It can name a Wikidata member property for a linked group article and an
   expected number of members. A group uses its Wikidata identity when known, otherwise the
@@ -858,7 +866,15 @@ construct per thing produced:
   members in the open project and on reopen, with no Build required. Build reuses the choice
   while that evidence matches. Build saves template groups with the same snapshot
   as the instances. Instance-backed nodes use the typed description's identity. Text-backed
-  nodes use the caption and the identities of their in-scope parent groups. The saved graph
+  nodes use the caption and the identities of their in-scope parent groups.
+  A template over a loaded class may instead declare **The group record is the card**.
+  Each group is then its record's card: it has the record's class and identifier, has no
+  separate description, and links to the group, including **Member of** links, open that
+  card. The card shows the group's members at the template's Members field, labelled
+  Members, read from the same group membership. The saved group graph still identifies each
+  group within its template. Painting's Movements groups are Movement cards whose Members
+  are their painters. The choice is refused for groups from saved reference values, a
+  Wikipedia source, a description field or a direct acquisition. The saved graph
   stores Build's direct members and child links. Load resolves these links onto the loaded instances,
   replays the group edits in the curation sidecar, and derives parents and the configured descendant
   membership. Accept saves reviewed member links and any new instances in curation, then updates

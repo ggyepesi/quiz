@@ -19,6 +19,7 @@ import objectview.field.FieldRole;
 import objectview.field.FieldSet;
 import objectview.field.ViewableContractFieldSet;
 import objectview.group.ViewableGroup;
+import objectview.media.MediaValueData;
 import objectview.render.GroupView;
 import objectview.render.TextRow;
 import objectview.search.MultiSearchBar;
@@ -26,14 +27,18 @@ import objectview.viewconfig.DomainGroupRoot;
 import objectview.viewconfig.ViewConfig;
 import objectview.viewconfig.ViewConfigEditor;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import quiz.data.ViewableKeyExtractor;
+import quiz.data.QuizTopN;
 import quiz.graph.SixDegreesPaths.MoveMode;
+import quiz.model.QuizMode;
 import domain.transform.ui.ReflectionDomain;
 import quiz.ui.QuizCardFactory;
 import quiz.ui.QuizCardRole;
 import quiz.web.ViewableHttpServer;
 import quiz.web.ViewableJson;
 import quiz.web.ViewableStore;
+import quiz.web.SavedQuizzes;
 import quiz.web.sources.DomainModelSource;
 
 import javax.swing.JButton;
@@ -41,6 +46,8 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JRadioButton;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
@@ -55,6 +62,8 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,6 +77,68 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 /** The selected domain class, not a Java constant in QuizFactory, owns the quiz's
  * instances, fields and saved grouping. */
 class QuizFactoryConfiguredDomainTest {
+
+    @Test void quizAppReopensAWebDefinitionAndSavesItsEditedCollectionLimit(@TempDir Path directory) throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var model = new GeneratedProjectModelStore()
+                .load(Path.of("../data/wikidata/painting/painting.model.json").toFile());
+        var works = java.util.stream.IntStream.rangeClosed(1, 2).mapToObj(index -> {
+            var work = new WikidataDynamicObject("Q" + (index + 10), "Painting " + index);
+            work.type("Painting");
+            work.put("image", new MediaValueData("Painting " + index, "https://example.test/" + index + ".jpg", false));
+            return work;
+        }).toList();
+        var painter = new WikidataDynamicObject("Q1", "Painter with works");
+        painter.type("Painter");
+        painter.put("works", works);
+        painter.put("nativeName", "Has works");
+        painter.put("sitelinkCount", 12);
+        var empty = new WikidataDynamicObject("Q2", "Painter without works");
+        empty.type("Painter");
+        empty.put("nativeName", "Has another clue but no works");
+        var domain = ProductCompiler.compile(model, List.of(painter, empty, works.getFirst(), works.getLast()));
+        var quizzes = SavedQuizzes.forDomain(storage, "Painting", domain);
+        var original = new SavedQuizzes.Definition("Paintings", "Web description", "Painter", QuizMode.LIST, "",
+                List.of("works.image", "nativeName"), List.of("@view:display"), 10, List.of(), List.of(), null,
+                false, false, null, null, Map.of("works.image", 2), new QuizTopN("sitelinkCount", 8));
+        assertEquals(1, quizzes.save(new SavedQuizzes.SaveRequest("Painting", original, null)).count());
+
+        var completed = new CountDownLatch(1);
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = QuizFactory.savedQuizEditor(storage, "Painting", domain);
+            var picker = labelledControl(panel, "Saved quiz", JComboBox.class);
+            picker.setSelectedIndex(1);
+            var limit = labelledControl(panel, "Max items for works.image", JTextField.class);
+            assertEquals("2", limit.getText());
+            var topN = labelledControl(panel, "Top N", JTextField.class);
+            assertEquals("8", topN.getText());
+            var description = descendants(panel, JTextArea.class).findFirst().orElseThrow();
+            assertEquals("Web description", description.getText());
+            limit.setText("1");
+            topN.setText("9");
+            description.setText("Desktop description");
+            var save = descendants(panel, JButton.class).filter(button -> "Save quiz".equals(button.getText()))
+                    .findFirst().orElseThrow();
+            save.addPropertyChangeListener("enabled", event -> {
+                if (Boolean.TRUE.equals(event.getNewValue())) completed.countDown();
+            });
+            save.doClick();
+        });
+        assertTrue(completed.await(10, TimeUnit.SECONDS));
+
+        var reopened = quizzes.definitions("Painting").getFirst();
+        assertEquals("Desktop description", reopened.description());
+        assertEquals(Map.of("works.image", 1), reopened.promptLimits());
+        assertEquals(new QuizTopN("sitelinkCount", 9), reopened.topN());
+        assertEquals(original.size(), reopened.size());
+        assertEquals(original.queryFields(), reopened.queryFields());
+        assertEquals(original.answerFields(), reopened.answerFields());
+    }
+
+    private static <T> T labelledControl(Container panel, String label, Class<T> control) {
+        return descendants(panel, JLabel.class).filter(candidate -> label.equals(candidate.getText()))
+                .map(JLabel::getLabelFor).filter(control::isInstance).map(control::cast).findFirst().orElseThrow();
+    }
 
     @Test void quizPickerSelectsCurrencyKeysAndKeepsDetailsWithTheirOwnKey() throws Exception {
         var model = new GeneratedProjectModelStore().load(Path.of("../data/wikidata/countries/countries.model.json").toFile());

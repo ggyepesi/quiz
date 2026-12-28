@@ -154,6 +154,28 @@ public record ViewableView(
                     size, open, links, heading, true, entries, hoverText);
         }
 
+        Field withImageUrls(java.util.function.UnaryOperator<String> prepare) {
+            if ("image".equals(kind) && url != null) {
+                return new Field(name, kind, value, values, label, prepare.apply(url), ref, refs,
+                        nodes, size, open, links, heading, sourceField, entries, hoverText);
+            }
+            if ("images".equals(kind) && values != null) {
+                return new Field(name, kind, value, values.stream().map(prepare).toList(), label, url,
+                        ref, refs, nodes, size, open, links, heading, sourceField, entries, hoverText);
+            }
+            return this;
+        }
+
+        Field withMaxItems(int max) {
+            return new Field(name, kind, value, firstItems(values, max), label, url, ref, firstItems(refs, max),
+                    firstItems(nodes, max), size == null ? null : Math.min(size, max), open, links,
+                    heading, sourceField, firstItems(entries, max), hoverText);
+        }
+
+        private static <T> List<T> firstItems(List<T> items, int max) {
+            return items == null || items.size() <= max ? items : List.copyOf(items.subList(0, max));
+        }
+
         Field withHoverText(String help) {
             return help == null || help.isBlank() ? this : new Field(
                     name, kind, value, values, label, url, ref, refs, nodes,

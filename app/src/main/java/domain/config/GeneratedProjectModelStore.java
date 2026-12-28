@@ -213,6 +213,24 @@ public final class GeneratedProjectModelStore {
     public String toJson(
             GeneratedProjectModel model) throws IOException {
 
+        validateForSerialization(model);
+        return mapper.writeValueAsString(model);
+    }
+
+    /**
+     * The snapshot depends on the configured links, while the other domain supplies
+     * the linked cards and their schema. Validate the resolved model before projecting
+     * out those schema-only copies. Model imports still contribute to generation.
+     */
+    public String generationJson(GeneratedProjectModel model) throws IOException {
+        validateForSerialization(model);
+        var source = model.copy();
+        source.declaredClasses().stream().filter(GeneratedClassModel::isReferenced)
+                .toList().forEach(source::removeClass);
+        return mapper.writeValueAsString(source);
+    }
+
+    private static void validateForSerialization(GeneratedProjectModel model) throws IOException {
         if (model == null) {
             throw new IllegalArgumentException(
                     "model must not be null");
@@ -228,8 +246,6 @@ public final class GeneratedProjectModelStore {
                             + System.lineSeparator()
                             + validation.format());
         }
-
-        return mapper.writeValueAsString(model);
     }
 
     /** Compares authored values even while either model is incomplete or invalid. */

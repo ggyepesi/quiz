@@ -8,6 +8,7 @@ import domain.runtime
         .WikidataDynamicObject;
 import domain.config.GeneratedProjectModel;
 import domain.config.OnDemandFields;
+import domain.config.PopulationRankField;
 import domain.config.ModelImport;
 import domain.config.EntityBound;
 import domain.config.GeneratedProjectModelStore;
@@ -109,7 +110,7 @@ public final class DomainSave {
     private static final java.util.Set<String> OUTSIDE_GENERATION =
             java.util.Set.of("graphSource", "importedGraphInputs", "transformationSource", "buildOperations",
                     "excludeFromQuiz", "groupMembersOnly", "publishInstances", "populationInputIds",
-                    "collectionChart", "groupedMapTemplates", "groupedMapUses", "datasourceClasses");
+                    "collectionChart", "groupedMapTemplates", "groupedMapUses", "datasourceClasses", "recordAsCard");
 
     /**
      * Values used while mapping raw snapshot data, but not while acquiring or storing it.
@@ -133,7 +134,7 @@ public final class DomainSave {
                     ClassSourceBindings.alternativePopulationSource(clazz, null);
                     clazz.membership(membership);
                 }
-                clazz.fields().removeIf(OnDemandFields::isOnDemand);
+                clazz.fields().removeIf(field -> OnDemandFields.isOnDemand(field) || PopulationRankField.isRank(field));
                 resolveLookupFields(model, clazz.fields());
             }
             // Imports that supply runtime datasource methods do not affect saved instances.
@@ -145,7 +146,7 @@ public final class DomainSave {
                                         || !declaration.importedFrom().equalsIgnoreCase(reference.modelName());
                             }).toList())).filter(ModelImport::complete).toList());
             String json = withoutDeclarationIdentities(
-                    new GeneratedProjectModelStore().toJson(generationModel));
+                    new GeneratedProjectModelStore().generationJson(generationModel));
             if (!model.populationInputIds().isEmpty()) {
                 // A selection's declaration ID is bookkeeping. Its resolved name
                 // identifies the publication the project chose to acquire.

@@ -156,6 +156,14 @@ public final class GeneratedProjectModelValidator {
             validateOwnedComponentFields(project, clazz, problems);
             for (var field : clazz.fields()) {
                 if (field == null) continue;
+                if (PopulationRankField.isRank(field)) {
+                    if (field.type() != FieldType.NUMBER || field.cardinality() != FieldCardinality.SINGLE) {
+                        problems.add(Problem.error(path(clazz, field), "A class rank holds one number."));
+                    }
+                    if (!PopulationRankField.measures(project, clazz, field).contains(field.mapping().rankBy())) {
+                        problems.add(Problem.error(path(clazz, field), "Choose a single numeric field to rank the class by."));
+                    }
+                }
                 if (field.mapping().qualifierItemLabel() && !StatementFieldSemantics.readsQualifierItemLabels(clazz, field)) {
                     problems.add(Problem.error(path(clazz, field), "Reading item labels requires a list of text from a statement qualifier."));
                 }

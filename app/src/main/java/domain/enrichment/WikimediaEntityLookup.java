@@ -10,6 +10,7 @@ import wikidata.WikidataBatchFailureClassifier;
 import wikidata.WikidataIds;
 import wikidata.WikidataLanguageDefaults;
 import wikidata.explore.query.logical.StepGenerationLog;
+import wikipedia.WikipediaArticleClient.Site;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -195,6 +196,11 @@ public final class WikimediaEntityLookup {
      * having to guess the final article title.
      */
     public Query<Map<String, String>> qidsByWikipediaTitles(Collection<String> titles) {
+        return qidsByWikipediaTitles(WikidataLanguageDefaults.CODE, titles);
+    }
+
+    public Query<Map<String, String>> qidsByWikipediaTitles(String edition, Collection<String> titles) {
+        var site = Site.wikipedia(edition);
         List<String> requested = titles == null ? List.of() : titles.stream()
                 .filter(java.util.Objects::nonNull).map(String::trim)
                 .filter(value -> !value.isBlank()).distinct().toList();
@@ -204,7 +210,7 @@ public final class WikimediaEntityLookup {
             }
 
             @Override public String skeleton() {
-                return WikidataLanguageDefaults.wikipediaSite()
+                return site.host()
                         + " pageprops in batches of " + WIKIPEDIA_TITLES_PER_REQUEST + ", following redirects";
             }
 
@@ -230,7 +236,7 @@ public final class WikimediaEntityLookup {
                         queryType(), skeleton(), parameters(), step -> {
                             List<WorkUnit<Map<String, String>>> units = new ArrayList<>();
                             for (int from = 0; from < total; from += WIKIPEDIA_TITLES_PER_REQUEST) {
-                                units.add(wikipediaTitleUnit(requested.subList(
+                                units.add(wikipediaTitleUnit(site, requested.subList(
                                         from, Math.min(total, from + WIKIPEDIA_TITLES_PER_REQUEST)),
                                         from + 1));
                             }
@@ -265,12 +271,13 @@ public final class WikimediaEntityLookup {
         };
     }
 
-    private WorkUnit<Map<String, String>> wikipediaTitleUnit(List<String> titles, int first) {
-        URI uri = wikipediaTitleUri(titles);
+    private WorkUnit<Map<String, String>> wikipediaTitleUnit(Site site, List<String> titles, int first) {
+        URI uri = wikipediaTitleUri(site, titles);
         String joined = String.join("|", titles);
         String title = titles.size() == 1 ? "title " + first
                 : "titles " + first + "–" + (first + titles.size() - 1);
-        var descriptor = new WorkDescriptor("wikipedia-title-qids", "wikipedia-title-qids:" + joined, title,
+        var descriptor = new WorkDescriptor("wikipedia-title-qids",
+                "wikipedia-title-qids:" + site.host() + ":" + joined, title,
                 Map.of("titles", joined, "titleCount", Integer.toString(titles.size())));
         return new WorkUnit<>() {
             @Override public WorkDescriptor descriptor() { return descriptor; }
@@ -291,8 +298,8 @@ public final class WikimediaEntityLookup {
                 if (titles.size() < 2) return List.of();
                 int middle = titles.size() / 2;
                 return List.of(
-                        wikipediaTitleUnit(titles.subList(0, middle), first),
-                        wikipediaTitleUnit(titles.subList(middle, titles.size()), first + middle));
+                        wikipediaTitleUnit(site, titles.subList(0, middle), first),
+                        wikipediaTitleUnit(site, titles.subList(middle, titles.size()), first + middle));
             }
         };
     }
@@ -327,12 +334,11 @@ public final class WikimediaEntityLookup {
         return Map.copyOf(result);
     }
 
-    private static URI wikipediaTitleUri(List<String> titles) {
+    private static URI wikipediaTitleUri(Site site, List<String> titles) {
         String joined = String.join("|", titles == null ? List.of() : titles);
         String encoded = java.net.URLEncoder.encode(joined,
                 java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
-        return URI.create("https://" + WikidataLanguageDefaults.CODE
-                + ".wikipedia.org/w/api.php?action=query"
+        return URI.create("https://" + site.host() + "/w/api.php?action=query"
                 + "&prop=pageprops&ppprop=wikibase_item&redirects=1"
                 + "&format=json&formatversion=2&titles=" + encoded);
     }

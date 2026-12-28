@@ -4,7 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.BasicAuthenticator;
 import dataset.DomainStorage;
+import domain.build.GenerationPipeline;
+import domain.compile.transform.PoolCopy;
 import domain.compile.transform.ProductCompiler;
+import domain.compile.transform.ModelInverts;
 import domain.config.DatasourceModelFixture;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedProjectModel;
@@ -20,16 +23,20 @@ import domain.datasource.naturalearth.NaturalEarthMapFixture;
 import domain.datasource.naturalearth.NaturalEarthDatasourceProvider;
 import domain.datasource.schema.FieldType;
 import domain.runtime.WikidataDynamicObjectJsonStore;
+import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.DomainCatalog;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.EditableGroup;
 import domain.transform.FacetGroup;
 import domain.workbench.modelbuilder.web.ModelBuilderAuth;
 import objectview.field.TypedMapEntries;
+import objectview.group.ViewableGroup;
 import objectview.ViewableAdapter;
 import objectview.annotations.Reference;
 import objectview.field.LinkedTextSequence;
+import objectview.field.FieldSet;
 import objectview.media.MediaValueData;
+import objectview.plan.ScalarText;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import quiz.web.sources.DomainModelSource;
@@ -48,11 +55,14 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SavedQuizzesTest {
@@ -64,6 +74,172 @@ class SavedQuizzesTest {
     private static final String DELETE = "/api/saved-quizzes/delete";
 
     @TempDir Path directory;
+
+    @Test void paintingQuizRequiresTheWorkClueAndPersistsItsDisplayLimit() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var model = new GeneratedProjectModelStore()
+                .load(Path.of("../data/wikidata/painting/painting.model.json").toFile());
+        var painter = painterWithWorks("Q1", "Painter with images");
+        var empty = painterWithWorks("Q2", "Painter without works");
+        var unillustrated = painterWithWorks("Q3", "Painter without an illustrated work");
+        var ermine = new WikidataDynamicObject("Q474338", "Lady with an Ermine");
+        var other = new WikidataDynamicObject("Q4", "Other work");
+        var noImage = new WikidataDynamicObject("Q5", "Work without an image");
+        List.of(ermine, other, noImage).forEach(work -> work.type("Painting"));
+        String original = "https://commons.wikimedia.org/wiki/Special:FilePath/"
+                + "Lady%20with%20an%20Ermine%20-%20Leonardo%20da%20Vinci%20-%20Google%20Art%20Project.jpg";
+        String second = "https://example.test/other.jpg";
+        ermine.put("image", new MediaValueData("Lady with an Ermine", original, false));
+        other.put("image", new MediaValueData("Other work", second, false));
+        painter.put("works", List.of(ermine, other));
+        unillustrated.put("works", List.of(noImage));
+        var domain = ProductCompiler.compile(model, List.of(painter, empty, unillustrated, ermine, other, noImage));
+        var store = new ViewableStore();
+        DomainModelSource.register(store, "Painting", domain);
+        var classes = Map.of("Painting", List.of("Painter"));
+        var quizzes = new SavedQuizzes(storage, store, classes);
+        var definition = (ObjectNode) ViewableJson.mapper().readTree("""
+                {"name":"Identify the painter","className":"Painter","mode":"LIST",
+                 "queryFields":["works.image","nativeName"],"answerFields":["@view:display"],"size":10}
+                """);
+        var all = ViewableJson.mapper().treeToValue(definition, SavedQuizzes.Definition.class);
+        var defaultGame = assertInstanceOf(Quiz.class, quizzes.generate("Painting", all));
+        assertEquals(1, defaultGame.itemCount());
+        assertEquals("Painter", defaultGame.ask());
+        assertTrue(defaultGame.classAnswer());
+        assertEquals("Painter with images", defaultGame.questions().getFirst().answer());
+        assertEquals(List.of(original + "?width=500", second),
+                defaultGame.questions().getFirst().prompts().getFirst().values());
+
+        quizzes.save(new SavedQuizzes.SaveRequest("Painting", all, null));
+        var desktop = SavedQuizzes.forDomain(storage, "Painting", domain);
+        var originalDraft = desktop.definitions("Painting").getFirst();
+        assertEquals(all, originalDraft);
+        definition.putObject("promptLimits").put("works.image", 1);
+        var one = ViewableJson.mapper().treeToValue(definition, SavedQuizzes.Definition.class);
+        assertEquals(1, desktop.save(new SavedQuizzes.SaveRequest("Painting", one, originalDraft)).count());
+        var reopened = new SavedQuizzes(storage, store, classes);
+        var saved = reopened.find("Painting", "Identify the painter");
+        assertEquals(Map.of("works.image", 1), saved.promptLimits());
+        var limitedGame = assertInstanceOf(Quiz.class, reopened.play("Painting", saved));
+        assertEquals(1, limitedGame.itemCount());
+        assertEquals(List.of(original + "?width=500"), limitedGame.questions().getFirst().prompts().getFirst().values());
+        assertEquals(2, ((List<?>) painter.get("works")).size());
+    }
+
+    private static WikidataDynamicObject painterWithWorks(String qid, String label) {
+        var painter = new WikidataDynamicObject(qid, label);
+        painter.type("Painter");
+        painter.put("nativeName", label);
+        painter.put("works", List.of());
+        return painter;
+    }
+
+    @Test void topNShortlistsWithinTheGroupBeforeCheckingCluesAndLimitsQuestionsSeparately() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var modelFile = Path.of("../data/wikidata/painting/painting.model.json").toFile();
+        var model = new GeneratedProjectModelStore().load(modelFile);
+        var cubism = new WikidataDynamicObject("Q42934", "Cubism");
+        cubism.type("Movement");
+        var missing = painterWithWorks("Q1", "Highest, no work image");
+        var first = painterWithWorks("Q2", "First tied painter");
+        var second = painterWithWorks("Q3", "Second tied painter");
+        var below = painterWithWorks("Q4", "Below cutoff");
+        var outside = painterWithWorks("Q5", "Outside the group");
+        var unranked = painterWithWorks("Q6", "No rank");
+        var scores = Map.of(missing, 500, first, 300, second, 300, below, 100, outside, 900);
+        scores.forEach((card, value) -> card.put("sitelinkCount", value));
+        List.of(missing, first, second, below, unranked).forEach(card -> card.put("movements", List.of(cubism)));
+        var pool = new ArrayList<>(List.of(cubism, missing, first, second, below, outside, unranked));
+        for (var painter : List.of(first, second, below, outside, unranked)) {
+            var work = new WikidataDynamicObject(painter.qid() + "0", "Painting by " + painter.getDisplayName());
+            work.type("Painting");
+            work.put("image", new MediaValueData(work.getDisplayName(), "https://example.test/" + work.qid() + ".jpg", false));
+            painter.put("works", List.of(work));
+            pool.add(work);
+        }
+        ModelInverts.apply(model, pool, null);
+        var pipeline = new GenerationPipeline();
+        var previewRanks = new LinkedHashMap<String, String>();
+        try (var runtime = pipeline.buildRuntime(model)) {
+            pipeline.materialize(runtime, PoolCopy.deepCopy(pool)).stream()
+                    .filter(card -> card.typeName().equals("Painter"))
+                    .forEach(card -> previewRanks.put(card.getIdentifier(),
+                            ScalarText.of(FieldSet.of(card).read("sitelinkRank"))));
+        }
+        var snapshot = storage.snapshotFile("Painting");
+        Files.createDirectories(snapshot.toPath().getParent());
+        var groups = ConfiguredGroups.snapshotTemplates(model, ProductCompiler.compile(model, pool));
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(pool, snapshot, model,
+                List.of(), null, null, List.of(), groups);
+        assertTrue(values(ViewableJson.mapper().readTree(snapshot).path("entities").get(1))
+                        .noneMatch(card -> card.path("fields").has("sitelinkRank")),
+                "The numeric ranks must be projected from saved counts");
+        var reopened = DomainCatalog.open(snapshot, modelFile, storage);
+        var rankField = reopened.fieldSchema("Painter");
+        var ranks = new LinkedHashMap<String, Object>();
+        reopened.instancesOf("Painter").forEach(card ->
+                ranks.put(card.getIdentifier(), FieldSet.of(card, rankField).read("sitelinkRank")));
+        assertEquals(ranks.keySet(), previewRanks.keySet());
+        ranks.forEach((qid, rank) -> assertEquals(ScalarText.of(rank), previewRanks.get(qid), qid));
+        assertEquals(1, ranks.get("Q5"), "a painter outside Cubism is still part of the class ranking");
+        assertEquals(2, ranks.get("Q1"), "a painter without a clue is still ranked");
+        assertEquals(3, ranks.get("Q2"), "equal counts sort by card identity");
+        assertEquals(4, ranks.get("Q3"));
+        assertEquals(5, ranks.get("Q4"));
+        assertNull(ranks.get("Q6"));
+        var store = new ViewableStore();
+        DomainModelSource.register(store, "Painting", reopened);
+        var group = store.rootGroup(new ViewableStore.Address("Painting", "Painter")).getChildren().stream()
+                .flatMap(branch -> branch.getChildren().stream()).filter(node -> "Cubism".equals(node.getName()))
+                .findFirst().orElseThrow().getFullName();
+        var server = new ViewableHttpServer(store, storage).savedQuizzes(storage, Map.of("Painting", List.of("Painter")),
+                new BasicAuthenticator("quiz test") {
+                    @Override public boolean checkCredentials(String user, String password) {
+                        return user.equals("test") && password.equals("editor");
+                    }
+                });
+        var request = (ObjectNode) ViewableJson.mapper().readTree("""
+                {"domain":"Painting","quiz":{"name":"Top Cubist painters","className":"Painter","mode":"LIST",
+                 "queryFields":["works.image"],"answerFields":["@view:display"],"size":1,
+                 "topN":{"field":"sitelinkCount","limit":3}}}
+                """);
+        var quiz = (ObjectNode) request.get("quiz");
+        quiz.put("group", group);
+        var topN = (ObjectNode) quiz.get("topN");
+        server.start(0);
+        try (var client = HttpClient.newHttpClient()) {
+            var fields = json(get(client, server, "/api/fields?type=Painting%3APainter"));
+            assertEquals(Set.of("sitelinkCount", "sitelinkRank"),
+                    values(fields).filter(field -> field.path("canRank").asBoolean())
+                            .map(field -> field.path("name").asText()).collect(Collectors.toSet()));
+            var saved = post(client, server, request.toString(), true);
+            assertEquals(201, saved.statusCode(), saved.body());
+            assertEquals(topN, json(saved).path("quiz").path("topN"));
+            var game = json(get(client, server, PLAY + "?domain=Painting&name=Top%20Cubist%20painters"));
+            assertEquals(1, game.path("questions").size());
+            assertEquals("Painter", game.path("ask").asText());
+            assertTrue(game.path("classAnswer").asBoolean());
+            assertEquals(Set.of("First tied painter", "Second tied painter"),
+                    values(game.path("choices")).map(choice -> choice.path("label").asText()).collect(Collectors.toSet()));
+
+            topN.put("limit", 2);
+            quiz.put("size", 10);
+            var trial = json(post(client, server, TRY, request.toString(), false)).path("game");
+            assertEquals(1, trial.path("questions").size());
+            assertEquals("First tied painter", trial.path("questions").get(0).path("answer").asText());
+
+            quiz.put("mode", "PAIRS");
+            topN.put("limit", 10);
+            trial = json(post(client, server, TRY, request.toString(), false)).path("game");
+            assertEquals(Set.of("First tied painter", "Second tied painter", "Below cutoff"),
+                    values(trial.path("pairs")).map(pair -> pair.path("answer").asText()).collect(Collectors.toSet()));
+            topN.put("field", "works.image");
+            assertEquals(400, post(client, server, TRY, request.toString(), false).statusCode());
+        } finally {
+            server.stop();
+        }
+    }
 
     @Test void savedCountriesQuizzesUseCurrencyMapKeys() throws Exception {
         var storage = DomainStorage.in(directory.toFile());
@@ -579,6 +755,14 @@ class SavedQuizzesTest {
                         "group", facet, "queryFields", List.of("question", "kind"))));
                 var saved = post(client, server, categorize, true);
                 assertEquals(201, saved.statusCode(), saved.body());
+                var ranked = (ObjectNode) ViewableJson.mapper().readTree(categorize);
+                ((ObjectNode) ranked.path("quiz")).putObject("topN").put("field", "index").put("limit", 3);
+                var trial = post(client, server, TRY, ranked.toString(), false);
+                assertEquals(200, trial.statusCode(), trial.body());
+                var rankedQuestions = json(trial).path("game").path("questions");
+                assertEquals(Set.of("Greece question 2", "Greece question 3", "Greece question 4"),
+                        values(rankedQuestions).map(question -> question.path("prompts").get(0).path("value").asText())
+                                .collect(Collectors.toSet()));
                 var invalid = post(client, server, categorize.replace(facet, "All Character/Selected endpoints"), true);
                 assertEquals(400, invalid.statusCode(), invalid.body());
                 assertTrue(json(invalid).path("error").asText().contains("at least two"));

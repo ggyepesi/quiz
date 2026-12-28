@@ -40,6 +40,16 @@ public final class QuizConnectionEditor extends JPanel {
         choices.values().forEach(picker -> picker.addActionListener(event -> change.run()));
     }
 
+    public void selectRules(List<ConnectionRule> rules) {
+        for (var rule : rules) {
+            var picker = choices.get(rule.field());
+            if (picker == null) continue;
+            for (int i = 0; i < picker.getItemCount(); i++) {
+                if (picker.getItemAt(i) == rule.kind()) picker.setSelectedIndex(i);
+            }
+        }
+    }
+
     public List<ConnectionRule> rules() {
         var selected = new ArrayList<ConnectionRule>();
         choices.forEach((field, picker) -> {

@@ -9,9 +9,11 @@ import domain.datasource.evidence.SourceDocument;
 import domain.datasource.evidence.WikipediaArticle;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
+import wikidata.WikidataLanguageDefaults;
 import work.Query;
 import work.QueryContext;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -23,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** Reads immutable, versioned page text from English Wikipedia or another MediaWiki site. */
+/** Reads immutable, versioned page text from Wikipedia or Wikisource. */
 public final class WikipediaArticleClient {
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -32,20 +34,20 @@ public final class WikipediaArticleClient {
      * so the one structured parse serves all of them; the site names the host and the
      * source kind recorded on the retained document.
      */
-    public enum Site {
-        WIKIPEDIA("en.wikipedia.org", "Wikipedia (English)"),
-        WIKISOURCE("en.wikisource.org", "Wikisource (English)");
+    public record Site(String host, String label) {
+        public static final Site WIKIPEDIA =
+                new Site(WikidataLanguageDefaults.CODE + ".wikipedia.org", "Wikipedia (English)");
+        public static final Site WIKISOURCE = new Site("en.wikisource.org", "Wikisource (English)");
 
-        private final String host;
-        private final String label;
-
-        Site(String host, String label) {
-            this.host = host;
-            this.label = label;
+        public static Site wikipedia(String edition) {
+            String code = edition == null ? "" : edition.strip().toLowerCase(java.util.Locale.ROOT);
+            if (code.isEmpty() || code.equals(WikidataLanguageDefaults.CODE)) return WIKIPEDIA;
+            if (!code.matches("[a-z][a-z0-9]*(?:-[a-z0-9]+)*")) {
+                throw new IllegalArgumentException("Enter a Wikipedia language code.");
+            }
+            return new Site(code + ".wikipedia.org", "Wikipedia (" + code + ")");
         }
 
-        public String host() { return host; }
-        public String label() { return label; }
         public String pageUrl(String title) {
             // A subpage separator stays a path separator: Wikisource texts live on
             // subpages such as "The Prose Edda (…)/Gylfaginning".
@@ -114,7 +116,7 @@ public final class WikipediaArticleClient {
         URI uri = parseApi(site, requested);
         return new Query<>() {
             @Override public String purpose() {
-                return site == Site.WIKIPEDIA ? "Read structured Wikipedia article"
+                return site.equals(Site.WIKIPEDIA) ? "Read structured Wikipedia article"
                         : "Read structured " + site.label() + " page";
             }
             @Override public String skeleton() {
@@ -147,6 +149,19 @@ public final class WikipediaArticleClient {
                 return result == null || result.article() == null ? 0 : 1;
             }
         };
+    }
+
+    /** Read a structured article suitable for an exact Wikipedia revision citation. */
+    public WikipediaArticle requiredStructuredArticle(Site site, String title, QueryContext context) throws Exception {
+        var page = structuredByTitle(site, title).execute(context);
+        if (page == null || page.article().structuredArticle() == null) {
+            throw new IOException("Wikipedia could not supply a structured article for " + title);
+        }
+        var article = page.article().structuredArticle();
+        if (!article.document().revision().matches("[1-9][0-9]*")) {
+            throw new IOException("Wikipedia did not supply the revision of " + title);
+        }
+        return article;
     }
 
     /** A MediaWiki parse request cannot combine titles: one versioned article is one work unit. */
@@ -319,7 +334,7 @@ public final class WikipediaArticleClient {
         if (extract == null || extract.isBlank()) {
             return new ParsedArticleText("", List.of(), List.of());
         }
-        Element body = Jsoup.parseBodyFragment(extract, "https://en.wikipedia.org/").body();
+        Element body = Jsoup.parseBodyFragment(extract, "https://" + Site.WIKIPEDIA.host() + "/").body();
         // Wikisource marks its scan-page anchors "not for export"; each leaves a zero-width
         // space in the text, which hid a chapter numeral that opened a new scan page.
         // Wikipedia pages carry no such elements.
@@ -755,7 +770,7 @@ public final class WikipediaArticleClient {
     private record SectionStart(String title, int start) { }
 
     private static URI api(String title) {
-        return URI.create("https://en.wikipedia.org/w/api.php?action=query"
+        return URI.create("https://" + Site.WIKIPEDIA.host() + "/w/api.php?action=query"
                 + "&prop=extracts%7Crevisions%7Ccategories&cllimit=max&clshow=!hidden"
                 + "&exsectionformat=plain"
                 + "&rvprop=ids%7Ctimestamp&redirects=1&format=json&formatversion=2&titles="

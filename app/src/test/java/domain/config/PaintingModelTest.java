@@ -4,18 +4,23 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dataset.DomainStorage;
 import domain.build.CompiledPipelineRun;
+import domain.build.DomainSave;
 import domain.build.PipelineRequest;
 import domain.build.ProjectBuild;
 import domain.compile.ProjectModelCompiler;
 import domain.compile.rule.RuleTreeCompiler;
+import domain.compile.transform.ModelInverts;
+import domain.compile.transform.ProductCompiler;
 import domain.compile.transform.ReferentClassStamp;
 import domain.compile.transform.ReferentFieldLoad;
 import domain.compile.transform.ReferentKindClassifier;
 import domain.curation.ManualCuration;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
+import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.DomainCatalog;
 import objectview.field.FieldSet;
+import objectview.group.ViewableGroup;
 import wikidata.api.FakeWikidataApiClient;
 import wikidata.api.WikidataApiClient;
 import wikidata.query.template.rule.RuleNodeQueryBuilder;
@@ -64,6 +69,17 @@ class PaintingModelTest {
         }
         assertEquals(FieldSourceMapping.RANK_BY_SITELINKS, painter.instanceMapping().rankBy());
         assertEquals(5000, painter.instanceMapping().limit());
+        var rank = field(model, "Painter", "sitelinkCount");
+        assertEquals(domain.datasource.schema.FieldType.NUMBER, rank.type());
+        assertEquals(FieldCardinality.SINGLE, rank.cardinality());
+        assertEquals(FieldSourceType.WIKIDATA_SITELINK_COUNT, rank.mapping().sourceType());
+        var ordinal = field(model, "Painter", "sitelinkRank");
+        assertEquals(FieldProductionKind.POPULATION_RANK, ordinal.mapping().productionKind());
+        assertEquals("sitelinkCount", ordinal.mapping().rankBy());
+        assertTrue(ordinal.sourceBindings().isEmpty());
+        var earlierModel = model.copy();
+        earlierModel.findClass("Painter").fields().removeIf(PopulationRankField::isRank);
+        assertEquals(DomainSave.signature(earlierModel), DomainSave.signature(model));
         assertTrue(painter.seedQids().isEmpty());
     }
 
@@ -120,13 +136,15 @@ class PaintingModelTest {
 
     @Test void eachClassReadsTheAgreedProperties() throws Exception {
         var model = load();
-        assertEquals(Map.of("movements", "P135", "teachers", "P1066", "students", "P802", "works", "P170"),
+        assertEquals(Map.of("movements", "P135", "movementGroups", "", "sitelinkCount", "", "sitelinkRank", "", "teachers", "P1066",
+                        "students", "P802", "works", "P170"),
                 properties(model, "Painter"));
         assertEquals(Map.of("creators", "P170", "inception", "P571", "image", "P18", "collections", "P195",
                         "movements", "P135", "genres", "P136", "depicts", "P180", "materials", "P186",
                         "height", "", "width", ""),
                 properties(model, "Painting"));
-        assertEquals(Map.of("start", "", "end", "P582", "partOf", "P361"), properties(model, "Movement"));
+        assertEquals(Map.of("start", "", "end", "P582", "partOf", "P361", "painters", ""),
+                properties(model, "Movement"));
         assertEquals(Map.of("countries", "P17", "locations", "P131", "image", "P18", "holdingMuseum", ""),
                 properties(model, "Collection"));
 
@@ -143,6 +161,61 @@ class PaintingModelTest {
         for (var name : List.of("genres", "depicts", "materials")) {
             assertTrue(field(model, "Painting", name).unclassedEntity(), name);
         }
+    }
+
+    @Test void movementLinksAndGroupBacklinksOpenTheSameCardAfterReopening(@TempDir File directory) throws Exception {
+        var model = load();
+        var cubism = new WikidataDynamicObject("Q42934", "Cubism");
+        cubism.type("Movement");
+        var surrealism = new WikidataDynamicObject("Q39427", "Surrealism");
+        surrealism.type("Movement");
+        var painter = new WikidataDynamicObject("Q1", "Painter in two movements");
+        painter.type("Painter");
+        painter.put("movements", List.of(cubism, surrealism));
+        var otherPainter = new WikidataDynamicObject("Q2", "Painter in one movement");
+        otherPainter.type("Painter");
+        otherPainter.put("movements", List.of(cubism));
+        var painting = new WikidataDynamicObject("Q3", "Painting in two movements");
+        painting.type("Painting");
+        painting.put("movements", List.of(cubism, surrealism));
+        var pool = List.of(painter, otherPainter, painting, cubism, surrealism);
+        ModelInverts.apply(model, pool, null);
+        assertEquals(List.of(painter, otherPainter), cubism.get("painters"));
+
+        var storage = DomainStorage.in(directory);
+        var file = storage.snapshotFile("Painting");
+        assertTrue(storage.directory("Painting").mkdirs());
+        var groups = ConfiguredGroups.snapshotTemplates(model, ProductCompiler.compile(model, pool));
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(pool, file, model, List.of(), null, null,
+                List.of(), groups);
+        var reopened = DomainCatalog.open(file, STORAGE.modelFile("Painting"), storage);
+        var root = reopened.groupRoot("Painter");
+        var movements = root.getChildren().stream().filter(group -> "Movements".equals(group.getName()))
+                .findFirst().orElseThrow();
+        var byName = movements.getChildren().stream().collect(Collectors.toMap(ViewableGroup::getName, group -> group));
+        assertEquals(Set.of("Cubism", "Surrealism"), byName.keySet());
+        var card = reopened.instancesOf("Painter").stream()
+                .filter(p -> p.getIdentifier().equals(painter.qid())).findFirst().orElseThrow();
+        var cardsByName = reopened.instancesOf("Movement").stream()
+                .collect(Collectors.toMap(objectview.Viewable::getDisplayName, movement -> movement));
+        var links = (List<?>) FieldSet.of(card).read("movementGroups");
+        var painterMovements = (List<?>) FieldSet.of(card).read("movements");
+        var paintingMovements = (List<?>) FieldSet.of(reopened.instancesOf("Painting").getFirst()).read("movements");
+        assertEquals(Set.copyOf(cardsByName.values()), Set.copyOf(links));
+        for (String name : byName.keySet()) {
+            var group = byName.get(name);
+            var movement = cardsByName.get(name);
+            assertSame(movement, group.groupCardTarget());
+            assertEquals(movement.getIdentifier(), group.getIdentifier());
+            assertEquals("Movement", group.typeName());
+            assertTrue(painterMovements.stream().anyMatch(value -> value == movement));
+            assertTrue(paintingMovements.stream().anyMatch(value -> value == movement));
+            assertTrue(links.stream().anyMatch(value -> value == movement));
+            var fields = FieldSet.of(movement, reopened.fieldSchema("Movement"));
+            assertEquals("Members", fields.field("painters").label());
+            assertEquals(group.getMembers(), fields.read("painters"));
+        }
+        assertEquals(List.of(card), List.copyOf(byName.get("Surrealism").getMembers()));
     }
 
     @Test void savingRankBandsOmitsTheFormerPerParentLimit(@TempDir File directory) throws Exception {

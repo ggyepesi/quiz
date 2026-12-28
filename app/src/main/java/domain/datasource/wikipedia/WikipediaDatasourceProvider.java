@@ -109,6 +109,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     private final List<DatasourceOperation> operations = List.of(
             new WikipediaCategoryPopulationOperation(),
             new WikipediaTablePopulationOperation(),
+            new WikipediaListPopulationOperation(),
             new WikipediaGroupListOperation(),
             new WikipediaSectionImageGroupOperation(),
             new WikipediaCategoryDiscoveryOperation(),
@@ -1381,7 +1382,8 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     @Override public List<? extends DatasourceInstanceField> instanceFields(SourceBinding binding) {
         if (binding == null || !ID.equals(binding.recipe().providerId())) return List.of();
         String operation = binding.recipe().operationId();
-        if (WikipediaTablePopulationOperation.ID.equals(operation)) return declaredInstanceFields();
+        if (WikipediaTablePopulationOperation.ID.equals(operation)
+                || WikipediaListPopulationOperation.ID.equals(operation)) return declaredInstanceFields();
         // Section fields can still display category evidence already present on a saved
         // article. A category population reads members of one category and retains none.
         if (WikipediaCategoryDiscoveryOperation.ID.equals(operation)

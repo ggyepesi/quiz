@@ -38,11 +38,12 @@ class USPresidentsBuildTest {
     @Test void buildsOneCardPerPresidentAndReopensBothNonconsecutiveTerms() throws Exception {
         var storage = DomainStorage.in(root.toFile());
         var modelFile = storage.modelFile("US Presidents");
-        var personFile = storage.modelFile("Person");
-        Files.createDirectories(modelFile.toPath().getParent());
-        Files.createDirectories(personFile.toPath().getParent());
-        Files.copy(Path.of("../data/wikidata/uspresidents/uspresidents.model.json"), modelFile.toPath());
-        Files.copy(Path.of("../data/wikidata/person/person.model.json"), personFile.toPath());
+        var savedModels = DomainStorage.in(Path.of("../data/wikidata").toFile());
+        for (String name : List.of("US Presidents", "Person", "Countries")) {
+            var destination = storage.modelFile(name).toPath();
+            Files.createDirectories(destination.getParent());
+            Files.copy(savedModels.modelFile(name).toPath(), destination);
+        }
         var model = new GeneratedProjectModelStore().load(modelFile);
         var discovered = new AtomicBoolean();
         try (var sparql = new FakeWikidataSparqlClient() {

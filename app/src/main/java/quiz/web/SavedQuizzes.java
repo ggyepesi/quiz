@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dataset.DomainStorage;
+import domain.DomainModel;
 import domain.datasource.MapViews;
 import domain.datasource.SettlementMapPoints;
 import domain.datasource.api.SourceRuntimeServices;
@@ -11,18 +12,23 @@ import domain.datasource.naturalearth.NaturalEarthData;
 import domain.datasource.regionmap.RegionMapCatalogue;
 import domain.persistence.ProjectSaveGuard;
 import domain.transform.FacetGroup;
+import objectview.Viewable;
 import objectview.field.FieldPath;
+import objectview.field.FieldRef;
 import quiz.QuizCategories;
 import quiz.QuizInputs;
 import quiz.QuizHints;
+import quiz.data.QuizTopN;
 import quiz.model.QuizMode;
 import quiz.graph.ConnectionRule;
 import quiz.graph.SixDegreesPaths;
+import quiz.web.sources.DomainModelSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,8 +36,8 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 /** Named quiz definitions beside their domains, with one generator for checking and playing. */
-final class SavedQuizzes {
-    record Definition(String name, @JsonInclude(JsonInclude.Include.NON_EMPTY) String description,
+public final class SavedQuizzes {
+    public record Definition(String name, @JsonInclude(JsonInclude.Include.NON_EMPTY) String description,
                       String className, QuizMode mode, String group,
                       List<String> queryFields, List<String> answerFields, int size,
                       @JsonInclude(JsonInclude.Include.NON_EMPTY)
@@ -41,8 +47,10 @@ final class SavedQuizzes {
                       @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean hideQueryLinks,
                       @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean hideAnswerLinks,
                       @JsonInclude(JsonInclude.Include.NON_NULL) QuizMapClue.Selection mapClue,
-                      @JsonInclude(JsonInclude.Include.NON_NULL) SixDegreesPaths.MoveMode moveMode) {
-        Definition {
+                      @JsonInclude(JsonInclude.Include.NON_NULL) SixDegreesPaths.MoveMode moveMode,
+                      @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, Integer> promptLimits,
+                      @JsonInclude(JsonInclude.Include.NON_NULL) QuizTopN topN) {
+        public Definition {
             name = name == null ? "" : name.strip();
             description = description == null ? "" : description.strip();
             group = group == null ? "" : group;
@@ -53,20 +61,21 @@ final class SavedQuizzes {
             sharedValueFields = sharedValueFields == null ? List.of() : List.copyOf(sharedValueFields);
             hintField = hintField == null || hintField.isBlank() ? null : hintField.strip();
             if (moveMode == SixDegreesPaths.MoveMode.FREE) moveMode = null;
+            promptLimits = promptLimits == null ? Map.of() : Map.copyOf(promptLimits);
         }
 
-        SixDegreesPaths.MoveMode connectionMoveMode() {
+        public SixDegreesPaths.MoveMode connectionMoveMode() {
             return moveMode == null ? SixDegreesPaths.MoveMode.FREE : moveMode;
         }
     }
 
-    record SaveRequest(String domain, Definition quiz, Definition original) { }
+    public record SaveRequest(String domain, Definition quiz, Definition original) { }
     record NodeRequest(String domain, String name, List<String> path, String endNode, String guess, String trial) { }
     record NextNode(ConnectionGame.Step step, SixDegreesPaths.Position position, boolean shortest) { }
-    record Saved(Definition quiz, int count) { }
+    public record Saved(Definition quiz, int count) { }
     record Trial(QuizGame game, String connectionRun) { }
     record DomainQuizzes(String domain, List<Definition> quizzes) { }
-    record Format(QuizMode mode, String label, int defaultSize, int min, int max) {
+    public record Format(QuizMode mode, String label, int defaultSize, int min, int max) {
         static final List<Format> AVAILABLE = List.of(
                 new Format(QuizMode.ABCD, "ABCD", 10, 1, 50),
                 new Format(QuizMode.LIST, "List", 10, 1, 50),
@@ -74,6 +83,8 @@ final class SavedQuizzes {
                 new Format(QuizMode.CATEGORIZE, "Categorize", 10, 1, 50),
                 new Format(QuizMode.SIX_DEGREES, "Six Degrees", 10, 1, 50),
                 new Format(QuizMode.CONNECTIVITY, "Connected? (Yes/No)", 10, 1, 50));
+
+        @Override public String toString() { return label; }
     }
 
     private static final TypeReference<List<Definition>> DEFINITIONS = new TypeReference<>() { };
@@ -89,6 +100,30 @@ final class SavedQuizzes {
 
     private record ConnectionGraph(String domain, Definition definition, SixDegreesPaths.PlayGraph graph) { }
     private record DraftConnection(String domain, Definition quiz) { }
+
+    /** Uses the already-open domain from QuizApp over the same store and generator as the web. */
+    public static SavedQuizzes forDomain(DomainStorage storage, String name, DomainModel domain) {
+        var store = new ViewableStore();
+        var served = DomainModelSource.register(store, name, domain);
+        var classes = QuizInputs.classes(domain).stream().map(QuizInputs.QuizClass::name)
+                .filter(type -> served.contains(new ViewableStore.Address(name, type).toString())).toList();
+        return new SavedQuizzes(storage, store, Map.of(name, classes));
+    }
+
+    public static List<Format> formats() { return Format.AVAILABLE; }
+
+    public List<String> classes(String domain) { return classes.getOrDefault(domain, List.of()); }
+
+    public List<FieldRef> rankingFields(String domain, String type, Viewable sample) {
+        return instances.renderer(new ViewableStore.Address(domain, type)).quizRankFields(sample);
+    }
+
+    public List<QuizMapClue.Offer> mapOffers(String domain, String type, objectview.Viewable sample) throws Exception {
+        if (sample == null) return List.of();
+        var address = new ViewableStore.Address(domain, type);
+        return instances.openMapInputs(address, sample, type).stream().map(QuizMapClue::offer)
+                .filter(java.util.Objects::nonNull).toList();
+    }
 
     SavedQuizzes(DomainStorage storage, ViewableStore instances, Map<String, List<String>> classes) {
         this(storage, instances, classes, MapViews.services(NaturalEarthData.in(storage),
@@ -202,14 +237,14 @@ final class SavedQuizzes {
                 move.position(), move.shortest());
     }
 
-    private static List<ConnectionRule> connectionRules(Definition quiz) {
+    public static List<ConnectionRule> connectionRules(Definition quiz) {
         return Stream.concat(
                 quiz.connectionFields().stream().map(field -> new ConnectionRule(FieldPath.parse(field), ConnectionRule.Kind.RELATION)),
                 quiz.sharedValueFields().stream().map(field -> new ConnectionRule(FieldPath.parse(field), ConnectionRule.Kind.SHARED_VALUE)))
                 .distinct().toList();
     }
 
-    Saved save(SaveRequest request) throws Exception {
+    public Saved save(SaveRequest request) throws Exception {
         Definition quiz = requireDefinition(request);
         String domain = request.domain();
         if (quiz.name().isBlank() || quiz.name().length() > 120) {
@@ -322,6 +357,16 @@ final class SavedQuizzes {
         }
         var sample = values.iterator().next();
         var renderer = instances.renderer(address);
+        var promptPaths = QuizInputs.withoutCoveredParents(query.stream().map(FieldPath::dotted).toList());
+        for (var limit : quiz.promptLimits().entrySet()) {
+            if (usesConnections || !promptPaths.contains(limit.getKey())
+                    || !renderer.quizCollectionPath(sample, FieldPath.parse(limit.getKey()))) {
+                throw new IllegalArgumentException("Choose a selected query collection to limit.");
+            }
+            if (limit.getValue() < 1) {
+                throw new IllegalArgumentException("Enter a positive maximum number of items.");
+            }
+        }
         var selected = categorize ? query : used;
         for (var field : Stream.concat(selected.stream(), Stream.ofNullable(hintPath)).toList()) {
             if (field.equals(mapPath)) continue;
@@ -342,7 +387,8 @@ final class SavedQuizzes {
                 }
             }
             boolean yesNo = quiz.mode() == QuizMode.CONNECTIVITY;
-            var game = ConnectionGame.generate(renderer, address, values, instances.members(address, quiz.group()),
+            var scope = candidateScope(quiz.topN(), instances.members(address, quiz.group()), sample, renderer);
+            var game = ConnectionGame.generate(renderer, address, values, scope,
                     query, connections, quiz.size(), yesNo, hint, quiz.hideQueryLinks(), quiz.connectionMoveMode());
             if (game.itemCount() == 0) {
                 throw new IllegalArgumentException(yesNo
@@ -355,39 +401,49 @@ final class SavedQuizzes {
         if (categorize) {
             var categories = QuizCategories.of(root, values.size());
             if (categories.size() < 2) throw new IllegalArgumentException(QuizCategories.NEEDS_SUBGROUPS);
-            game = CategoryQuizGenerator.generate(renderer, address, categories, query, quiz.size(), hint, quiz.hideQueryLinks());
-        } else if (blindMap) {
-            var clue = QuizMapClue.prepare(instances, address, sample, quiz.mapClue(), maps);
-            game = QuizGenerator.generate(instances, address, quiz.group(),
-                    query.stream().map(FieldPath::dotted).toList(),
-                    answers.stream().map(FieldPath::dotted).toList(), quiz.size(), hint,
-                    quiz.mode() == QuizMode.LIST, quiz.hideQueryLinks(), quiz.hideAnswerLinks(), clue, mapRun);
+            if (quiz.topN() != null) {
+                var candidates = categories.stream().flatMap(category -> category.members().stream()).distinct().toList();
+                categories = QuizCategories.retainMembers(categories, candidateScope(quiz.topN(), candidates, sample, renderer));
+                if (categories.size() < 2) {
+                    throw new IllegalArgumentException("The Top N must include members of at least two subgroups. Increase Top N or choose a different group.");
+                }
+            }
+            game = CategoryQuizGenerator.generate(renderer, address, categories, query, quiz.size(), hint,
+                    quiz.hideQueryLinks(), quiz.promptLimits());
         } else {
-            game = generate(instances, quiz.mode(), address, quiz.group(),
-                    query.stream().map(FieldPath::dotted).toList(), answers.stream().map(FieldPath::dotted).toList(),
-                    quiz.size(), hint, quiz.hideQueryLinks(), quiz.hideAnswerLinks());
+            var scope = candidateScope(quiz.topN(), instances.members(address, quiz.group()), sample, renderer);
+            var queryFields = query.stream().map(FieldPath::dotted).toList();
+            var answerFields = answers.stream().map(FieldPath::dotted).toList();
+            if (quiz.mode() == QuizMode.PAIRS) {
+                game = PairingGenerator.generate(instances, address, scope, queryFields, answerFields, quiz.size(),
+                        hint, quiz.hideQueryLinks(), quiz.hideAnswerLinks(), quiz.promptLimits());
+            } else {
+                var clue = blindMap ? QuizMapClue.prepare(instances, address, sample, quiz.mapClue(), maps) : null;
+                game = QuizGenerator.generate(instances, address, scope, queryFields, answerFields, quiz.size(), hint,
+                        quiz.mode() == QuizMode.LIST, quiz.hideQueryLinks(), quiz.hideAnswerLinks(), clue, mapRun,
+                        quiz.promptLimits());
+            }
         }
         if (game.itemCount() == 0) {
-            throw new IllegalArgumentException("These settings produce no playable items. Choose different fields or a larger group.");
+            throw new IllegalArgumentException(quiz.topN() == null
+                    ? "These settings produce no playable items. Choose different fields or a larger group."
+                    : "The top " + quiz.topN().limit() + " cards produce no playable items. Increase Top N or choose different fields.");
         }
         return game;
     }
 
-    static QuizGame generate(ViewableStore store, QuizMode mode, ViewableStore.Address address,
-            String group, List<String> queryFields, List<String> answerFields, int size) throws Exception {
-        return generate(store, mode, address, group, queryFields, answerFields, size, null, false, false);
-    }
-
-    private static QuizGame generate(ViewableStore store, QuizMode mode, ViewableStore.Address address,
-            String group, List<String> queryFields, List<String> answerFields, int size, HintField hint,
-            boolean hideQueryLinks, boolean hideAnswerLinks) throws Exception {
-        return switch (mode) {
-            case ABCD, LIST -> QuizGenerator.generate(store, address, group, queryFields, answerFields, size, hint,
-                    mode == QuizMode.LIST, hideQueryLinks, hideAnswerLinks);
-            case PAIRS -> PairingGenerator.generate(store, address, group, queryFields, answerFields, size, hint,
-                    hideQueryLinks, hideAnswerLinks);
-            case CATEGORIZE, SIX_DEGREES, CONNECTIVITY -> throw new IllegalArgumentException("Choose a quiz type with query and answer fields.");
-        };
+    private static Collection<Viewable> candidateScope(QuizTopN top, Collection<Viewable> group,
+            Viewable sample, ViewableJson renderer) {
+        if (top == null) return group;
+        if (top.limit() < 1) throw new IllegalArgumentException("Enter a positive Top N.");
+        if (renderer.quizRankFields(sample).stream().noneMatch(field -> field.name().equals(top.field()))) {
+            throw new IllegalArgumentException("Choose a single numeric field for Top N.");
+        }
+        var ranked = top.select(group, renderer::schema);
+        if (ranked.isEmpty()) {
+            throw new IllegalArgumentException("The selected group has no saved values for “" + top.field() + "”.");
+        }
+        return ranked;
     }
 
     private Path file(String domain) { return storage.directory(domain).toPath().resolve("quizzes.json"); }
@@ -404,7 +460,8 @@ final class SavedQuizzes {
         }
     }
 
-    private List<Definition> definitions(String domain) throws IOException {
+    public List<Definition> definitions(String domain) throws IOException {
+        if (!classes.containsKey(domain)) return List.of();
         Path file = file(domain);
         return Files.exists(file) ? json.readValue(file.toFile(), DEFINITIONS) : List.of();
     }

@@ -1,6 +1,7 @@
 package domain.config;
 
 import dataset.DomainStorage;
+import domain.build.DomainSave;
 import domain.compile.ProjectModelCompiler;
 import domain.compile.rule.RuleTreeCompiler;
 import domain.compile.transform.EntityFieldTypeConstraints;
@@ -18,6 +19,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -172,6 +174,29 @@ class DomainReferenceTest {
         String after = Files.readString(file.toPath());
         assertEquals(before, after);
         assertFalse(after.contains("LanguageFamily"), after);
+    }
+
+    @Test void schemaChangesInTheTargetDomainDoNotMakeTheLinkingSnapshotStale() throws Exception {
+        var storage = saveBoth();
+        var store = new GeneratedProjectModelStore();
+        var countriesFile = storage.modelFile("Countries");
+        var languagesFile = storage.modelFile("Languages");
+        String signature = DomainSave.signature(store.load(countriesFile));
+        assertFalse(signature.isBlank());
+
+        var languages = store.load(languagesFile);
+        languages.rootClass().addField("description", FieldType.STRING, FieldCardinality.SINGLE);
+        store.save(languages, languagesFile);
+        var reloaded = store.load(countriesFile);
+        assertNotNull(field(reloaded.findClass("Languages:Language"), "description"));
+        assertEquals(signature, DomainSave.signature(reloaded));
+
+        field(reloaded.rootClass(), "officialLanguage").entityClassName("Languages:LanguageFamily");
+        field(reloaded.rootClass(), "officialLanguage").entityDeclarationId(
+                reloaded.findClass("Languages:LanguageFamily").declarationId());
+        String retargeted = DomainSave.signature(reloaded);
+        assertFalse(retargeted.isBlank());
+        assertNotEquals(signature, retargeted, "changing the stored link still changes the signature");
     }
 
     @Test void aMissingDomainLeavesTheFieldNamingAnUnknownClass() throws Exception {

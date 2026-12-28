@@ -1,5 +1,6 @@
 package domain.transform.ui;
 
+import domain.config.FieldDefinitions;
 import domain.transform.app.ConfiguredGroups;
 import domain.workbench.ui.InstanceMultiView;
 import domain.config.ModelSourceExecutionPlan;

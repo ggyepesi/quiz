@@ -240,6 +240,14 @@ class PanelLayoutIsCheckedInTest {
         SwingUtilities.invokeAndWait(() -> {
             var header = new ClassHeaderEditor(() -> constellations);
             header.show(constellations.findClass("Constellation"));
+            var superclass = find(header, JComboBox.class, box -> "class.superclass".equals(box.getName()));
+            var choices = java.util.stream.IntStream.range(0, superclass.getItemCount())
+                    .mapToObj(superclass::getItemAt).toList();
+            assertTrue(choices.contains("Person"));
+            assertTrue(choices.contains("CelestialBody"));
+            assertTrue(constellations.findClass("Countries:Country").isReferenced());
+            assertTrue(constellations.classes().stream().filter(GeneratedClassModel::isReferenced)
+                    .noneMatch(clazz -> choices.contains(clazz.className())));
             describe(actual, "Constellation - Class settings with Open map", header);
         });
         var datasourceModel = new GeneratedProjectModelStore()
@@ -367,6 +375,14 @@ class PanelLayoutIsCheckedInTest {
         rankBands.edit(works);
         assertEquals(true, rankBands.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
         describe(actual, "Limits by parent rank - Painter.works", rankBands);
+        var sitelinkRank = painting.findClass("Painter").fields().stream()
+                .filter(value -> value.name().equals("sitelinkRank")).findFirst().orElseThrow();
+        var classRank = new FieldSourcePanel();
+        classRank.setProjectModel(painting);
+        classRank.edit(sitelinkRank);
+        assertEquals("sitelinkCount", find(classRank, javax.swing.JComboBox.class,
+                box -> "field.source.populationRank".equals(box.getName())).getSelectedItem());
+        describe(actual, "Rank within class - Painter.sitelinkRank", classRank);
         var start = painting.findClass("Movement").fields().stream()
                 .filter(value -> value.name().equals("start")).findFirst().orElseThrow();
         var dateSource = new FieldSourcePanel();

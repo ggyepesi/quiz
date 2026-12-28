@@ -1,5 +1,6 @@
 package domain.transform.ui;
 
+import domain.config.FieldDefinitions;
 import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.Datasources;
 import domain.datasource.SourceRef;

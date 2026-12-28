@@ -21,12 +21,13 @@ import domain.runtime.TemplateGroupSnapshot;
 import domain.runtime.TemplateGroupSnapshot.InstanceRef;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.ConfiguredGroup;
-import domain.transform.ui.FieldDefinitions;
+import domain.config.FieldDefinitions;
 import objectview.Viewable;
 import objectview.field.FieldKind;
 import objectview.field.FieldPath;
 import objectview.field.FieldRef;
 import objectview.field.FieldSet;
+import objectview.field.SchemaFieldSet;
 import objectview.group.ViewableGroup;
 import objectview.group.ViewableGroupFields;
 
@@ -308,7 +309,7 @@ final class GroupTemplates {
                         InstanceRef.of(project, group.record), InstanceRef.of(project, group.description), group.label,
                         group.builtMembers.stream().map(member -> InstanceRef.of(project, member)).toList(),
                         group.children.stream().filter(child -> !child.referenceSubgroup)
-                                .map(Group::getIdentifier).toList(),
+                                .map(child -> child.id).toList(),
                         group.otherSources.stream().map(record -> InstanceRef.of(project, record)).toList(),
                         List.copyOf(group.decisions.values()), group.groupSource, group.textFields));
                 pending.addAll(group.children);
@@ -486,7 +487,7 @@ final class GroupTemplates {
     }
 
     private static List<Group> nodes(ConfiguredGroups.Binding binding) {
-        return binding.independentTargets().stream().filter(Group.class::isInstance)
+        return binding.nodes().stream().filter(Group.class::isInstance)
                 .map(Group.class::cast).filter(group -> !group.referenceSubgroup).toList();
     }
 
@@ -516,6 +517,11 @@ final class GroupTemplates {
         var first = groups.iterator().next();
         inheritMembership(first, instances, members);
         addReferenceSubgroups(groups, instances, members, first.template.referenceSubgroups());
+        for (var group : groups) {
+            if (group.recordIsCard() && group.record instanceof WikidataDynamicObject card) {
+                card.runtimeFieldValue(group.template.membersField(), group.getMembers());
+            }
+        }
     }
 
     private static void inheritMembership(Group first, Collection<? extends Viewable> instances,
@@ -587,7 +593,8 @@ final class GroupTemplates {
                 List<Group> groups = List.copyOf(membership.getOrDefault(templateId, Map.of())
                         .getOrDefault(Key.of(instance), List.of()));
                 String valueField = field.membershipValueField();
-                List<?> values = valueField.isEmpty() ? groups : groups.stream()
+                List<?> values = valueField.isEmpty() ? groups.stream().map(group -> group.recordIsCard() ? group.record : group)
+                        .toList() : groups.stream()
                         .flatMap(group -> group.textFields.getOrDefault(valueField, List.of()).stream())
                         .distinct().toList();
                 if (instance instanceof WikidataDynamicObject dynamic) {
@@ -701,12 +708,16 @@ final class GroupTemplates {
                     .distinct().toList();
         }
 
-        @Override public String getIdentifier() { return id; }
-        @Override public String typeName() { return template.name(); }
-        @Override public String identityTypeName() { return template.id(); }
+        private boolean recordIsCard() {
+            return template.recordAsCard() && record != null && record == description;
+        }
+
+        @Override public String getIdentifier() { return recordIsCard() ? record.getIdentifier() : id; }
+        @Override public String typeName() { return recordIsCard() ? record.typeName() : template.name(); }
+        @Override public String identityTypeName() { return recordIsCard() ? record.identityTypeName() : template.id(); }
         @Override public String getDisplayName() { return description == null ? label : description.getDisplayName(); }
         @Override public String getFullName() { return getDisplayName(); }
-        @Override public boolean navigationOnly() { return true; }
+        @Override public boolean navigationOnly() { return !recordIsCard(); }
         @Override public Role getRole() { return Role.BUCKET; }
         @Override public Viewable getKeyRef() { return record; }
         @Override public Viewable sourceRecord() { return record; }
@@ -717,12 +728,14 @@ final class GroupTemplates {
             records.addAll(otherSources);
             return List.copyOf(records);
         }
-        @Override public Viewable description() { return description; }
+        @Override public Viewable description() { return recordIsCard() ? null : description; }
         @Override public Set<String> membershipEvidenceFields() {
             return evidence == null ? groupSource == null ? Set.of() : Set.of(GroupSource.FIELD.name())
                     : ConfiguredGroups.EvidenceFields.FIELD_NAMES;
         }
-        @Override public Viewable groupCardTarget() { return unmatchedMembers == null ? this : null; }
+        @Override public Viewable groupCardTarget() {
+            return recordIsCard() ? record : unmatchedMembers == null ? this : null;
+        }
         @Override public List<Viewable> getMembers() {
             if (unmatchedMembers != null) return unmatchedMembers.get();
             return effectiveMembers == null ? directMembers() : effectiveMembers;
@@ -751,6 +764,10 @@ final class GroupTemplates {
         }
 
         @Override public FieldSet fields() {
+            if (recordIsCard()) {
+                FieldRef members = template.cardMembers(project);
+                return new SchemaFieldSet(record.fields(), () -> List.of(members));
+            }
             var fields = new FieldSet() {
                 @Override public List<FieldRef> fields() {
                     var declared = new ArrayList<FieldRef>();

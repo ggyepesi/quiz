@@ -1,5 +1,7 @@
 package quiz.web;
 
+import quiz.data.QuizTopN;
+
 import domain.config.DomainReference;
 import domain.datasource.api.MapViewOperation;
 import domain.runtime.SnapshotDomain;
@@ -167,20 +169,22 @@ public final class ViewableJson {
     }
 
     ViewableView.Field servedField(Viewable owner, String path, boolean hideInstanceLinks) {
+        return servedField(owner, path, hideInstanceLinks, (occurrence, field) -> field);
+    }
+
+    ViewableView.Field servedField(Viewable owner, String path, boolean hideInstanceLinks,
+            java.util.function.BiFunction<ResolvedFieldPath.Occurrence, ViewableView.Field, ViewableView.Field> present) {
         FieldPath field = FieldPath.parse(path);
         var occurrences = ResolvedFieldPath.resolve(owner, field, this::schema).occurrences();
         if (occurrences.isEmpty()) return null;
-        if (occurrences.size() == 1) return fieldOfSingle(occurrences.getFirst(), hideInstanceLinks);
-
-        var leaves = occurrences.stream().map(occurrence -> fieldOfSingle(occurrence, hideInstanceLinks))
+        var leaves = occurrences.stream().map(occurrence -> {
+            var value = fieldOfSingle(occurrence, hideInstanceLinks);
+            return value == null ? null : present.apply(occurrence, value);
+        })
                 .filter(Objects::nonNull).toList();
+        if (occurrences.size() == 1) return leaves.isEmpty() ? null : leaves.getFirst();
         var combined = combineLeaves(field.leaf(), leaves);
         return combined == null ? null : combined.withHeading(occurrences.getFirst().field().label());
-    }
-
-    private static String lastSegment(String path) {
-        int i = path.lastIndexOf('.');
-        return i < 0 ? path : path.substring(i + 1);
     }
 
     // Combines the same leaf field gathered from several collection members:
@@ -271,51 +275,6 @@ public final class ViewableJson {
         return UNSCOPED.servedStringValue(owner, path);
     }
 
-    /** An image strip for a collection image path (e.g. sharesBorderWith.chart)
-     *  where each member's image is the name-BLURRING chart endpoint for that
-     *  member — used when the member name isn't being revealed, so the chart
-     *  doesn't give the answer away. Null if no member has such an image. */
-    public static ViewableView.Field blurredImageStrip(Viewable owner, String path) {
-        String leaf = lastSegment(path);
-        String parent = path.contains(".")
-                ? path.substring(0, path.lastIndexOf('.'))
-                : "";
-        List<String> urls = new ArrayList<>();
-        for (Viewable m : resolveAll(owner, parent)) {
-            ViewableView.Field lf = fieldOf(m, leaf);
-            if (lf != null && "image".equals(lf.kind())) {
-                urls.add(BlurredImageService.blurUrl(m.typeName(), m.getIdentifier(), leaf));
-            }
-        }
-        if (urls.isEmpty()) {
-            return null;
-        }
-        return urls.size() == 1
-                ? ViewableView.Field.image(leaf, urls.get(0))
-                : ViewableView.Field.images(leaf, urls);
-    }
-
-    // All objects reached by walking a dotted path, fanning out at every
-    // collection segment (so the parent of a strip yields all members).
-    private static List<Viewable> resolveAll(Viewable owner, String path) {
-        List<Viewable> cur = new ArrayList<>();
-        cur.add(owner);
-        if (path == null || path.isBlank()) {
-            return cur;
-        }
-        for (String seg : path.split("\\.")) {
-            List<Viewable> next = new ArrayList<>();
-            for (Viewable o : cur) {
-                next.addAll(stepIntoAll(o, seg));
-            }
-            cur = next;
-            if (cur.isEmpty()) {
-                break;
-            }
-        }
-        return cur;
-    }
-
     /** The object reached by walking a dotted path (every segment a reference),
      *  or {@code owner} for an empty path, or null if a step has no target. */
     public static Viewable resolvePath(Viewable owner, String path) {
@@ -357,32 +316,6 @@ public final class ViewableJson {
             }
         }
         return null;
-    }
-
-    // All referenced Viewables for a path segment (every member of a
-    // collection/map, or the single referenced object).
-    private static List<Viewable> stepIntoAll(Viewable owner, String segment) {
-        if (owner == null || segment == null) {
-            return List.of();
-        }
-        Object v = rawFieldValue(owner, segment);
-        List<Viewable> out = new ArrayList<>();
-        if (v instanceof Viewable q) {
-            out.add(q);
-        } else if (v instanceof Collection<?> c) {
-            for (Object o : c) {
-                if (o instanceof Viewable q) {
-                    out.add(q);
-                }
-            }
-        } else if (v instanceof Map<?, ?> m) {
-            for (Object o : m.values()) {
-                if (o instanceof Viewable q) {
-                    out.add(q);
-                }
-            }
-        }
-        return out;
     }
 
     private static Object rawFieldValue(Viewable owner, String name) {
@@ -566,16 +499,34 @@ public final class ViewableJson {
         return selectableFields(QuizInputs.fieldChoices(fieldShape(instance)), path);
     }
 
+    List<FieldRef> quizRankFields(Viewable instance) {
+        return quizFieldChoices(instance, "").stream().filter(QuizTopN::offers).toList();
+    }
+
+    boolean quizCollectionPath(Viewable instance, FieldPath path) {
+        return QuizInputs.collectionPath(fieldShape(instance), path);
+    }
+
     List<QuizInputs.ConnectionField> quizConnectionFields(Viewable instance) {
         return QuizInputs.connectionFields(fieldShape(instance));
     }
 
-    String quizFieldLabel(Viewable instance, String path) {
+    boolean quizDisplayAnswer(Viewable instance, String path) {
         FieldPath field = FieldPath.parse(path);
+        return field.size() == 1 && quizDisplayField(instance, field) != null;
+    }
+
+    String quizFieldLabel(Viewable instance, String path, String className) {
+        FieldPath field = FieldPath.parse(path);
+        FieldRef display = quizDisplayField(instance, field);
+        if (display == null) return path;
+        return field.size() == 1 ? className : display.label();
+    }
+
+    private FieldRef quizDisplayField(Viewable instance, FieldPath field) {
         return selectableFields(instance, field.parent().dotted()).stream()
-                .filter(choice -> choice.name().equals(field.leaf()) && choice.reference()
-                        && choice.role() == FieldRole.DISPLAY).map(FieldRef::label)
-                .findFirst().orElse(path);
+                .filter(choice -> choice.name().equals(field.leaf()) && choice.role() == FieldRole.DISPLAY)
+                .findFirst().orElse(null);
     }
 
     private static List<FieldRef> selectableFields(TypeShape shape, String path) {

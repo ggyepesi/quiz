@@ -19,6 +19,7 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupClassSpec;
+import domain.config.GroupTemplate;
 import domain.config.FieldProductionKind;
 import domain.config.InverseFieldResolution;
 import domain.config.OwnedClassSemantics;
@@ -204,6 +205,7 @@ public final class ProductCompiler {
             }
         }
         applyDeclaredCardinality(modeledPool, schema);
+        PopulationRanks.apply(model, modeledPool, () -> schema);
         // Give every instance of a class the SAME field order (its ProductClass
         // order), so cards read consistently instead of each entity's raw
         // extraction-insertion order.
@@ -325,11 +327,14 @@ public final class ProductCompiler {
         List<ProductField> fields = new ArrayList<>();
         Set<String> names = new LinkedHashSet<>();
         Set<String> outlineFields = GroupClassSpec.childOutlineFields(model, c);
+        var cardGroup = GroupTemplate.forSource(model, c);
+        FieldRef members = cardGroup != null && cardGroup.recordAsCard() ? cardGroup.cardMembers(model) : null;
         for (GeneratedFieldModel f : c.effectiveFields(model)) {
             if (f == null || OnDemandFields.isOnDemand(f) || !names.add(f.name())) {
                 continue;
             }
-            fields.add(compileField(model, c, f, outlineFields.contains(f.name())));
+            var compiled = compileField(model, c, f, outlineFields.contains(f.name()));
+            fields.add(members != null && members.name().equals(f.name()) ? compiled.withDeclaration(members) : compiled);
         }
         // Datasource-contributed fields are ordinary declared fields here exactly as
         // in generated ModelBuilder classes. Model-derived fields (including an owned
@@ -360,7 +365,10 @@ public final class ProductCompiler {
             GeneratedProjectModel model, GeneratedClassModel owner,
             GeneratedFieldModel f, boolean structural) {
         FieldType type = f.type();
-        String target = f.entityClassName();
+        var membership = model.findGroupTemplate(f.membershipTemplateId());
+        var groupCard = membership == null || !membership.recordAsCard() || !f.membershipValueField().isEmpty()
+                ? null : membership.source(model);
+        String target = groupCard == null ? f.entityClassName() : groupCard.className();
         boolean targetDeclared = type == FieldType.ENTITY
                 && (f.unclassedEntity() || model.findClass(target) != null);
         boolean ownerReference = OwnedClassSemantics.isOwnerReferenceField(owner, f);

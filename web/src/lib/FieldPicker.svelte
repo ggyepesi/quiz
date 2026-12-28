@@ -5,7 +5,8 @@
 
   let {
     type, initialFields = null, path = '', depth = 0, label,
-    selected, onToggle, canSelect = () => true, canExpand = () => true
+    selected, onToggle, canSelect = () => true, canExpand = () => true,
+    limits = {}, onLimit = null
   } = $props();
 
   let fields = $state([]);
@@ -49,9 +50,19 @@
           {/if}
           <span>{name}</span>
         </label>
+        {#if onLimit && field.collection && selected.includes(fieldPath)
+          && !selected.some((choice) => choice.startsWith(`${fieldPath}.`))}
+          <label class="item-limit">
+            <span>Max items</span>
+            <input type="number" min="1" step="1" placeholder="All" aria-label={`Max items for ${fieldPath}`}
+              value={limits[fieldPath] ?? ''}
+              oninput={(event) => onLimit(fieldPath, event.currentTarget.valueAsNumber)} />
+          </label>
+        {/if}
       </div>
       {#if expandable && open[fieldPath]}
-        <Self {type} path={fieldPath} depth={depth + 1} {label} {selected} {onToggle} {canSelect} {canExpand} />
+        <Self {type} path={fieldPath} depth={depth + 1} {label} {selected} {onToggle} {canSelect} {canExpand}
+          {limits} {onLimit} />
       {/if}
     {/if}
   {/each}
@@ -61,6 +72,8 @@
   .field { display: flex; align-items: center; gap: 5px; min-height: 28px; }
   .field label { display: flex; align-items: center; gap: 7px; min-width: 0; cursor: pointer; }
   .field span { overflow-wrap: anywhere; }
+  .field .item-limit { margin-left: auto; font-size: 0.8rem; cursor: default; }
+  .item-limit input { width: 4.5rem; }
   .expand { width: 20px; flex: none; padding: 0; color: var(--muted); }
   button.expand:hover { color: var(--accent); }
   .status { padding-left: 24px; color: var(--muted); }

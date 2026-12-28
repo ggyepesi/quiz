@@ -19,7 +19,12 @@ public record Quiz(
         String prompt,
         String ask,
         List<Question> questions,
-        List<Choice> choices) implements QuizGame {
+        List<Choice> choices,
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean classAnswer) implements QuizGame {
+
+    public Quiz(String type, String prompt, String ask, List<Question> questions, List<Choice> choices) {
+        this(type, prompt, ask, questions, choices, false);
+    }
 
     public Quiz(String type, String prompt, String ask, List<Question> questions) {
         this(type, prompt, ask, questions, null);
