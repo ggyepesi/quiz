@@ -11,6 +11,7 @@ import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Member
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Passage;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Problem;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion;
+import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Provider;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Suggestion;
 import domain.membership.CorroboratedMembership.WikipediaSentenceList;
 import domain.provenance.SourceIdentities;
@@ -26,6 +27,7 @@ import objectview.field.LinkedTextSequence;
 import objectview.field.RecordTypes;
 import objectview.utils.swing.WrapLayout;
 import objectview.view.SearchableView;
+import anthropic.ClaudeMessages;
 import openai.OpenAiResponses;
 import process.swing.Dialogs;
 import process.swing.SwingCancellationConfirmation;
@@ -106,6 +108,7 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     private Group selectedGroup;
     private Group membersOf;
     private WikipediaMembershipDiscovery.Scan report;
+    private ClaudeMessages claude;
     private Suggestion suggestion;
     private String suggestionClass;
     private List<WikidataDynamicObject> suggestionCards = List.of();
@@ -302,20 +305,18 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     private void suggest() {
         if (!suggest.isEnabled()) return;
         var sample = selection.selected();
-        OpenAiResponses openAi;
-        try {
-            openAi = OpenAiResponses.fromEnvironment();
-        } catch (IllegalStateException unavailable) {
-            status.setText("Set OPENAI_API_KEY in the Unified Workbench launch environment to request an OpenAI suggestion.");
-            return;
-        }
-
         var goal = new JTextArea(3, 42);
         goal.setLineWrap(true);
         goal.setWrapStyleWord(true);
-        var model = new JTextField(WikipediaMembershipSuggestion.DEFAULT_MODEL, 21);
+        var provider = new JComboBox<>(Provider.values());
+        var model = new JTextField(Provider.OPENAI.defaultModel(), 21);
+        provider.addActionListener(event -> {
+            boolean proposed = Arrays.stream(Provider.values())
+                    .anyMatch(each -> each.defaultModel().equals(model.getText().strip()));
+            if (proposed) model.setText(((Provider) provider.getSelectedItem()).defaultModel());
+        });
         var form = new JPanel(new BorderLayout(6, 6));
-        form.add(new JLabel("OpenAI will receive public Wikipedia passages from up to "
+        form.add(new JLabel("The chosen provider will receive public Wikipedia passages from up to "
                 + sample.size() + " selected cards and the linked items’ Wikidata types."), BorderLayout.NORTH);
         var prompt = new JPanel(new BorderLayout(3, 3));
         var label = new JLabel("What groups should Discovery find?");
@@ -324,28 +325,44 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         prompt.add(new JScrollPane(goal), BorderLayout.CENTER);
         form.add(prompt, BorderLayout.CENTER);
         var modelRow = new JPanel(new FlowLayout(FlowLayout.LEADING));
-        input(modelRow, "OpenAI model", model);
+        input(modelRow, "Provider", provider);
+        input(modelRow, "Model", model);
         form.add(modelRow, BorderLayout.SOUTH);
         if (Dialogs.confirmResizable(this, form, "Suggest configuration",
                 new Dimension(650, 230), new Dimension(500, 205)) != JOptionPane.OK_OPTION) return;
 
+        var chosen = (Provider) provider.getSelectedItem();
         var request = new WikipediaMembershipSuggestion(discovery);
         work.Query<Suggestion> query;
         try {
-            query = request.suggest(sample, goal.getText().strip(), model.getText().strip(), openAi);
+            query = switch (chosen) {
+                case OPENAI -> request.suggest(sample, goal.getText().strip(), model.getText().strip(),
+                        OpenAiResponses.fromEnvironment());
+                case CLAUDE -> request.suggest(sample, goal.getText().strip(), model.getText().strip(), claude());
+            };
+        } catch (IllegalStateException unavailable) {
+            status.setText(chosen == Provider.OPENAI
+                    ? "Set OPENAI_API_KEY in the Unified Workbench launch environment to request an OpenAI suggestion."
+                    : unavailable.getMessage());
+            return;
         } catch (IllegalArgumentException invalid) {
             status.setText(invalid.getMessage());
             return;
         }
         var target = domain.get();
         var typeName = selection.className();
-        status.setText("Reading the selected cards’ Wikipedia passages and requesting one OpenAI suggestion.");
+        status.setText("Reading the selected cards’ Wikipedia passages and requesting one " + chosen + " suggestion.");
         queries.runner().runOnCompletion(query, value -> {
             if (closed || target != domain.get() || !Objects.equals(typeName, selection.className())) return;
             showSuggestion(value, typeName, sample);
         }, failure -> {
             if (!closed) status.setText("Configuration suggestion could not finish. " + failure.getMessage());
         }, () -> status.setText("Configuration suggestion cancelled."));
+    }
+
+    private ClaudeMessages claude() {
+        if (claude == null) claude = ClaudeMessages.fromEnvironment();
+        return claude;
     }
 
     private void showSuggestion(Suggestion value, String typeName, List<WikidataDynamicObject> sample) {
@@ -461,7 +478,7 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     private void addSuggestionResults() {
         var card = new DynamicViewable("wikipedia-discovery-suggestion", SUGGESTION);
         card.type(SUGGESTION);
-        card.put("Model", "OpenAI · " + suggestion.model());
+        card.put("Model", suggestion.provider() + " · " + suggestion.model());
         card.put("Introduction link after phrase", String.join(" | ", suggestion.settings().phrases()));
         card.put("Group instance of", link(suggestion.typeLabel() + " (" + suggestion.settings().groupType() + ")",
                 "https://www.wikidata.org/wiki/" + suggestion.settings().groupType()));

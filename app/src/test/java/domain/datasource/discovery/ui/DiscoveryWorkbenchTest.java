@@ -4,6 +4,7 @@ import domain.DomainModel;
 import domain.datasource.evidence.EvidenceFragment;
 import domain.datasource.evidence.SourceDocument;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Settings;
+import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Suggestion;
 import domain.transform.app.DomainSaver;
 import domain.transform.discovery.WikidataStatementDiscoveryQuery;
@@ -318,7 +319,7 @@ class DiscoveryWorkbenchTest {
                 var document = new SourceDocument("Wikipedia (English)", "Maat", "Maat",
                         "https://en.wikipedia.org/wiki/Maat", "23", null, "2026-12-29T00:00:00Z");
                 var evidence = EvidenceFragment.excerpt(document, "Introduction", "Maat was one of the deities.");
-                var suggestion = new Suggestion("test-model", new Settings(List.of("one of"), "Q11"),
+                var suggestion = new Suggestion(WikipediaMembershipSuggestion.Provider.CLAUDE, "test-model", new Settings(List.of("one of"), "Q11"),
                         "Example group type", List.of(evidence));
                 invoke(panel, "showSuggestion", new Class<?>[] {Suggestion.class, String.class, List.class},
                         suggestion, "EgyptianDeity", List.of(sample));

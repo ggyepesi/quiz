@@ -7,6 +7,7 @@ import domain.datasource.wikipedia.WikipediaSentenceLinks;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.LinkedExample;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Settings;
 import domain.runtime.WikidataDynamicObject;
+import anthropic.ClaudeMessages;
 import openai.OpenAiResponses;
 import work.Query;
 import work.QueryContext;
@@ -19,7 +20,6 @@ import java.util.Map;
 /** An assistant for configuring the existing Discovery action. All evidence is checked locally. */
 public final class WikipediaMembershipSuggestion {
     public static final int MAX_SAMPLE = 5;
-    public static final String DEFAULT_MODEL = "gpt-5.4-mini";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String INSTRUCTIONS = """
             Suggest settings for a Wikipedia membership Discovery preview.
@@ -39,30 +39,58 @@ public final class WikipediaMembershipSuggestion {
         this.discovery = discovery;
     }
 
-    public record Suggestion(String model, Settings settings, String typeLabel, List<EvidenceFragment> evidence) {}
+    /** A model provider the reader can ask, with the model the dialog proposes first. */
+    public enum Provider {
+        OPENAI("OpenAI", "gpt-5.4-mini"),
+        CLAUDE("Claude", "claude-opus-5-5");
+
+        private final String label;
+        private final String defaultModel;
+
+        Provider(String label, String defaultModel) {
+            this.label = label;
+            this.defaultModel = defaultModel;
+        }
+
+        public String defaultModel() { return defaultModel; }
+        @Override public String toString() { return label; }
+    }
+
+    /** {@code model} is the model that answered. */
+    public record Suggestion(Provider provider, String model, Settings settings, String typeLabel,
+                             List<EvidenceFragment> evidence) {}
+
+    record Answer(String model, JsonNode value) {}
 
     @FunctionalInterface
     interface Model {
-        JsonNode complete(String name, JsonNode input) throws Exception;
+        Answer complete(String name, JsonNode input) throws Exception;
     }
 
     public Query<Suggestion> suggest(List<WikidataDynamicObject> cards, String intent, String model, OpenAiResponses openAi) {
-        return suggest(cards, intent, model,
-                (name, input) -> openAi.structured(name, INSTRUCTIONS, input, "wikipedia_membership_settings", schema()));
+        return suggest(cards, intent, Provider.OPENAI, model, (name, input) -> new Answer(name,
+                openAi.structured(name, INSTRUCTIONS, input, "wikipedia_membership_settings", schema())));
     }
 
-    Query<Suggestion> suggest(List<WikidataDynamicObject> cards, String intent, String model, Model provider) {
+    public Query<Suggestion> suggest(List<WikidataDynamicObject> cards, String intent, String model, ClaudeMessages claude) {
+        return suggest(cards, intent, Provider.CLAUDE, model, (name, input) -> {
+            var reply = claude.structured(name, INSTRUCTIONS, input, schema());
+            return new Answer(reply.model(), reply.value());
+        });
+    }
+
+    Query<Suggestion> suggest(List<WikidataDynamicObject> cards, String intent, Provider provider, String model, Model client) {
         if (cards.isEmpty() || cards.size() > MAX_SAMPLE) {
             throw new IllegalArgumentException("Select one to " + MAX_SAMPLE + " cards for a configuration suggestion.");
         }
         if (intent.isBlank() || intent.length() > 600 || model.isBlank()) {
-            throw new IllegalArgumentException("Enter a short Discovery goal (up to 600 characters) and an OpenAI model.");
+            throw new IllegalArgumentException("Enter a short Discovery goal (up to 600 characters) and a " + provider + " model.");
         }
         var sample = List.copyOf(cards);
         return new Query<>() {
             @Override public String purpose() { return "Suggest Wikipedia Discovery configuration"; }
             @Override public String description() { return "Propose a draft from a selected sample"; }
-            @Override public String queryType() { return "OpenAI"; }
+            @Override public String queryType() { return provider.toString(); }
             @Override public String skeleton() { return "Read public linked examples, ask once, validate against those examples"; }
             @Override public Map<String, String> parameters() {
                 return Map.of("model", model, "sample cards", Integer.toString(sample.size()));
@@ -79,9 +107,10 @@ public final class WikipediaMembershipSuggestion {
                             .put("link", example.target()).put("beforeLink", example.beforeLink());
                     item.set("directTypes", JSON.valueToTree(example.types()));
                 }
-                return context.step("Request one OpenAI configuration suggestion", queryType(),
+                return context.step("Request one " + provider + " configuration suggestion", queryType(),
                         "Structured settings grounded in the selected public Wikipedia sample", parameters(), step -> {
-                            var result = validate(model, provider.complete(model, request), examples);
+                            var answer = client.complete(model, request);
+                            var result = validate(provider, answer.model(), answer.value(), examples);
                             step.summary(result.evidence().size() + " cited passages support the suggestion.");
                             return result;
                         });
@@ -89,14 +118,15 @@ public final class WikipediaMembershipSuggestion {
         };
     }
 
-    static Suggestion validate(String model, JsonNode answer, List<LinkedExample> examples) throws IOException {
+    static Suggestion validate(Provider provider, String model, JsonNode answer, List<LinkedExample> examples)
+            throws IOException {
         var rawType = answer.path("group_type");
         var rawPhrases = answer.path("phrases");
         var rawExamples = answer.path("examples");
         if (!rawType.isTextual() || !rawPhrases.isArray() || !rawExamples.isArray()
                 || rawPhrases.size() > 4 || rawExamples.size() > examples.size()) throw invalid();
         if (rawType.asText().isBlank() && rawPhrases.isEmpty() && rawExamples.isEmpty()) {
-            throw new IOException("OpenAI did not find evidence for the requested configuration in this sample.");
+            throw new IOException(provider + " did not find evidence for the requested configuration in this sample.");
         }
         var phrases = new ArrayList<String>();
         for (var phrase : rawPhrases) {
@@ -121,7 +151,7 @@ public final class WikipediaMembershipSuggestion {
         }
         if (cited.isEmpty() || settings.phrases().stream().anyMatch(phrase -> cited.stream()
                 .noneMatch(example -> WikipediaSentenceLinks.followsPhrase(example.beforeLink(), phrase)))) throw invalid();
-        return new Suggestion(model, settings, cited.getFirst().types().get(settings.groupType()),
+        return new Suggestion(provider, model, settings, cited.getFirst().types().get(settings.groupType()),
                 cited.stream().map(LinkedExample::evidence).distinct().toList());
     }
 

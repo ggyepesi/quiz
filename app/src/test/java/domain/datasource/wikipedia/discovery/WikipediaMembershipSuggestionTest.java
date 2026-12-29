@@ -61,14 +61,18 @@ class WikipediaMembershipSuggestionTest {
         var calls = new AtomicInteger();
 
         var suggestion = new WikipediaMembershipSuggestion(discovery).suggest(List.of(card),
-                "Find artist groups", "test-model", (model, input) -> {
+                "Find artist groups", WikipediaMembershipSuggestion.Provider.CLAUDE, "test-model", (model, input) -> {
                     calls.incrementAndGet();
                     assertEquals("test-model", model);
                     assertEquals("Find artist groups", input.path("goal").asText());
                     assertEquals("Art group", input.at("/examples/0/directTypes/Q4502119").asText());
                     assertEquals("He was one of The Eight.", input.at("/examples/0/sentence").asText());
-                    return JSON.readTree("{\"phrases\":[\"one of\"],\"group_type\":\"Q4502119\",\"examples\":[0]}");
+                    return new WikipediaMembershipSuggestion.Answer("fallback-model",
+                            JSON.readTree("{\"phrases\":[\"one of\"],\"group_type\":\"Q4502119\",\"examples\":[0]}"));
                 }).execute(context);
+
+        assertEquals(WikipediaMembershipSuggestion.Provider.CLAUDE, suggestion.provider());
+        assertEquals("fallback-model", suggestion.model(), "the suggestion names the model that answered");
 
         assertEquals("Art group", suggestion.typeLabel());
         assertEquals(List.of("one of"), suggestion.settings().phrases());
@@ -77,7 +81,7 @@ class WikipediaMembershipSuggestionTest {
         assertEquals(List.of("Q652003"), discovery.groups(List.of(card), suggestion.settings()).execute(context)
                 .groups().stream().map(WikipediaMembershipDiscovery.Group::qid).toList());
         assertEquals(1, articleReads.get());
-        assertEquals(1, calls.get(), "sample Preview uses Discovery without asking OpenAI again");
+        assertEquals(1, calls.get(), "sample Preview uses Discovery without asking the provider again");
     }
 
     @Test void inventedTypesPhrasesAndCitationsCannotBecomeSettings() throws Exception {
@@ -92,7 +96,8 @@ class WikipediaMembershipSuggestionTest {
                 "{\"phrases\":[\"one of\"],\"group_type\":\"Q3\",\"examples\":[1]}",
                 "{\"phrases\":[\"one of\",\"member of\"],\"group_type\":\"Q3\",\"examples\":[0]}")) {
             assertThrows(IOException.class,
-                    () -> WikipediaMembershipSuggestion.validate("test-model", JSON.readTree(invalid), examples),
+                    () -> WikipediaMembershipSuggestion.validate(
+                            WikipediaMembershipSuggestion.Provider.OPENAI, "test-model", JSON.readTree(invalid), examples),
                     invalid);
         }
     }

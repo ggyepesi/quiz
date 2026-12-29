@@ -55,6 +55,12 @@
             <artifactId>jsoup</artifactId>
             <version>1.17.2</version>
         </dependency>
+        <!-- Claude configuration suggestions (#185). Built against Jackson 2.19.4, the project's managed version. -->
+        <dependency>
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java</artifactId>
+            <version>3.19.0</version>
+        </dependency>
 
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
