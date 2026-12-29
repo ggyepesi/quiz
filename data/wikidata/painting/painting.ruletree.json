@@ -155,7 +155,7 @@
       "membershipQualifierCondition" : null,
       "qualifierCondition" : null
     } ] ],
-    "limit" : 5000,
+    "limit" : 8000,
     "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
     "excludedQids" : [ "java.util.LinkedHashSet", [ "Q207", "Q5879", "Q392", "Q8016" ] ],
     "allowedTypeQids" : [ "java.util.LinkedHashSet", [ "Q5" ] ],
@@ -312,7 +312,7 @@
           "throughRank" : 500,
           "limit" : 25
         }, {
-          "throughRank" : 5000,
+          "throughRank" : 8000,
           "limit" : 20
         } ] ]
       },
