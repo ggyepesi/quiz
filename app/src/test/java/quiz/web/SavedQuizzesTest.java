@@ -149,7 +149,7 @@ class SavedQuizzesTest {
         var unranked = painterWithWorks("Q6", "No rank");
         var scores = Map.of(missing, 500, first, 300, second, 300, below, 100, outside, 900);
         scores.forEach((card, value) -> card.put("sitelinkCount", value));
-        List.of(missing, first, second, below, unranked).forEach(card -> card.put("movements", List.of(cubism)));
+        cubism.put("painters", List.of(missing, first, second, below, unranked));
         var pool = new ArrayList<>(List.of(cubism, missing, first, second, below, outside, unranked));
         for (var painter : List.of(first, second, below, outside, unranked)) {
             var work = new WikidataDynamicObject(painter.qid() + "0", "Painting by " + painter.getDisplayName());

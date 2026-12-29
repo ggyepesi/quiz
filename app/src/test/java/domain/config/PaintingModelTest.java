@@ -175,7 +175,7 @@ class PaintingModelTest {
 
     @Test void eachClassReadsTheAgreedProperties() throws Exception {
         var model = load();
-        assertEquals(Map.of("movements", "P135", "movementGroups", "", "sitelinkCount", "", "sitelinkRank", "", "teachers", "P1066",
+        assertEquals(Map.of("movements", "", "movementGroups", "", "sitelinkCount", "", "sitelinkRank", "", "teachers", "P1066",
                         "students", "P802", "works", "P170"),
                 properties(model, "Painter"));
         assertEquals(Map.of("creators", "P170", "inception", "P571", "image", "P18", "collections", "P195",
@@ -202,6 +202,21 @@ class PaintingModelTest {
         }
     }
 
+    @Test void movementPaintersAreDecidedByCorroboratedMembershipFromOnePainterSideRoute() throws Exception {
+        var model = load();
+        var movement = model.findClass("Movement");
+        var painters = field(model, "Movement", "painters");
+        assertTrue(painters.corroboratedMembership());
+        var inputs = CorroboratedMembershipInputs.resolve(model, movement, painters);
+        assertEquals(1, inputs.routes().size());
+        var route = inputs.routes().getFirst();
+        assertEquals(domain.membership.CorroboratedMembership.Kind.MEMBER_CLAIM, route.membershipClaimKind());
+        assertEquals("P135", route.steps().getFirst().relation().relationId());
+        assertEquals(domain.datasource.graph.GraphTraversalDirection.INCOMING, route.steps().getFirst().direction());
+        assertEquals("painters", field(model, "Painter", "movements").mapping().inverseField(),
+                "P135 is read once, from the movement side");
+    }
+
     @Test void movementLinksAndGroupBacklinksOpenTheSameCardAfterReopening(@TempDir File directory) throws Exception {
         var model = load();
         var cubism = new WikidataDynamicObject("Q42934", "Cubism");
@@ -210,16 +225,19 @@ class PaintingModelTest {
         surrealism.type("Movement");
         var painter = new WikidataDynamicObject("Q1", "Painter in two movements");
         painter.type("Painter");
-        painter.put("movements", List.of(cubism, surrealism));
         var otherPainter = new WikidataDynamicObject("Q2", "Painter in one movement");
         otherPainter.type("Painter");
-        otherPainter.put("movements", List.of(cubism));
+        cubism.put("painters", List.of(painter, otherPainter));
+        surrealism.put("painters", List.of(painter));
         var painting = new WikidataDynamicObject("Q3", "Painting in two movements");
         painting.type("Painting");
         painting.put("movements", List.of(cubism, surrealism));
         var pool = List.of(painter, otherPainter, painting, cubism, surrealism);
         ModelInverts.apply(model, pool, null);
-        assertEquals(List.of(painter, otherPainter), cubism.get("painters"));
+        assertEquals(List.of(cubism, surrealism), painter.get("movements"),
+                "a painter's movements are the inverse of the movements' reviewed painters");
+        var single = otherPainter.get("movements");
+        assertEquals(List.of(cubism), single instanceof List<?> list ? list : List.of(single));
 
         var storage = DomainStorage.in(directory);
         var file = storage.snapshotFile("Painting");
