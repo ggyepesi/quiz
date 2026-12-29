@@ -30,6 +30,16 @@ does not add Build steps or enable the policy on a field.
 For Painting choose **Painter** and **Movements**. Use **one of** as an introduction link phrase,
 **Q4502119** as the group type, and **The members of** as the sentence prefix when reviewing The Eight.
 
+**Suggest configuration…** can draft the introduction phrases and the Wikidata type. Set
+`OPENAI_API_KEY` in the environment that launches Unified Workbench. Select and add one to five
+example cards in **Datasource instance selection**, then open the action and enter your Discovery
+goal. For Painting, try Dezső Czigány as an example and ask for groups the painters belonged to.
+The OpenAI model receives the goal and linked passages from the selected public Wikipedia articles
+with their Wikidata types. Discovery checks the suggested settings against those passages and shows
+the evidence. **Preview sample** runs the existing Discovery checks on the same cards.
+**Apply suggestion** copies the settings into the editor for use in this session. A project refresh clears
+the proposed result. OpenAI receives a request with response storage disabled (`store: false`). [#184](https://github.com/ggyepesi/quiz/issues/184)
+
 ## The problem
 
 A group's Members can be fed by several configured sources that

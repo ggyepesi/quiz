@@ -67,6 +67,15 @@ membership policy. The action saves evidence and does not change the member list
 does not add Build steps or enable the policy on a field.</p>
 <p>For Painting choose <strong>Painter</strong> and <strong>Movements</strong>. Use <strong>one of</strong> as an introduction link phrase,
 <strong>Q4502119</strong> as the group type, and <strong>The members of</strong> as the sentence prefix when reviewing The Eight.</p>
+<p><strong>Suggest configuration…</strong> can draft the introduction phrases and the Wikidata type. Set
+<code>OPENAI_API_KEY</code> in the environment that launches Unified Workbench. Select and add one to five
+example cards in <strong>Datasource instance selection</strong>, then open the action and enter your Discovery
+goal. For Painting, try Dezső Czigány as an example and ask for groups the painters belonged to.
+The OpenAI model receives the goal and linked passages from the selected public Wikipedia articles
+with their Wikidata types. Discovery checks the suggested settings against those passages and shows
+the evidence. <strong>Preview sample</strong> runs the existing Discovery checks on the same cards.
+<strong>Apply suggestion</strong> copies the settings into the editor for use in this session. A project refresh clears
+the proposed result. OpenAI receives a request with response storage disabled (<code>store: false</code>). <a href="https://github.com/ggyepesi/quiz/issues/184">#184</a></p>
 <h2 id="the-problem">The problem</h2>
 <p>A group's Members can be fed by several configured sources that
 disagree. Today the reader settles each disagreement by hand with a curation correction. The

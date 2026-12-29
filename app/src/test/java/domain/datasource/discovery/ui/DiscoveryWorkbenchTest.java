@@ -1,6 +1,10 @@
 package domain.datasource.discovery.ui;
 
 import domain.DomainModel;
+import domain.datasource.evidence.EvidenceFragment;
+import domain.datasource.evidence.SourceDocument;
+import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Settings;
+import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Suggestion;
 import domain.transform.app.DomainSaver;
 import domain.transform.discovery.WikidataStatementDiscoveryQuery;
 import domain.transform.ui.TransformController;
@@ -17,6 +21,7 @@ import work.LogStatus;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JTextField;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -297,6 +302,71 @@ class DiscoveryWorkbenchTest {
         var identity = (objectview.field.LinkedTextSequence) card.get("Wikidata");
         assertEquals(List.of("https://en.wikipedia.org/wiki/Different_biography"), article.urls());
         assertEquals(List.of("https://www.wikidata.org/wiki/Q123"), identity.urls());
+    }
+
+    @Test void aSuggestedConfigurationAppearsInTheResultTreeAndOnlyManualApplyEditsTheForm() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var sample = deity("Q170471", "Maat", "Maat");
+            try (var workbench = workbench(domain(sample), null)) {
+                assertTrue(workbench.selection().populate("EgyptianDeity"));
+                var panel = field(workbench, "wikipediaMembership", WikipediaMembershipDiscoveryPanel.class);
+                var phrases = field(panel, "phrases", JTextField.class);
+                var type = field(panel, "type", JTextField.class);
+                phrases.setText("member of");
+                type.setText("Q10");
+
+                var document = new SourceDocument("Wikipedia (English)", "Maat", "Maat",
+                        "https://en.wikipedia.org/wiki/Maat", "23", null, "2026-12-29T00:00:00Z");
+                var evidence = EvidenceFragment.excerpt(document, "Introduction", "Maat was one of the deities.");
+                var suggestion = new Suggestion("test-model", new Settings(List.of("one of"), "Q11"),
+                        "Example group type", List.of(evidence));
+                invoke(panel, "showSuggestion", new Class<?>[] {Suggestion.class, String.class, List.class},
+                        suggestion, "EgyptianDeity", List.of(sample));
+
+                var tree = workbench.navigator().tree();
+                var action = child(child(root(tree), "Wikipedia"), "Discover groups from Wikipedia");
+                assertEquals(List.of("(1) Suggested configuration"), children(tree, action));
+                assertEquals("member of", phrases.getText());
+                assertEquals("Q10", type.getText());
+                assertTrue(field(panel, "previewSuggestion", JButton.class).isEnabled());
+                var apply = field(panel, "applySuggestion", JButton.class);
+                assertTrue(apply.isEnabled());
+                apply.doClick(0);
+                assertEquals("one of", phrases.getText());
+                assertEquals("Q11", type.getText());
+                assertNull(sample.wikipediaArticle());
+            }
+        });
+    }
+
+    @Test void configurationSuggestionsAreOfferedOnlyForOneToFiveSelectedCards() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var cards = java.util.stream.IntStream.rangeClosed(1, 6)
+                    .mapToObj(index -> deity("Q" + index, "Example " + index, "Example " + index)).toList();
+            try (var workbench = workbench(domain(cards.toArray(WikidataDynamicObject[]::new)), null)) {
+                var panel = field(workbench, "wikipediaMembership", WikipediaMembershipDiscoveryPanel.class);
+                try {
+                    var snapshot = panel.getClass().getDeclaredField("snapshot");
+                    snapshot.setAccessible(true);
+                    snapshot.set(panel, new java.io.File("example.snapshot.json"));
+                } catch (ReflectiveOperationException failure) {
+                    throw new AssertionError(failure);
+                }
+                var selection = workbench.selection();
+                var suggest = field(panel, "suggest", JButton.class);
+                assertTrue(selection.populate("EgyptianDeity"));
+                assertFalse(suggest.isEnabled());
+                assertTrue(suggest.getToolTipText().contains("1–5"));
+                assertEquals(0, selection.seed(cards.subList(0, 1), "Selected one card"));
+                assertTrue(suggest.isEnabled());
+                assertEquals(0, selection.seed(cards.subList(0, 5), "Selected five cards"));
+                assertTrue(suggest.isEnabled());
+                assertEquals(0, selection.seed(cards, "Selected six cards"));
+                assertFalse(suggest.isEnabled());
+                assertEquals(0, selection.seed(List.of(), "Cleared selected cards"));
+                assertFalse(suggest.isEnabled());
+            }
+        });
     }
 
     @Test void reviewingSelectedTextKeepsItsExactCitationAndOffsets() {

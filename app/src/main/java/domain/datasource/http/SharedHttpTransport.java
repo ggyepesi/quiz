@@ -53,11 +53,23 @@ public final class SharedHttpTransport {
     public Response get(URI uri, Map<String, String> headers, Duration timeout)
             throws IOException, InterruptedException {
         if (uri == null) throw new IllegalArgumentException("Request URI is required");
-        HttpRequest.Builder request = HttpRequest.newBuilder(uri).GET();
+        return send(HttpRequest.newBuilder(uri).GET(), headers, timeout);
+    }
+
+    public Response post(URI uri, Map<String, String> headers, byte[] payload, Duration timeout)
+            throws IOException, InterruptedException {
+        return send(HttpRequest.newBuilder(uri).POST(HttpRequest.BodyPublishers.ofByteArray(payload)),
+                headers, timeout);
+    }
+
+    private Response send(HttpRequest.Builder request, Map<String, String> headers, Duration timeout)
+            throws IOException, InterruptedException {
         if (timeout != null && !timeout.isZero() && !timeout.isNegative()) {
             request.timeout(timeout);
         }
         if (headers != null) headers.forEach(request::header);
+        var built = request.build();
+        URI uri = built.uri();
 
         long started = System.nanoTime();
         AtomicLong headersAt = new AtomicLong();
@@ -71,7 +83,7 @@ public final class SharedHttpTransport {
         };
 
         try {
-            HttpResponse<byte[]> response = client.send(request.build(), body);
+            HttpResponse<byte[]> response = client.send(built, body);
             long finished = System.nanoTime();
             byte[] transferred = response.body() == null ? new byte[0] : response.body();
             String encoding = response.headers().firstValue("Content-Encoding").orElse("");

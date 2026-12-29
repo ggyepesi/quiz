@@ -271,6 +271,67 @@ public final class WikipediaMembershipDiscovery {
                 });
     }
 
+    record LinkedExample(String target, String beforeLink, EvidenceFragment evidence, Map<String, String> types) {}
+    private record SampleLink(WikipediaArticle.ArticleLink link, String beforeLink, EvidenceFragment evidence) {}
+
+    /** Read versioned, linked examples using the same article cache as Discovery and sample Preview. */
+    List<LinkedExample> suggestionExamples(List<WikidataDynamicObject> sample, QueryContext context) throws Exception {
+        var titles = sample.stream().map(WikipediaCorrespondence::title).filter(title -> !title.isBlank()).distinct().toList();
+        var identities = identity.qidsByWikipediaTitles(titles).execute(context);
+        var sources = new LinkedHashMap<WikidataDynamicObject, WikipediaArticle>();
+        for (var owner : sample) {
+            String title = WikipediaCorrespondence.title(owner);
+            if (!owner.qid().equals(identities.get(title))) continue;
+            var retained = owner.wikipediaArticle();
+            if (retained != null && title.equals(retained.document().title())) articles.putIfAbsent(title, retained);
+            sources.put(owner, article(title, context));
+        }
+        var canonical = identity.qidsByWikipediaTitles(sources.values().stream().map(value -> value.document().title())
+                .filter(title -> !identities.containsKey(title)).distinct().toList()).execute(context);
+        var links = new ArrayList<SampleLink>();
+        for (var source : sources.entrySet()) {
+            var article = source.getValue();
+            String title = article.document().title();
+            if (!source.getKey().qid().equals(identities.getOrDefault(title, canonical.get(title)))) continue;
+            if (article.sections().isEmpty()) continue;
+            var lead = article.sections().getFirst();
+            int before = links.size();
+            for (var block : lead.blocks()) {
+                for (var sentence : WikipediaSentenceLinks.sentences(block)) {
+                    if (sentence.text().length() > 600) continue;
+                    for (var link : sentence.links()) {
+                        if (links.size() - before >= 24) break;
+                        int offset = link.start() - sentence.startOffset();
+                        if (offset <= 0 || offset > sentence.text().length()) continue;
+                        var evidence = EvidenceFragment.excerpt(article.document(), lead.heading(), sentence.text());
+                        links.add(new SampleLink(link, sentence.text().substring(0, offset), evidence));
+                    }
+                }
+            }
+        }
+
+        var resolved = identity.qidsByWikipediaTitles(links.stream().map(link -> link.link().targetTitle()).toList())
+                .execute(context);
+        var items = readTypes(new LinkedHashSet<>(resolved.values()), context).entities();
+        var typeIds = new LinkedHashSet<String>();
+        for (var item : items.values()) typeIds.addAll(item.entityQids(INSTANCE_OF));
+        var names = readTypes(typeIds, context).entities();
+        var examples = new ArrayList<LinkedExample>();
+        for (var link : links) {
+            String id = resolved.get(link.link().targetTitle());
+            var item = id == null ? null : items.get(id);
+            if (item == null) continue;
+            var types = new LinkedHashMap<String, String>();
+            for (String type : item.entityQids(INSTANCE_OF)) {
+                var named = names.get(type);
+                types.put(type, named == null || named.label().isBlank() ? type : named.label());
+            }
+            if (!types.isEmpty()) examples.add(new LinkedExample(link.link().text(), link.beforeLink(),
+                    link.evidence(), types));
+        }
+        return List.copyOf(examples);
+    }
+
     public Query<List<Passage>> members(Group group, String prefix) {
         String start = prefix.strip();
         if (start.isBlank()) throw new IllegalArgumentException("Enter the start of the members passage.");

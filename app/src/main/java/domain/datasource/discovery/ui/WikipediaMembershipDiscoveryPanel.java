@@ -10,8 +10,11 @@ import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Group;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Member;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Passage;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Problem;
+import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion;
+import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Suggestion;
 import domain.membership.CorroboratedMembership.WikipediaSentenceList;
 import domain.provenance.SourceIdentities;
+import domain.runtime.WikidataDynamicObject;
 import domain.transform.DynamicViewable;
 import domain.transform.app.ConfiguredGroups;
 import domain.transform.ui.BoundedInstanceSelection;
@@ -23,12 +26,15 @@ import objectview.field.LinkedTextSequence;
 import objectview.field.RecordTypes;
 import objectview.utils.swing.WrapLayout;
 import objectview.view.SearchableView;
+import openai.OpenAiResponses;
+import process.swing.Dialogs;
 import process.swing.SwingCancellationConfirmation;
 import wikidata.WikidataIds;
 
 import javax.swing.*;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.io.File;
 import java.util.ArrayList;
@@ -48,6 +54,8 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     private static final String GROUP = "Wikipedia group candidate";
     private static final String MEMBER = "Wikipedia member candidate";
     private static final String REVIEW = "Wikipedia discovery review item";
+    private static final String SUGGESTION = "Suggested configuration";
+    private static final String SAMPLE = "Sample preview";
 
     static {
         RecordTypes.declare(GROUP, RecordTypes.display("Group"), RecordTypes.value("Wikidata"),
@@ -56,6 +64,9 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
                 RecordTypes.value("Wikidata"), RecordTypes.value("Evidence"));
         RecordTypes.declare(REVIEW, RecordTypes.display("Item"), RecordTypes.text("Finding"),
                 RecordTypes.value("Wikipedia"), RecordTypes.value("Wikidata"));
+        RecordTypes.declare(SUGGESTION, RecordTypes.display("Suggestion"), RecordTypes.text("Model"),
+                RecordTypes.text("Introduction link after phrase"), RecordTypes.value("Group instance of"),
+                RecordTypes.value("Evidence"));
     }
 
     private record Destination(GroupTemplate template, String groupClass, String declaration) {
@@ -77,6 +88,9 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     private final JComboBox<Destination> template = new JComboBox<>();
     private final JTextField prefix = new JTextField(21);
     private final JButton scan = new JButton(TITLE);
+    private final JButton suggest = new JButton("Suggest configuration…");
+    private final JButton previewSuggestion = new JButton("Preview sample");
+    private final JButton applySuggestion = new JButton("Apply suggestion");
     private final JButton read = new JButton("Read members");
     private final JButton addGroup = new JButton("Review group card…");
     private final JButton addMembers = new JButton("Review missing member cards…");
@@ -92,6 +106,10 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     private Group selectedGroup;
     private Group membersOf;
     private WikipediaMembershipDiscovery.Scan report;
+    private Suggestion suggestion;
+    private String suggestionClass;
+    private List<WikidataDynamicObject> suggestionCards = List.of();
+    private WikipediaMembershipDiscovery.Scan suggestionPreview;
     private List<Passage> passages = List.of();
     private List<CitedMember> selectedMembers = List.of();
     private boolean closed;
@@ -116,11 +134,13 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         input(inputs, "Group template", template);
         input(inputs, "Members sentence starts with", prefix);
         scan.setName(ACTION + ".scan");
+        suggest.setToolTipText("Use Add selection to choose 1–" + WikipediaMembershipSuggestion.MAX_SAMPLE
+                + " saved cards in Datasource instance selection.");
         read.setName(ACTION + ".read-members");
         var logs = new JButton("Query logs");
         logs.addActionListener(event -> queries.showLogs(this));
         var buttons = new JPanel(new WrapLayout(FlowLayout.LEADING, 6, 2));
-        for (var button : List.of(scan, cancel, logs)) buttons.add(button);
+        for (var button : List.of(scan, suggest, cancel, logs)) buttons.add(button);
         var header = new JPanel(new BorderLayout(4, 4));
         header.add(inputs, BorderLayout.NORTH);
         header.add(buttons, BorderLayout.CENTER);
@@ -132,6 +152,9 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         add(header, BorderLayout.NORTH);
         add(results, BorderLayout.CENTER);
         scan.addActionListener(event -> scan());
+        suggest.addActionListener(event -> suggest());
+        previewSuggestion.addActionListener(event -> previewSuggestion());
+        applySuggestion.addActionListener(event -> applySuggestion());
         read.addActionListener(event -> read());
         addGroup.addActionListener(event -> generateGroup());
         addMembers.addActionListener(event -> generateMembers());
@@ -170,6 +193,8 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
 
     void refresh() {
         refreshing = false;
+        boolean hadSuggestion = suggestion != null;
+        resetSuggestion();
         var backing = domain.get().capability(ProjectBacking.class);
         File file = backing == null ? null : backing.snapshotFile();
         if (!Objects.equals(snapshot, file)) {
@@ -183,6 +208,8 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         if (report != null && Objects.equals(scannedClass, selection.className())) {
             publish(membersOf == null ? 0 : 1);
             status.setText(report.summary() + ". Saved-card links reflect the current project.");
+        } else if (hadSuggestion) {
+            clearResults();
         }
     }
 
@@ -208,11 +235,13 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     }
 
     private void showScope() {
-        if (report != null && !Objects.equals(scannedClass, selection.className())) {
+        if ((report != null && !Objects.equals(scannedClass, selection.className()))
+                || (suggestion != null && !Objects.equals(suggestionClass, selection.className()))) {
             resetReport();
+            resetSuggestion();
             clearResults();
         }
-        if (report == null) {
+        if (report == null && suggestion == null) {
             status.setText("Scope: " + selection.availableInstances().size() + " saved "
                     + (selection.className() == null ? "cards" : selection.className() + " cards")
                     + " in Datasource instance selection. This action reads the whole class scope.");
@@ -225,6 +254,11 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         boolean ready = !closed && !running && selection.canRun();
         scan.setEnabled(ready && snapshot != null && !selection.availableInstances().isEmpty());
         scan.setText(running ? "Reading Wikipedia…" : TITLE);
+        int sampleSize = selection.size();
+        suggest.setEnabled(ready && snapshot != null && sampleSize > 0
+                && sampleSize <= WikipediaMembershipSuggestion.MAX_SAMPLE);
+        previewSuggestion.setEnabled(ready && suggestion != null);
+        applySuggestion.setEnabled(ready && suggestion != null);
         cancel.setEnabled(running);
         phrases.setEnabled(!running);
         type.setEnabled(!running);
@@ -265,6 +299,92 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         }, error -> reportError("Group discovery"), () -> status.setText("Group discovery cancelled."));
     }
 
+    private void suggest() {
+        if (!suggest.isEnabled()) return;
+        var sample = selection.selected();
+        OpenAiResponses openAi;
+        try {
+            openAi = OpenAiResponses.fromEnvironment();
+        } catch (IllegalStateException unavailable) {
+            status.setText("Set OPENAI_API_KEY in the Unified Workbench launch environment to request an OpenAI suggestion.");
+            return;
+        }
+
+        var goal = new JTextArea(3, 42);
+        goal.setLineWrap(true);
+        goal.setWrapStyleWord(true);
+        var model = new JTextField(WikipediaMembershipSuggestion.DEFAULT_MODEL, 21);
+        var form = new JPanel(new BorderLayout(6, 6));
+        form.add(new JLabel("OpenAI will receive public Wikipedia passages from up to "
+                + sample.size() + " selected cards and the linked items’ Wikidata types."), BorderLayout.NORTH);
+        var prompt = new JPanel(new BorderLayout(3, 3));
+        var label = new JLabel("What groups should Discovery find?");
+        label.setLabelFor(goal);
+        prompt.add(label, BorderLayout.NORTH);
+        prompt.add(new JScrollPane(goal), BorderLayout.CENTER);
+        form.add(prompt, BorderLayout.CENTER);
+        var modelRow = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        input(modelRow, "OpenAI model", model);
+        form.add(modelRow, BorderLayout.SOUTH);
+        if (Dialogs.confirmResizable(this, form, "Suggest configuration",
+                new Dimension(650, 230), new Dimension(500, 205)) != JOptionPane.OK_OPTION) return;
+
+        var request = new WikipediaMembershipSuggestion(discovery);
+        work.Query<Suggestion> query;
+        try {
+            query = request.suggest(sample, goal.getText().strip(), model.getText().strip(), openAi);
+        } catch (IllegalArgumentException invalid) {
+            status.setText(invalid.getMessage());
+            return;
+        }
+        var target = domain.get();
+        var typeName = selection.className();
+        status.setText("Reading the selected cards’ Wikipedia passages and requesting one OpenAI suggestion.");
+        queries.runner().runOnCompletion(query, value -> {
+            if (closed || target != domain.get() || !Objects.equals(typeName, selection.className())) return;
+            showSuggestion(value, typeName, sample);
+        }, failure -> {
+            if (!closed) status.setText("Configuration suggestion could not finish. " + failure.getMessage());
+        }, () -> status.setText("Configuration suggestion cancelled."));
+    }
+
+    private void showSuggestion(Suggestion value, String typeName, List<WikidataDynamicObject> sample) {
+        suggestion = value;
+        suggestionClass = typeName;
+        suggestionCards = List.copyOf(sample);
+        suggestionPreview = null;
+        publish(SUGGESTION);
+        status.setText("Review the proposed settings and evidence. Preview sample uses the same "
+                + sample.size() + " cards. Apply suggestion copies the settings into the Discovery form.");
+    }
+
+    private void previewSuggestion() {
+        if (!previewSuggestion.isEnabled()) return;
+        var draft = suggestion;
+        status.setText("Running Discovery with the proposed settings on " + suggestionCards.size() + " sampled cards.");
+        queries.runner().runOnCompletion(discovery.groups(suggestionCards, draft.settings()), value -> {
+            if (closed || draft != suggestion) return;
+            suggestionPreview = value;
+            publish(SAMPLE);
+            status.setText("Sample preview · " + value.summary());
+        }, failure -> reportError("Sample preview"), () -> status.setText("Sample preview cancelled."));
+    }
+
+    private void applySuggestion() {
+        if (!applySuggestion.isEnabled()) return;
+        var settings = suggestion.settings();
+        phrases.setText(String.join(" | ", settings.phrases()));
+        type.setText(settings.groupType());
+        status.setText("Copied the proposed settings into the editable Discovery form.");
+    }
+
+    private void resetSuggestion() {
+        suggestion = null;
+        suggestionClass = null;
+        suggestionCards = List.of();
+        suggestionPreview = null;
+    }
+
     private void read() {
         if (!read.isEnabled()) return;
         var group = selectedGroup;
@@ -297,9 +417,20 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     }
 
     private void publish(int active) {
+        publish(active == 1 && membersOf != null ? "Members of " + membersOf.name() : "Groups");
+    }
+
+    private void publish(String active) {
         clearResults();
         selectedGroup = null;
         selectedMembers = List.of();
+        if (report != null) addDiscoveryResults();
+        if (suggestion != null) addSuggestionResults();
+        listener.published(ACTION, results, Math.max(0, results.indexOfTab(active)));
+        updateActions();
+    }
+
+    private void addDiscoveryResults() {
         var byCard = new LinkedHashMap<Viewable, Group>();
         report.groups().forEach(group -> byCard.put(groupCard(group), group));
         var groups = SearchableView.builder(List.copyOf(byCard.keySet())).columns(1)
@@ -324,16 +455,39 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
             results.addResultTab("Members of " + membersOf.name(), List.copyOf(members.keySet()),
                     controls(view, addMembers, saveMembership));
         }
-        if (!report.problems().isEmpty()) {
-            var cards = new ArrayList<Viewable>();
-            for (var problem : report.problems()) cards.add(reviewCard(problem, cards.size()));
-            var view = SearchableView.builder(cards).columns(1)
-                    .sample(DynamicViewable.recordSample("wikipedia-discovery-review", REVIEW, cards)).build();
-            views.add(view);
-            results.addResultTab("Needs review", cards, view);
+        addProblems("Needs review", report.problems());
+    }
+
+    private void addSuggestionResults() {
+        var card = new DynamicViewable("wikipedia-discovery-suggestion", SUGGESTION);
+        card.type(SUGGESTION);
+        card.put("Model", "OpenAI · " + suggestion.model());
+        card.put("Introduction link after phrase", String.join(" | ", suggestion.settings().phrases()));
+        card.put("Group instance of", link(suggestion.typeLabel() + " (" + suggestion.settings().groupType() + ")",
+                "https://www.wikidata.org/wiki/" + suggestion.settings().groupType()));
+        card.put("Evidence", suggestion.evidence().stream().map(WikipediaMembershipDiscoveryPanel::quotedPassage).toList());
+        var view = SearchableView.builder(List.of(card)).columns(1).sample(card).build();
+        views.add(view);
+        results.addResultTab(SUGGESTION, List.of(card), controls(view, previewSuggestion, applySuggestion));
+        if (suggestionPreview != null) {
+            var groups = suggestionPreview.groups().stream().map(WikipediaMembershipDiscoveryPanel::groupCard).toList();
+            var preview = SearchableView.builder(groups).columns(1)
+                    .sample(DynamicViewable.recordSample("wikipedia-discovery-sample", GROUP, groups))
+                    .emptyMessage("The proposed settings found no groups on these cards.").build();
+            views.add(preview);
+            results.addResultTab(SAMPLE, groups, preview);
+            addProblems("Sample needs review", suggestionPreview.problems());
         }
-        listener.published(ACTION, results, active);
-        updateActions();
+    }
+
+    private void addProblems(String title, List<Problem> problems) {
+        if (problems.isEmpty()) return;
+        var cards = new ArrayList<Viewable>();
+        for (var problem : problems) cards.add(reviewCard(problem, cards.size()));
+        var view = SearchableView.builder(cards).columns(1)
+                .sample(DynamicViewable.recordSample("wikipedia-discovery-review", REVIEW, cards)).build();
+        views.add(view);
+        results.addResultTab(title, cards, view);
     }
 
     private static JPanel controls(JComponent content, JButton... buttons) {

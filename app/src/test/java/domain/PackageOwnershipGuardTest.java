@@ -68,7 +68,7 @@ class PackageOwnershipGuardTest {
     /** Two demos under wikidata.explore once built on ModelBuilder UI and quiz OCR; a demo
      *  belongs to the owner of what it demonstrates, not to the protocol client it calls. */
     @Test void lowLevelRootsKnowNeitherDomainWorkbenchUiNorQuiz() throws IOException {
-        List<String> roots = List.of("wikidata", "wikipedia", "batch", "process", "work");
+        List<String> roots = List.of("wikidata", "wikipedia", "openai", "batch", "process", "work");
         Pattern forbidden = Pattern.compile(
                 "\\b(domain(\\.[a-z]+)*\\.(ui|app)\\.|domain\\.workbench\\.|quiz\\.)");
         List<String> violations = new ArrayList<>();
