@@ -1,5 +1,6 @@
 package domain.membership;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import domain.datasource.evidence.ContentDigest;
 
 import java.util.ArrayList;
@@ -69,8 +70,20 @@ public final class CorroboratedMembership {
         public ReviewChoice { members = ordered(members); }
     }
 
-    /** An explicit source selection, not a member list or a class-wide acquisition rule. */
-    public record WikipediaSentenceList(Site site, String documentId, String contentKey) { }
+    /** An exact source sentence, optionally narrowed to particular links in source order. */
+    public record WikipediaSentenceList(Site site, String documentId, String contentKey,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Integer> approvedLinks) {
+        public WikipediaSentenceList {
+            approvedLinks = approvedLinks == null ? List.of() : approvedLinks.stream().distinct().sorted().toList();
+            if (!approvedLinks.isEmpty() && approvedLinks.getFirst() < 0) {
+                throw new IllegalArgumentException("A selected Wikipedia link needs a valid position.");
+            }
+        }
+
+        public WikipediaSentenceList(Site site, String documentId, String contentKey) {
+            this(site, documentId, contentKey, List.of());
+        }
+    }
 
     public enum Conflict {
         LISTS_DISAGREE("Group-side lists disagree."),

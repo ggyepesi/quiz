@@ -50,6 +50,23 @@ Two parts, agreed together:
 <strong>policy</strong>, which decides between those sources. Directive 9 in <code>CLAUDE.md</code> now carries the
 agreed wording quoted under <a href="#proposed-directive-change">Proposed directive change</a>.
 The plan, in context, is in <code>docs/datasource-architecture.html</code>.</p>
+<h2 id="discovery-from-saved-class-instances">Discovery from saved class instances</h2>
+<p>In Unified Workbench, choose the saved class in <strong>Datasource instance selection</strong>, then open
+<strong>Discovery → Wikipedia → Discover groups from Wikipedia</strong>. The action shows the full class scope.
+Enter the phrases that must precede an article link and the required Wikidata <strong>instance of</strong> item.
+It checks the English introductions, verifies candidate links in their cited article passages,
+and groups the results by Wikidata identity. <strong>Needs review</strong> shows individual items with the
+source links available for checking. When Unified Workbench reloads instances, Discovery keeps
+the selected class if it is still available and refreshes the cards in that class.</p>
+<p>Select a result and use <strong>Read members</strong> with a sentence prefix from the group's article.
+Review the consecutive linked names, their sources, and which already have cards. The two
+reads are previews. Review and save the group card and any missing member cards through
+reviewed generation. Select loaded members from one passage and use <strong>Use selected sentence
+as group-side list</strong>. This saves the approved links within that sentence for the group's
+membership policy. The action saves evidence and does not change the member list. The pilot
+does not add Build steps or enable the policy on a field.</p>
+<p>For Painting choose <strong>Painter</strong> and <strong>Movements</strong>. Use <strong>one of</strong> as an introduction link phrase,
+<strong>Q4502119</strong> as the group type, and <strong>The members of</strong> as the sentence prefix when reviewing The Eight.</p>
 <h2 id="the-problem">The problem</h2>
 <p>A group's Members can be fed by several configured sources that
 disagree. Today the reader settles each disagreement by hand with a curation correction. The
@@ -143,10 +160,11 @@ of known links. Overlap does not treat either source as authoritative. An unknow
 reported as an unloaded entity; identity and P31 are shown only where already retained. A section
 counts only its own blocks' links; its subsections are separate locations.
 <code>docs/membership-sources.txt</code> is the checked-in measurement for Egyptian Gods.</p>
-<p>On <strong>Wikipedia article structures</strong>, select a sentence whose links all resolve to
-loaded compatible members and use <strong>Use selected sentence as group-side list</strong>. This
-explicitly saves the source selection in curation, not the class or the member list.
-Build and Membership review resolve that same retained sentence and cite its revision.
+<p>On <strong>Wikipedia article structures</strong>, select a sentence and use <strong>Use selected sentence as
+group-side list</strong>. Choose the compatible links that actually name members. The action saves
+the approved link positions with the source sentence in curation. Build and Membership review
+resolve those links in the retained sentence and cite its revision. Older whole-sentence
+selections still use all their links.
 If neither the generated inputs nor the previous snapshot has the article, Build
 fetches just the selected article through the shared acquisition step. The Membership
 review preview never fetches it. An unrelated revision does not invalidate the selection; if the sentence or its links

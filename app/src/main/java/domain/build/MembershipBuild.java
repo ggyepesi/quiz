@@ -205,6 +205,11 @@ public final class MembershipBuild {
                                 + ": the selected Wikipedia membership sentence is missing or changed. "
                                 + "Inspect retained membership sources and select the sentence again before building.");
                     }
+                    try {
+                        sentence = sentence.selecting(selected.approvedLinks());
+                    } catch (IllegalArgumentException invalid) {
+                        throw new IOException(owner.getDisplayName() + ": " + invalid.getMessage(), invalid);
+                    }
                     String evidenceKey = CorroboratedMembershipInputs.SENTENCE_KEY;
                     sourceNames.put(evidenceKey, CorroboratedMembershipInputs.SENTENCE_NAME);
                     evidence.add(wikipediaList(model, memberClass, owner, resolver, evidenceKey,

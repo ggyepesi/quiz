@@ -1,7 +1,6 @@
 package domain.datasource.discovery.ui;
 
 import domain.DomainModel;
-import domain.curation.ManualCuration;
 import domain.datasource.discovery.MembershipSourceDiscovery;
 import domain.datasource.discovery.MembershipSourceDiscovery.Occurrence;
 import domain.datasource.discovery.MembershipSourceDiscovery.Report;
@@ -16,6 +15,7 @@ import objectview.field.LinkedTextSequence;
 import objectview.field.RecordTypes;
 import objectview.utils.swing.WrapLayout;
 import objectview.view.SearchableView;
+
 import process.swing.Dialogs;
 
 import javax.swing.JButton;
@@ -30,7 +30,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
@@ -221,58 +220,16 @@ final class MembershipSourceDiscoveryPanel extends JPanel implements AutoCloseab
             return;
         }
         var selected = new AtomicReference<Occurrence>();
-        var savingSelection = new AtomicBoolean();
-        var save = new JButton("Use selected sentence as group-side list");
-        save.setEnabled(false);
+        var action = new GroupSideSentenceAction(this, domain,
+                () -> loaded == domain.get() && !closed ? sentenceCandidate(selected.get()) : null,
+                () -> !closed, saving -> { }, this::status);
+        var save = new JButton(action);
         var view = SearchableView.builder(cards).sample(cards.getFirst()).columns(1)
                 .selectionListener(value -> {
                     int index = cards.indexOf(value);
-                    var occurrence = index < 0 ? null : structures.get(index);
-                    selected.set(occurrence);
-                    save.setEnabled(!savingSelection.get() && canSelectSentence(occurrence));
+                    selected.set(index < 0 ? null : structures.get(index));
+                    action.refresh();
                 }).build();
-        save.addActionListener(event -> {
-            var occurrence = selected.get();
-            if (savingSelection.get() || loaded != domain.get() || !canSelectSentence(occurrence)) return;
-            var sentence = occurrence.sentenceList();
-            String group = occurrence.owner().getDisplayName();
-            var curation = ManualCuration.forSnapshot(project.snapshotFile(), project.saveGuard());
-            try {
-                var previous = curation.membershipSentenceLists().stream()
-                        .filter(choice -> choice.site().equals(sentence.site())).findFirst().orElse(null);
-                if (sentence.equals(previous)) {
-                    status(group + ": this sentence is already saved as membership evidence.");
-                    return;
-                }
-                if (previous != null && !Dialogs.confirmPersistence(this, "Replace selected sentence",
-                        "Replace the saved Wikipedia membership sentence for " + group + " with this one?")) return;
-                savingSelection.set(true);
-                save.setEnabled(false);
-                new SwingWorker<Void, Void>() {
-                    @Override protected Void doInBackground() throws Exception {
-                        curation.saveMembershipSentenceList(sentence);
-                        return null;
-                    }
-
-                    @Override protected void done() {
-                        savingSelection.set(false);
-                        if (closed || loaded != domain.get()) return;
-                        save.setEnabled(canSelectSentence(selected.get()));
-                        try {
-                            get();
-                            status(group + ": saved this Wikipedia sentence as a group-side list. "
-                                    + "Build will use it when the field's membership policy is enabled.");
-                        } catch (InterruptedException stopped) {
-                            Thread.currentThread().interrupt();
-                        } catch (ExecutionException unavailable) {
-                            status("Could not save membership evidence: " + unavailable.getCause().getMessage());
-                        }
-                    }
-                }.execute();
-            } catch (java.io.IOException unavailable) {
-                status("Could not read the saved membership evidence: " + unavailable.getMessage());
-            }
-        });
         var panel = new JPanel(new BorderLayout());
         panel.add(view, BorderLayout.CENTER);
         var actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -281,11 +238,13 @@ final class MembershipSourceDiscoveryPanel extends JPanel implements AutoCloseab
         tabs.addResultTab("Wikipedia article structures", cards, panel);
     }
 
-    private static boolean canSelectSentence(Occurrence occurrence) {
-        return occurrence != null && occurrence.sentenceList() != null
-                && !occurrence.links().matches().isEmpty()
-                && occurrence.links().ambiguities().isEmpty()
-                && occurrence.links().unresolvedLinks().isEmpty();
+    static GroupSideSentenceAction.Candidate sentenceCandidate(Occurrence occurrence) {
+        if (occurrence == null || occurrence.sentenceList() == null) return null;
+        var options = occurrence.links().matches().stream().map(match ->
+                new GroupSideSentenceAction.Link(occurrence.sentenceLinks().indexOf(match.link()),
+                        match.link().text())).filter(link -> link.index() >= 0).toList();
+        return options.isEmpty() ? null : new GroupSideSentenceAction.Candidate(
+                occurrence.sentenceList(), occurrence.owner().getDisplayName(), options, true);
     }
 
     private static long supported(List<Occurrence> rows) {

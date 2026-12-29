@@ -217,8 +217,11 @@ construct per thing produced:
    binding, and its first bounded interpretation matches instances already admitted to the
    field's declared target class. A mention is a review candidate, never automatic class
    admission or field mutation. A member accepted from a member list on a cited web page is
-   saved as a reviewed admission whose origin is that page. Every Build acquires it, and its
-   card keeps the cited passage. A configured article-passage operation may retain bounded,
+   saved as a reviewed admission whose origin is that page. A linked group named in a cited
+   member-side claim may also be proposed for reviewed admission. The article link must resolve
+   to one source identity accepted by the configured group type. Admitting the group requires
+   explicit approval and does not approve any membership. Every Build acquires reviewed admissions,
+   and their cards keep the cited passages. A configured article-passage operation may retain bounded,
    versioned prose as a reviewable text value; it does not interpret that prose as entities,
    events, class membership or field relations. A separate configured passage-instance
    operation may propose one instance of a field's declared target class per bounded passage

@@ -390,6 +390,27 @@ class CorroboratedMembershipAcceptanceTest {
         assertArrayEquals(before, Files.readAllBytes(fixture.snapshot().toPath()));
     }
 
+    @Test void selectedLinksFromOneSentenceExcludeOtherCompatibleLinksInMembershipReview() throws Exception {
+        var fixture = fixture(false, FOUR);
+        var owner = entity(OWNER, "Four sons of Horus", "DeityGroup");
+        owner.infoboxEvidence(null, true, true);
+        fixture.pool().set(0, owner);
+        var article = sentenceArticle(4, "1387857680");
+        owner.wikipediaArticleEvidence(article, true);
+        fixture.saveInput();
+
+        var sentence = WikipediaSentenceLinks.sentences(article.sections().getFirst().blocks().getFirst()).getFirst();
+        var selection = new CorroboratedMembership.WikipediaSentenceList(
+                MembershipBuild.site(fixture.reload(), owner, "members"),
+                article.document().documentId(), sentence.contentKey(), List.of(0, 1, 2));
+        ManualCuration.forSnapshot(fixture.snapshot()).saveMembershipSentenceList(selection);
+        assertEquals(List.of(selection), ManualCuration.forSnapshot(fixture.snapshot()).membershipSentenceLists());
+
+        var decision = fixture.preview().decision();
+        assertEquals(CorroboratedMembership.Rule.SINGLE_LIST, decision.rule());
+        assertEquals(FOUR.subList(0, 3), ids(decision), "review reads the approved links only");
+    }
+
     @Test void buildFetchesOnlyTheSelectedArticleWhenTheSavedSnapshotLacksIt() throws Exception {
         var fixture = fixture(false, FOUR);
         var owner = entity(OWNER, "Four sons of Horus", "DeityGroup");

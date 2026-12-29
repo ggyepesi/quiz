@@ -66,8 +66,11 @@ public final class MembershipSourceDiscovery {
 
     public record Occurrence(Viewable owner, Location kind, String location, String text,
                              String sourceUrl, Resolution links, Map<String, LinkedEntity> outsidePopulation,
-                             WikipediaSentenceList sentenceList) {
-        public Occurrence { outsidePopulation = Map.copyOf(outsidePopulation); }
+                             WikipediaSentenceList sentenceList, List<WikipediaLinkedReferenceResolver.Link> sentenceLinks) {
+        public Occurrence {
+            outsidePopulation = Map.copyOf(outsidePopulation);
+            sentenceLinks = List.copyOf(sentenceLinks);
+        }
     }
 
     /** Observed overlap only; neither source is assumed to be an authoritative or complete list. */
@@ -247,7 +250,8 @@ public final class MembershipSourceDiscovery {
 
         void add(List<Occurrence> into, Viewable owner, Location kind, String location, String text,
                 SourceDocument document, List<WikipediaArticle.ArticleLink> links, WikipediaSentenceList sentenceList) {
-            var result = resolver.resolveRetained(WikipediaLinkedReferenceResolver.fragmentLinks(links),
+            var sourceLinks = WikipediaLinkedReferenceResolver.fragmentLinks(links);
+            var result = resolver.resolveRetained(sourceLinks,
                     (link, candidate) -> domain.isInstanceOf(candidate, scope.memberClass()));
             var outside = new LinkedHashMap<String, LinkedEntity>();
             for (var link : result.unresolvedLinks()) {
@@ -258,7 +262,8 @@ public final class MembershipSourceDiscovery {
                     && result.ambiguities().isEmpty() && outside.isEmpty()) return;
             String url = WikipediaCorrespondence.revisionUrl(document);
             into.add(new Occurrence(owner, kind, location, text,
-                    url.isEmpty() ? document.url() : url, result, outside, sentenceList));
+                    url.isEmpty() ? document.url() : url, result, outside, sentenceList,
+                    sentenceList == null ? List.of() : sourceLinks));
         }
 
         void section(List<Occurrence> into, Viewable owner, SourceDocument document,

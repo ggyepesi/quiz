@@ -633,11 +633,8 @@ public final class WikipediaTextEvidenceProvider implements EnrichmentProvider {
         var lead = article.sections().getFirst();
         if (!"Introduction".equals(lead.title()) || link.start() < lead.start()
                 || link.end() > lead.end()) return false;
-        String before = article.text().substring(lead.start(), link.start()).stripTrailing();
-        int start = before.length() - introductionLinkAfter.length();
-        return start >= 0 && before.regionMatches(true, start, introductionLinkAfter, 0,
-                introductionLinkAfter.length())
-                && (start == 0 || !Character.isLetterOrDigit(before.codePointBefore(start)));
+        return domain.datasource.wikipedia.WikipediaSentenceLinks.followsPhrase(
+                article.text().substring(lead.start(), link.start()), introductionLinkAfter);
     }
 
     /** Introduction prose nominates by an exact visible label. The link settles WHICH

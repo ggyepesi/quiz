@@ -270,11 +270,14 @@ class DiscoveryWorkbenchTest {
                         children(tree, root(tree)));
                 DefaultMutableTreeNode wikipedia = child(root(tree), "Wikipedia");
                 assertEquals(List.of("Analyze retained articles",
-                                "Fetch selected articles", "Preview category matches"),
+                                "Fetch selected articles", "Preview category matches", "Discover groups from Wikipedia"),
                         children(tree, wikipedia));
                 assertEquals(0, child(wikipedia, "Fetch selected articles").getChildCount(),
                         "result views appear only after the explicit action completes");
                 assertEquals(0, child(wikipedia, "Preview category matches").getChildCount());
+                var discoverGroups = child(wikipedia, "Discover groups from Wikipedia");
+                select(tree, discoverGroups);
+                assertEquals(0, discoverGroups.getChildCount(), "revealing the workflow does not scan or show results");
                 var publications = child(root(tree), "Publications");
                 assertEquals(List.of("Search publications"), children(tree, publications));
                 assertEquals(0, child(publications, "Search publications").getChildCount());
@@ -282,6 +285,18 @@ class DiscoveryWorkbenchTest {
                 workbench.close();
             }
         });
+    }
+
+    @Test void membershipDiscoveryReviewRowsExposeTheArticleAndSavedIdentity() {
+        var problem = new domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Problem(
+                "Saved painter", "Different biography", "Q123", "The article resolves to Q456.");
+        var card = WikipediaMembershipDiscoveryPanel.reviewCard(problem, 0);
+        assertEquals("Saved painter", card.getDisplayName());
+        assertEquals("The article resolves to Q456.", card.get("Finding"));
+        var article = (objectview.field.LinkedTextSequence) card.get("Wikipedia");
+        var identity = (objectview.field.LinkedTextSequence) card.get("Wikidata");
+        assertEquals(List.of("https://en.wikipedia.org/wiki/Different_biography"), article.urls());
+        assertEquals(List.of("https://www.wikidata.org/wiki/Q123"), identity.urls());
     }
 
     @Test void reviewingSelectedTextKeepsItsExactCitationAndOffsets() {

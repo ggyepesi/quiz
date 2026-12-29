@@ -9,6 +9,27 @@ Two parts, agreed together:
 agreed wording quoted under [Proposed directive change](#proposed-directive-change).
 The plan, in context, is in `docs/datasource-architecture.html`.
 
+## Discovery from saved class instances
+
+In Unified Workbench, choose the saved class in **Datasource instance selection**, then open
+**Discovery → Wikipedia → Discover groups from Wikipedia**. The action shows the full class scope.
+Enter the phrases that must precede an article link and the required Wikidata **instance of** item.
+It checks the English introductions, verifies candidate links in their cited article passages,
+and groups the results by Wikidata identity. **Needs review** shows individual items with the
+source links available for checking. When Unified Workbench reloads instances, Discovery keeps
+the selected class if it is still available and refreshes the cards in that class.
+
+Select a result and use **Read members** with a sentence prefix from the group's article.
+Review the consecutive linked names, their sources, and which already have cards. The two
+reads are previews. Review and save the group card and any missing member cards through
+reviewed generation. Select loaded members from one passage and use **Use selected sentence
+as group-side list**. This saves the approved links within that sentence for the group's
+membership policy. The action saves evidence and does not change the member list. The pilot
+does not add Build steps or enable the policy on a field.
+
+For Painting choose **Painter** and **Movements**. Use **one of** as an introduction link phrase,
+**Q4502119** as the group type, and **The members of** as the sentence prefix when reviewing The Eight.
+
 ## The problem
 
 A group's Members can be fed by several configured sources that
@@ -88,10 +109,11 @@ reported as an unloaded entity; identity and P31 are shown only where already re
 counts only its own blocks' links; its subsections are separate locations.
 `docs/membership-sources.txt` is the checked-in measurement for Egyptian Gods.
 
-On **Wikipedia article structures**, select a sentence whose links all resolve to
-loaded compatible members and use **Use selected sentence as group-side list**. This
-explicitly saves the source selection in curation, not the class or the member list.
-Build and Membership review resolve that same retained sentence and cite its revision.
+On **Wikipedia article structures**, select a sentence and use **Use selected sentence as
+group-side list**. Choose the compatible links that actually name members. The action saves
+the approved link positions with the source sentence in curation. Build and Membership review
+resolve those links in the retained sentence and cite its revision. Older whole-sentence
+selections still use all their links.
 If neither the generated inputs nor the previous snapshot has the article, Build
 fetches just the selected article through the shared acquisition step. The Membership
 review preview never fetches it. An unrelated revision does not invalidate the selection; if the sentence or its links

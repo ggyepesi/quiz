@@ -138,6 +138,9 @@ public final class BoundedInstanceSelection {
 
     public int size() { return selected.size(); }
 
+    /** The full scope behind this selection, for a population-led action. */
+    public List<WikidataDynamicObject> availableInstances() { return List.copyOf(classMembers); }
+
     public boolean hasClasses() { return type.getItemCount() > 0; }
 
     /**
