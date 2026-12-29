@@ -1,5 +1,7 @@
 package domain.build;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
@@ -13,12 +15,19 @@ import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 
+import java.io.EOFException;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
+import wikipedia.WikipediaIntroductions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -162,6 +171,70 @@ class WikipediaArticleIntroductionAcquisitionTest {
                         + "The contest begins at a wedding.",
                 episode.get("introduction"));
         assertEquals(3, result.values());
+    }
+
+    @Test void moreThanTwentyTitlesAllReceiveTheirOwnIntroductions() throws Exception {
+        var episodes = IntStream.rangeClosed(1, 50).mapToObj(index -> {
+            String title = "Episode " + index;
+            var episode = new WikidataDynamicObject("Q" + index, title);
+            episode.type("Episode");
+            episode.enwikiTitle(title);
+            return episode;
+        }).toList();
+        var batchSizes = new ArrayList<Integer>();
+        var json = new ObjectMapper();
+
+        var result = WikipediaArticleIntroductionAcquisition.apply(model(), episodes, GenerationLog.NOOP,
+                new work.CancellationToken(), null, plan(), uri -> {
+                    assertTrue(uri.getQuery().contains("exlimit=max"));
+                    String parameter = Arrays.stream(uri.getQuery().split("&"))
+                            .filter(value -> value.startsWith("titles=")).findFirst().orElseThrow();
+                    var titles = parameter.substring("titles=".length()).split("\\|");
+                    batchSizes.add(titles.length);
+                    var pages = Arrays.stream(titles).limit(20)
+                            .map(title -> Map.of("title", title, "lastrevid", 23,
+                                    "extract", "Introduction to " + title + ".")).toList();
+                    var payload = json.createObjectNode();
+                    payload.set("query", json.valueToTree(Map.of("pages", pages)));
+                    if (titles.length > 20) payload.putObject("continue").put("excontinue", 20);
+                    return payload.toString();
+                });
+
+        assertEquals(List.of(20, 20, 10), batchSizes);
+        assertEquals(50, result.pages());
+        assertEquals(50, result.values());
+        for (var episode : episodes) {
+            assertEquals("Introduction to " + episode.enwikiTitle() + ".", episode.get("summary"));
+        }
+    }
+
+    @Test void aGenuineMissingPageIsAnAnswerButAnIncompleteResponseIsNot() throws Exception {
+        var titles = List.of("First", "Second");
+        var missing = WikipediaIntroductions.unit(titles, uri -> """
+                {"query":{"pages":[{"title":"First","extract":"","lastrevid":23},
+                {"title":"Second","missing":true}]}}
+                """).execute();
+        assertEquals(titles, List.copyOf(missing.keySet()));
+        assertNull(missing.get("First").evidence());
+        assertNull(missing.get("Second").evidence());
+
+        assertThrows(EOFException.class, () -> WikipediaIntroductions.unit(titles, uri -> """
+                {"query":{"pages":[{"title":"First","extract":"","lastrevid":23},{"title":"Second"}]}}
+                """).execute());
+        assertThrows(EOFException.class, () -> WikipediaIntroductions.unit(titles, uri -> """
+                {"continue":{"excontinue":1},"query":{"pages":[{"title":"First","extract":"","lastrevid":23}]}}
+                """).execute());
+        assertThrows(EOFException.class, () -> WikipediaIntroductions.unit(titles, uri -> """
+                {"query":{"pages":[{"title":"First","extract":"","lastrevid":23}]}}
+                """).execute());
+    }
+
+    @Test void anApiErrorIsNotReportedAsAnAnsweredIntroduction() {
+        var error = assertThrows(IOException.class,
+                () -> WikipediaIntroductions.unit(List.of("First"), uri -> """
+                        {"error":{"code":"maxlag","info":"Server lag"}}
+                        """).execute());
+        assertTrue(error.getMessage().contains("Server lag"));
     }
 
     private static GeneratedProjectModel model() {
