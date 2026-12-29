@@ -35,6 +35,7 @@
     {@const name = field.label ?? field.name}
     {@const selectable = canSelect(field, fieldPath, depth)}
     {@const expandable = field.expandable && canExpand(field, fieldPath, depth)}
+    {@const ticked = selected.includes(fieldPath) || selected.some((choice) => choice.startsWith(`${fieldPath}.`))}
     {#if selectable || expandable}
       <div class="field" style:padding-left={`${depth * 14}px`}>
         {#if expandable}
@@ -45,7 +46,7 @@
         {/if}
         <label>
           {#if selectable}
-            <input type="checkbox" aria-label={`${label} field ${name}`} checked={selected.includes(fieldPath)}
+            <input type="checkbox" aria-label={`${label} field ${name}`} checked={ticked}
               onchange={(event) => onToggle(fieldPath, event.currentTarget.checked)} />
           {/if}
           <span>{name}</span>

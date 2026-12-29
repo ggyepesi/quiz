@@ -743,6 +743,7 @@ test('Configure saves and reopens Top N independently of question and work-image
       case '/api/quiz-setup/save': {
         const { original, quiz } = route.request().postDataJSON();
         expect(original).toEqual(saved);
+        expect(quiz.queryFields).toEqual(['works.image']);
         expect(quiz.promptLimits).toEqual({ 'works.image': 1 });
         expect(quiz.topN).toEqual({ field: 'sitelinkCount', limit: 100 });
         expect(quiz.size).toBe(5);
@@ -757,7 +758,20 @@ test('Configure saves and reopens Top N independently of question and work-image
   const picker = page.getByRole('combobox', { name: 'Saved quiz', exact: true });
   const query = page.getByRole('region', { name: 'Query fields' });
   await picker.selectOption(saved.name);
+  // As in QuizApp, Works reads as ticked while a field inside it is selected.
+  const works = query.getByRole('checkbox', { name: 'Query field Works' });
+  await expect(works).toBeChecked();
   await query.getByRole('button', { name: 'Expand Works' }).click();
+  const image = query.getByRole('checkbox', { name: 'Query field Image' });
+  await expect(image).toBeChecked();
+  // Unticking the owner clears its branch; ticking it with nothing inside selects its caption,
+  // and a nested tick then replaces that caption-only choice.
+  await works.uncheck();
+  await expect(image).not.toBeChecked();
+  await works.check();
+  await expect(image).not.toBeChecked();
+  await image.check();
+  await expect(works).toBeChecked();
   const limit = query.getByRole('spinbutton', { name: 'Max items for works.image' });
   await expect(limit).toHaveAttribute('placeholder', 'All');
   await expect(limit).toHaveValue('');
@@ -771,6 +785,7 @@ test('Configure saves and reopens Top N independently of question and work-image
   await expect.poll(() => saved.promptLimits?.['works.image']).toBe(1);
   await page.reload();
   await picker.selectOption(saved.name);
+  await expect(works).toBeChecked();
   await query.getByRole('button', { name: 'Expand Works' }).click();
   await expect(limit).toHaveValue('1');
   await expect(rankingField).toHaveValue('sitelinkCount');

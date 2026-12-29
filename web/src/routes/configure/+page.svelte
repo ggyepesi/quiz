@@ -207,10 +207,10 @@
     group = quiz.group ?? '';
     rankingField = quiz.topN?.field ?? '';
     topN = quiz.topN?.limit;
-    promptFields = connectionMode ? [] : [...(quiz.queryFields ?? [])];
+    promptFields = connectionMode ? [] : innermost(quiz.queryFields ?? []);
     promptLimits = { ...(quiz.promptLimits ?? {}) };
-    cardFields = connectionMode ? [...(quiz.queryFields ?? [])] : [];
-    answerFields = [...(quiz.answerFields ?? [])];
+    cardFields = connectionMode ? innermost(quiz.queryFields ?? []) : [];
+    answerFields = innermost(quiz.answerFields ?? []);
     connectionRules = Object.fromEntries([
       ...(quiz.connectionFields ?? []).map(field => [field, 'RELATION']),
       ...(quiz.sharedValueFields ?? []).map(field => [field, 'SHARED_VALUE'])
@@ -261,8 +261,16 @@
     if (hintField && !canHint({}, hintField)) hintField = '';
   }
 
+  // As in QuizApp, an owner reads as ticked while a field inside it is selected, and only the
+  // innermost selections are kept: ticking an owner with nothing inside selects its caption,
+  // ticking a nested field replaces any ticked owner above it, and unticking clears the branch.
+  const inside = (owner, path) => path.startsWith(`${owner}.`);
+  const innermost = (paths) => paths.filter((path) => !paths.some((other) => inside(path, other)));
+
   function selectField(selection, path, checked) {
-    return checked ? [...new Set([...selection, path])] : selection.filter((value) => value !== path);
+    return checked
+      ? [...new Set([...selection.filter((value) => !inside(value, path)), path])]
+      : selection.filter((value) => value !== path && !inside(path, value));
   }
 
   function toggleQuery(path, checked) {
