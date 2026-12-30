@@ -50,7 +50,7 @@ public final class WikipediaMembershipDiscovery {
         this(new WikipediaArticleClient(), new WikimediaEntityLookup(), WikipediaIntroductions::fetchRemote);
     }
 
-    WikipediaMembershipDiscovery(WikipediaArticleClient reader, WikimediaEntityLookup identity,
+    public WikipediaMembershipDiscovery(WikipediaArticleClient reader, WikimediaEntityLookup identity,
             WikipediaIntroductions.Fetcher introductionFetcher) {
         this.reader = reader;
         this.identity = identity;

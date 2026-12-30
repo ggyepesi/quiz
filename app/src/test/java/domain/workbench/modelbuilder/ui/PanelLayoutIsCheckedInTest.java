@@ -202,6 +202,18 @@ class PanelLayoutIsCheckedInTest {
         find(typedGroupEditor.panel, JButton.class, button -> "Add".equals(button.getText())).doClick();
         assertEquals(List.of(matchingCard), typedGroupEditor.value(typedGroup.id()).values());
         describe(actual, "Group template - Edit matching cards", typedGroupEditor.panel);
+        var parent = new WikidataDynamicObject("Q4692", "Renaissance");
+        parent.type("Movement");
+        movement.addField("partOf", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("Movement");
+        card.put("partOf", List.of(parent));
+        var link = new GroupTemplate.ParentLinkReview(matchingCard, InstanceRef.of(art, parent), "Check the parent");
+        var parentReview = new ParentLinkReviewForm(art, movement, "partOf", List.of(card, parent), List.of(link));
+        describe(actual, "Group template - Parent links for review", parentReview);
+        assertEquals(List.of(link), parentReview.value());
+        find(parentReview, JButton.class, button -> "Use selected link in outline".equals(button.getText())).doClick();
+        assertEquals(List.of(), parentReview.value());
+        assertTrue(find(parentReview, JButton.class,
+                button -> "Set aside a saved link…".equals(button.getText())).isEnabled());
         var mapTemplate = countries.groupedMapTemplates().getFirst();
         var politicalGroups = countries.findGroupTemplate(mapTemplate.groupTemplateId());
         var nodes = mapTemplate.outputs().stream().flatMap(output -> output.groups().stream())

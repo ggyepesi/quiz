@@ -3,6 +3,7 @@ package domain.datasource.discovery.ui;
 import domain.DomainModel;
 import domain.datasource.evidence.EvidenceFragment;
 import domain.datasource.evidence.SourceDocument;
+import domain.datasource.text.LinkedListGroupDiscovery;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Settings;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Suggestion;
@@ -279,7 +280,8 @@ class DiscoveryWorkbenchTest {
                         children(tree, root(tree)));
                 DefaultMutableTreeNode wikipedia = child(root(tree), "Wikipedia");
                 assertEquals(List.of("Analyze retained articles",
-                                "Fetch selected articles", "Preview category matches", "Discover groups from Wikipedia"),
+                                "Fetch selected articles", "Preview category matches", "Discover groups from Wikipedia",
+                                "Preview groups from a linked list"),
                         children(tree, wikipedia));
                 assertEquals(0, child(wikipedia, "Fetch selected articles").getChildCount(),
                         "result views appear only after the explicit action completes");
@@ -346,6 +348,32 @@ class DiscoveryWorkbenchTest {
                 assertEquals("one of", phrases.getText());
                 assertEquals("Q11", type.getText());
                 assertNull(sample.wikipediaArticle());
+            }
+        });
+    }
+
+    @Test void linkedListPreviewPublishesClickableEvidenceAndASeparateReviewView() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = workbench(domain(deity("Q170471", "Maat", "Maat")), null)) {
+                var panel = field(workbench, "linkedListGroups", LinkedListGroupDiscoveryPanel.class);
+                var source = new SourceDocument("Wikipedia (English)", "Group", "Group",
+                        "https://en.wikipedia.org/wiki/Group", "23", null, "2026-12-29T00:00:00Z");
+                var group = new LinkedListGroupDiscovery.Candidate("Group", "Q10",
+                        List.of(EvidenceFragment.excerpt(source, "Introduction", "The members are named here.")), List.of(), List.of());
+                var review = new LinkedListGroupDiscovery.Review("Unclear entry", "https://example.test/entry",
+                        "", null, "The entry has several Wikipedia article links.");
+                panel.showResults(new LinkedListGroupDiscovery.Result("https://example.test/list", List.of(group), List.of(review), 1));
+
+                var tree = workbench.navigator().tree();
+                var action = child(child(root(tree), "Wikipedia"), "Preview groups from a linked list");
+                assertEquals(List.of("(1) Group candidates", "(1) Needs review"), children(tree, action));
+                select(tree, child(action, "(1) Group candidates"));
+                var outline = field(workbench.navigator(), "outline", GroupTreeView.class);
+                var card = (DynamicViewable) outline.selectedGroup().getMembers().iterator().next();
+                var evidence = (List<?>) card.get("Membership evidence");
+                assertEquals(List.of("https://en.wikipedia.org/w/index.php?oldid=23"),
+                        ((LinkedTextSequence) evidence.getFirst()).urls());
+                assertEquals(List.of("https://example.test/list"), ((LinkedTextSequence) card.get("Source list")).urls());
             }
         });
     }

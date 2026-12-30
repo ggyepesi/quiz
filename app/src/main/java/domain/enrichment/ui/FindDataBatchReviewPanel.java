@@ -57,7 +57,7 @@ public final class FindDataBatchReviewPanel {
         return show(owner, title, prompt, proposals, sourceReport, onDone, false);
     }
 
-    /** A name in a passage needs an explicit selection to become a domain claim. */
+    /** A name in a passage needs an explicit selection before the reviewed claim is saved. */
     public static void showExplicitReview(Component owner, String title, String prompt,
             List<EnrichmentProposal> proposals, Predicate<BatchReviewDecision> onDone) {
         show(owner, title, prompt, proposals, List.of(), onDone, true);
@@ -112,7 +112,7 @@ public final class FindDataBatchReviewPanel {
         return reviewPanel(prompt, proposals, sourceReport, onDone, close, false);
     }
 
-    private static JPanel reviewPanel(
+    static JPanel reviewPanel(
             String prompt, List<EnrichmentProposal> proposals, List<Viewable> sourceReport,
             Predicate<BatchReviewDecision> onDone, Runnable close, boolean explicit) {
         Map<String, EnrichmentDecision> applicable = new LinkedHashMap<>();
@@ -167,7 +167,7 @@ public final class FindDataBatchReviewPanel {
         javax.swing.JEditorPane explanation = new javax.swing.JEditorPane("text/html",
                 "<html>" + CategorizedReviewPanel.html(prompt)
                 + "<br><br>Select cards (Cmd/Ctrl-click, Shift-click or Select all) and "
-                + "Stage selected applies and saves them, then refreshes the existing "
+                + (explicit ? "Accept and save" : "Stage selected") + " applies and saves them, then refreshes the existing "
                 + "instances/group view." + (explicit ? "" : " Stage all safe results includes fills, collection "
                 + "additions, and instances produced by an exact configured structure, such as table "
                 + "rows; overwrites and other new instances are staged only when you "
@@ -183,10 +183,10 @@ public final class FindDataBatchReviewPanel {
         int lines = explanation.getFontMetrics(explanation.getFont()).getHeight();
         explanationScroll.setPreferredSize(new Dimension(0, 5 * lines));
         panel.add(explanationScroll, BorderLayout.NORTH);
-        JButton closeButton = new JButton("Close without staging");
+        JButton closeButton = new JButton(explicit ? "Close without saving" : "Close without staging");
         JButton selectAll = new JButton("Select all");
         JButton selectNone = new JButton("Select none");
-        JButton selected = new JButton(stageSelectedLabel(0));
+        JButton selected = new JButton(selectedLabel(0, explicit));
         selected.setName("review.stageSelected");
         selectAll.setName("review.selectAll");
         selected.setEnabled(false);
@@ -206,7 +206,7 @@ public final class FindDataBatchReviewPanel {
                     .selectionSetListener(selection -> {
                         List<EnrichmentDecision> decisions = stageable(selection, applicable);
                         selectedDecisions.set(decisions);
-                        selected.setText(stageSelectedLabel(decisions.size()));
+                        selected.setText(selectedLabel(decisions.size(), explicit));
                         selected.setEnabled(!decisions.isEmpty());
                     }).build();
             panel.add(review, BorderLayout.CENTER);
@@ -237,6 +237,11 @@ public final class FindDataBatchReviewPanel {
 
     static String stageSelectedLabel(int count) {
         return count == 0 ? "Stage selected" : "Stage selected (" + count + ")";
+    }
+
+    private static String selectedLabel(int count, boolean explicit) {
+        if (!explicit) return stageSelectedLabel(count);
+        return count == 0 ? "Accept and save" : "Accept and save (" + count + ")";
     }
 
     /** The decisions behind the selected cards, in the order the reader selected them.

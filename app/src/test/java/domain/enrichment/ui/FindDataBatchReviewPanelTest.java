@@ -14,6 +14,7 @@ import domain.transform.DynamicViewable;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -198,6 +199,24 @@ class FindDataBatchReviewPanelTest {
                 "passage instances are never staged by default, but an explicit "
                         + "selection of all of them is one decision");
         assertTrue(closed.get());
+    }
+
+    @Test void citedMembershipRequiresSelectionAndShowsThatAcceptSaves() {
+        var first = memberProposal("Q233458", "Ennead", EnrichmentProposal.ReviewAction.ADD_TO_COLLECTION, "Atum");
+        var second = memberProposal("Q233458", "Ennead", EnrichmentProposal.ReviewAction.ADD_TO_COLLECTION, "Shu");
+        var accepted = new java.util.ArrayList<List<EnrichmentDecision>>();
+        var review = FindDataBatchReviewPanel.reviewPanel("Review cited members", List.of(first, second), List.of(), batch -> {
+            accepted.add(batch.accepted());
+            return true;
+        }, () -> { }, true);
+        var save = button(review, "review.stageSelected");
+        assertEquals("Accept and save", save.getText());
+        assertFalse(save.isEnabled());
+        button(review, "review.selectAll").doClick();
+        assertEquals("Accept and save (2)", save.getText());
+        assertTrue(accepted.isEmpty());
+        save.doClick();
+        assertEquals(2, accepted.getFirst().size());
     }
 
     @Test void oneBulkActionStagesCollectionAdditionsAcrossGroupsButNotOverwrites() {

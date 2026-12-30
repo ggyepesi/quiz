@@ -53,6 +53,46 @@ server-side fallback may answer with another model; the suggestion names the mod
 Anthropic has no per-request equivalent of `store: false`: retention follows the terms of the Claude
 Console organization that the credentials belong to. [#185](https://github.com/ggyepesi/quiz/issues/185)
 
+## Discovery from a linked web list
+
+Open **Discovery → Wikipedia → Preview groups from a linked list**. Set **List URL** and the CSS
+**Entry link selector**, then set the **Wikipedia link selector** for each linked profile. The
+preview checks up to 50 entries using their explicit English Wikipedia links. Set the same
+**Introduction link after phrase**, **Group instance of**, and **Members sentence starts with**
+criteria used by Wikipedia group discovery. Each group card gives its cited member list, the
+matching entries and the documented members missing from the list. An entry can match several
+groups. **Needs review** names entries with missing or ambiguous links, unresolved identities or
+no match in the cited member lists.
+
+Use **Additional cited list** for a group documented by another page, including a group without
+its own Wikidata item. Enter a group name, a page URL and the exact text before and after the
+comma-separated names in one passage. Discovery looks up those names as Wikipedia titles, then
+compares the resolved IDs with the IDs from the list entries. The card keeps the cited passage
+and leaves the group's identity for review.
+
+| Setting | WikiArt pilot |
+| --- | --- |
+| List URL | [WikiArt Eight](https://www.wikiart.org/en/artists-by-painting-school/eight) |
+| Entry link selector | `.wiki-artistgallery-container .artist-name a[href]` |
+| Wikipedia link selector | `li.truncated-link a[href]` |
+| Introduction link after phrase | `a member of \| association with \| group of painters called` |
+| Group instance of | [art group (Q4502119)](https://www.wikidata.org/wiki/Q4502119) |
+| Members sentence starts with | `The members of` |
+| Group name | `American Eight` |
+| Cited list URL | [Milwaukee Art Museum exhibition](https://mam.org/exhibitions/the-eight-and-american-modernisms/) |
+| Text before names | `American artists` |
+| Text after names | `—traveled` |
+
+These preview settings are session inputs. After Build, select an identified candidate and its
+**Group template** in **Group candidates**. For the Hungarian Eight, select **Movements**.
+Use **Review group card…** if its card is missing, then **Review missing member cards…** to
+review and save any missing cards through reviewed generation. Both actions keep their sources.
+**Review cited membership…** opens the same cited review used for publication passages. Select
+the cards to approve from the full cited roster, including members absent from the source list.
+**Accept and save** keeps the selected links and the citation in curation, updates the open group, and
+preserves the approved links on reopen. A group with an unresolved identity, such as the
+American Eight, remains in the preview for identity review. A later Build reuses the saved curation.
+
 ## The problem
 
 A group's Members can be fed by several configured sources that

@@ -899,7 +899,8 @@ construct per thing produced:
   Wikipedia source, a description field or a direct acquisition. The saved graph
   stores Build's direct members and child links. Load resolves these links onto the loaded instances,
   replays the group edits in the curation sidecar, and derives parents and the configured descendant
-  membership. Accept saves reviewed member links and any new instances in curation, then updates
+  membership. A template that reads parent links instead derives its outline on Load from the
+  loaded cards' parent field, leaving out any parent link the template sets aside for review. Accept saves reviewed member links and any new instances in curation, then updates
   the open group.
   A member class can declare a reverse **Member
   of** field for that template. Its links are derived from the same group members and open the

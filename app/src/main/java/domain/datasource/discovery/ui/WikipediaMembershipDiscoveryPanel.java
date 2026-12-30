@@ -2,7 +2,6 @@ package domain.datasource.discovery.ui;
 
 import domain.DomainModel;
 import domain.build.MembershipBuild;
-import domain.config.GroupTemplate;
 import domain.curation.ReviewedAdmission;
 import domain.datasource.evidence.EvidenceFragment;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery;
@@ -16,7 +15,6 @@ import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Excha
 import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Provider;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Suggestion;
 import domain.membership.CorroboratedMembership.WikipediaSentenceList;
-import domain.provenance.SourceIdentities;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.DynamicViewable;
 import domain.transform.app.ConfiguredGroups;
@@ -33,7 +31,6 @@ import anthropic.ClaudeMessages;
 import openai.OpenAiResponses;
 import process.swing.Dialogs;
 import process.swing.SwingCancellationConfirmation;
-import wikidata.WikidataIds;
 import wikidata.ui.WikidataLinks;
 
 import javax.swing.*;
@@ -75,10 +72,6 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
                 RecordTypes.value("Evidence"), RecordTypes.value("Dropped during validation"));
     }
 
-    private record Destination(GroupTemplate template, String groupClass, String declaration) {
-        @Override public String toString() { return template.name(); }
-    }
-
     private record CitedMember(Member member, Passage passage) {
         EvidenceFragment evidence() { return passage.evidence(); }
     }
@@ -96,7 +89,7 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     private final List<SearchableView> views = new ArrayList<>();
     private final JTextField phrases = new JTextField(21);
     private final JTextField type = new JTextField(8);
-    private final JComboBox<Destination> template = new JComboBox<>();
+    private final JComboBox<GroupReviewDestination> template = new JComboBox<>();
     private final JTextField prefix = new JTextField(21);
     private final JButton scan = new JButton(TITLE);
     private final JButton selectInstances = new JButton("Select instances");
@@ -248,23 +241,14 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     }
 
     private void rebindTemplates() {
-        var old = (Destination) template.getSelectedItem();
+        var old = (GroupReviewDestination) template.getSelectedItem();
         template.removeAllItems();
         var model = domain.get();
-        var backing = model.capability(ProjectBacking.class);
-        if (backing == null || selection.className() == null) return;
-        var project = backing.projectModel();
-        for (var choice : project.groupTemplates()) {
-            if (!choice.recordAsCard()) continue;
-            var group = project.findClassById(choice.sourceClassId());
-            if (group == null || group.isImported() || !group.classKind().identityFromSource()) continue;
-            var schema = model.fieldSchema(group.className());
-            var field = schema == null ? null : schema.field(choice.membersField());
-            if (field == null || field.targetType().isBlank()
-                    || !model.isSubclassOf(selection.className(), field.targetType())) continue;
-            var option = new Destination(choice, group.className(), group.declarationId());
+        if (selection.className() == null) return;
+        for (var option : GroupReviewDestination.available(model)) {
+            if (!model.isSubclassOf(selection.className(), option.memberClass())) continue;
             template.addItem(option);
-            if (old != null && old.template().id().equals(choice.id())) template.setSelectedItem(option);
+            if (old != null && old.template().id().equals(option.template().id())) template.setSelectedItem(option);
         }
     }
 
@@ -305,7 +289,7 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         template.setEnabled(!running);
         boolean groupSelected = selectedGroup != null;
         read.setEnabled(ready && groupSelected);
-        var destination = (Destination) template.getSelectedItem();
+        var destination = (GroupReviewDestination) template.getSelectedItem();
         boolean writable = ready && destination != null && generate != null;
         addGroup.setEnabled(writable && groupSelected && findCard(destination.groupClass(), selectedGroup.qid()) == null);
         addMembers.setEnabled(writable && selectedMembers.stream().anyMatch(value ->
@@ -675,18 +659,14 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     }
 
     private Viewable findCard(String className, String qid) {
-        if (className == null || !WikidataIds.isQid(qid)) return null;
-        return domain.get().instancesOf(className).stream().filter(card ->
-                qid.equals(SourceIdentities.wikidataQid(card))).findFirst().orElse(null);
+        return GroupReviewDestination.findCard(domain.get(), className, qid);
     }
 
     private void generateGroup() {
         if (!addGroup.isEnabled()) return;
-        var destination = (Destination) template.getSelectedItem();
+        var destination = (GroupReviewDestination) template.getSelectedItem();
         var group = selectedGroup;
-        generate.accept(destination.groupClass(), group.mentions().stream().map(mention ->
-                WikipediaMembershipDiscovery.admission(destination.declaration(), group.qid(),
-                        mention.qid(), "member of", mention.evidence())).toList());
+        generate.accept(destination.groupClass(), destination.groupAdmissions(group.qid(), group.mentions()));
     }
 
     private void generateMembers() {
@@ -705,7 +685,7 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     }
 
     private GroupSideSentenceAction.Candidate sentenceCandidate() {
-        var destination = (Destination) template.getSelectedItem();
+        var destination = (GroupReviewDestination) template.getSelectedItem();
         if (closed || !selection.canRun() || destination == null || membersOf == null || selectedMembers.isEmpty()) return null;
         var passage = selectedMembers.getFirst().passage();
         if (selectedMembers.stream().anyMatch(value -> value.passage() != passage

@@ -161,8 +161,9 @@ read child links directly or derive them from parent links within the selected p
 Mammals uses the published Felidae and Canidae population for its Taxon groups and reads
 `Taxon.parentTaxa` to place them. An ordinary description instance may have its own class
 panel. An instance-backed group is identified by its description within the template.
-A group whose record is the card is identified by that card, and following its link opens
-the card.
+A group whose record is the card shows the existing instance in the outline's **Card**
+tab. Following a reference to it selects its node and opens that tab. The instances
+viewer omits that card from its ordinary panel for the same class.
 The **Description from** picker also offers single text fields. Equal captions share a
 group within the same parent scope. A member class may explicitly add a **Member of** field
 for a compatible template. The same loaded membership supplies the reverse links.

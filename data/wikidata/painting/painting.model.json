@@ -2725,7 +2725,65 @@
     "name" : "Movements",
     "sourceClassId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0",
     "membersField" : "painters",
-    "recordAsCard" : true
+    "parentField" : "partOf",
+    "recordAsCard" : true,
+    "parentLinksForReview" : [ "java.util.ArrayList", [ {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q115125070" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q39427" },
+      "reason" : "Both cards are named surrealism. Check whether they represent distinct movements."
+    }, {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q1362030" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q80113" },
+      "reason" : "The names differ only in capitalization. Check whether they represent distinct movements."
+    }, {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q133249139" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q11050078" },
+      "reason" : "The child has no saved name. Verify its identity."
+    }, {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q420245" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q878985" },
+      "reason" : "Check whether this literary movement belongs in the Painting hierarchy."
+    }, {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q8361" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q37853" },
+      "reason" : "Check whether this musical movement belongs in the Painting hierarchy."
+    }, {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q128168" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q12562" },
+      "reason" : "Check how this religious movement relates to the Painting hierarchy."
+    }, {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q11784483" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q245188" },
+      "reason" : "Check whether this architectural movement belongs in the Painting hierarchy."
+    }, {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q5977111" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q37068" },
+      "reason" : "Check whether this literary movement belongs in the Painting hierarchy."
+    }, {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q207591" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q37068" },
+      "reason" : "Check whether this musical movement belongs in the Painting hierarchy."
+    }, {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q994776" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q245188" },
+      "reason" : "Check whether this architectural movement belongs in the Painting hierarchy."
+    }, {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q1148060" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q80113" },
+      "reason" : "Check whether this architectural movement belongs in the Painting hierarchy."
+    }, {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q1246516" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q7252" },
+      "reason" : "Check whether the political movement should be the parent of the art movement."
+    }, {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q971480" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q878985" },
+      "reason" : "Check whether this literary movement belongs in the Painting hierarchy."
+    }, {
+      "child" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q846933" },
+      "parent" : { "classId" : "decl:87e5e0af-6264-323f-af0e-011649f217d0", "id" : "Q4692" },
+      "reason" : "Check whether this intellectual movement belongs in the Painting hierarchy."
+    } ] ]
   } ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ {
     "className" : "Museum",

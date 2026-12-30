@@ -72,6 +72,17 @@ public final class ConfiguredGroups {
                     .map(Viewable.class::cast).toList();
         }
 
+        /** The outline owns independent group cards and the instance cards it displays directly. */
+        public Map<Viewable, ViewableGroup<?>> outlineTargets() {
+            Map<Viewable, ViewableGroup<?>> targets = new LinkedHashMap<>();
+            for (var group : nodes()) {
+                var record = group.recordCard();
+                if (record != null) targets.putIfAbsent(record, group);
+                else if (group.groupCardTarget() == group) targets.putIfAbsent(group, group);
+            }
+            return targets;
+        }
+
         List<ViewableGroup<?>> nodes() {
             var nodes = new ArrayList<ViewableGroup<?>>();
             var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<ViewableGroup<?>, Boolean>());
@@ -217,6 +228,7 @@ public final class ConfiguredGroups {
         @Override public Viewable getKeyRef() { return source.getKeyRef(); }
         @Override public Viewable description() { return source.description(); }
         @Override public Set<String> membershipEvidenceFields() { return source.membershipEvidenceFields(); }
+        @Override public Viewable recordCard() { return source.recordCard(); }
         @Override public Viewable groupCardTarget() { return source.groupCardTarget(); }
         @Override public boolean initiallyExpanded() { return source.initiallyExpanded(); }
         @Override public boolean inferParentsFromMembers() { return source.inferParentsFromMembers(); }

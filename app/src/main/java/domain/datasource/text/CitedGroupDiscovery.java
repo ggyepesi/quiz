@@ -80,11 +80,7 @@ public record CitedGroupDiscovery(List<String> urls, List<String> groupTypes)
         var passages = new ArrayList<EvidenceFragment>();
         for (String url : urls) {
             passages.addAll(context.step("Read web page", "Cited web record", url, Map.of(), step -> {
-                byte[] bytes;
-                try (var input = UrlOpener.open(url)) {
-                    bytes = input.readNBytes(MAX_BYTES + 1);
-                }
-                if (bytes.length > MAX_BYTES) throw new IOException("This page exceeds the 4 MB limit.");
+                byte[] bytes = readPage(url);
                 context.cancellation().throwIfCancelled();
                 return paragraphs(url, bytes);
             }));
@@ -119,6 +115,14 @@ public record CitedGroupDiscovery(List<String> urls, List<String> groupTypes)
 
     @Override public int rowCount(Result result) {
         return result.candidates().size() + result.ambiguous().size();
+    }
+
+    static byte[] readPage(String url) throws Exception {
+        try (var input = UrlOpener.open(url)) {
+            byte[] bytes = input.readNBytes(MAX_BYTES + 1);
+            if (bytes.length > MAX_BYTES) throw new IOException("This page exceeds the 4 MB limit.");
+            return bytes;
+        }
     }
 
     static List<EvidenceFragment> paragraphs(String url, byte[] bytes) throws IOException {

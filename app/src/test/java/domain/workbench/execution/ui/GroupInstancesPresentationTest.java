@@ -131,6 +131,85 @@ class GroupInstancesPresentationTest {
         });
     }
 
+    @Test void painterAndPaintingLinksOpenTheCardInMovementsAfterReopening(@TempDir File directory)
+            throws Exception {
+        var modelFile = new File("../data/wikidata/painting/painting.model.json");
+        var model = new GeneratedProjectModelStore().load(modelFile);
+        var renaissance = instance("Q4692", "Movement", "Renaissance");
+        var highRenaissance = instance("Q1474884", "Movement", "High Renaissance");
+        var painter = instance("Q128027", "Painter", "Giorgio Vasari");
+        var painting = instance("Q1473546", "Painting", "Doni Tondo");
+        renaissance.put("painters", List.of(painter));
+        highRenaissance.put("partOf", List.of(renaissance));
+        painting.put("movements", List.of(highRenaissance));
+
+        var pool = List.of(renaissance, highRenaissance, painter, painting);
+        ModelInverts.apply(model, pool, null);
+        var groups = ConfiguredGroups.snapshotTemplates(model, ProductCompiler.compile(model, pool));
+        var storage = DomainStorage.in(directory);
+        assertTrue(storage.directory("Painting").mkdirs());
+        var snapshot = storage.snapshotFile("Painting");
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(pool, snapshot, model, List.of(),
+                null, null, List.of(), groups);
+        var reopened = DomainCatalog.open(snapshot, modelFile, storage);
+        var renaissanceCard = reopened.instancesOf("Movement").stream()
+                .filter(card -> renaissance.qid().equals(card.getIdentifier())).findFirst().orElseThrow();
+        var highRenaissanceCard = reopened.instancesOf("Movement").stream()
+                .filter(card -> highRenaissance.qid().equals(card.getIdentifier())).findFirst().orElseThrow();
+        var window = projectInstances(model, reopened, modelFile);
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = window.view();
+            var multi = find(panel, MultiView.class, view -> true);
+            assertNotNull(multi);
+            var outlineKey = QueryObjectResultPanel.groupSectionKey("Painter");
+            var outline = find(panel, GroupView.class, view -> "Movements".equals(view.getRootGroup().getDisplayName()));
+            assertNotNull(outline);
+            var tabs = find(outline, JTabbedPane.class, value -> "objectview.group.tabs".equals(value.getName()));
+            assertNotNull(tabs);
+
+            multi.visibleSections(Set.of("Painter", "Movement"));
+            assertEquals(Set.of("Painter"), multi.visibleSectionTitles(), "Movement has no flat panel.");
+            panel.setSize(1200, 800);
+            layout(panel);
+            clickMovementField(panel, "Painter", painter.qid());
+            assertTrue(multi.visibleSectionTitles().contains(outlineKey));
+            assertSame(renaissanceCard, outline.selectedGroup().recordCard());
+            assertEquals(List.of("Card", "children", "Painter members"),
+                    java.util.stream.IntStream.range(0, tabs.getTabCount()).mapToObj(tabs::getTitleAt).toList());
+            assertSame(renaissanceCard, selectedMovementCard(tabs, renaissanceCard).renderedInstance());
+            tabs.setSelectedIndex(tabs.indexOfTab("Painter members"));
+
+            multi.visibleSections(Set.of("Painting"));
+            layout(panel);
+            clickMovementField(panel, "Painting", painting.qid());
+            assertTrue(multi.visibleSectionTitles().contains(outlineKey));
+            assertSame(highRenaissanceCard, outline.selectedGroup().recordCard());
+            assertSame(renaissanceCard, outline.selectedGroup().getParent().recordCard());
+            var selected = selectedMovementCard(tabs, highRenaissanceCard);
+            assertNotNull(find(selected, ReferenceRow.class, row -> row.represents(FieldPath.of("partOf"))));
+        });
+    }
+
+    private static void clickMovementField(QueryObjectResultPanel panel, String type, String id) {
+        var cards = find(panel, VirtualizedCardList.class, list -> list.items().stream()
+                .anyMatch(card -> type.equals(card.typeName()) && id.equals(card.getIdentifier())));
+        assertNotNull(cards);
+        var instance = cards.items().stream().filter(card -> id.equals(card.getIdentifier())).findFirst().orElseThrow();
+        var card = (Card) cards.ensureVisible(instance);
+        var link = find(card, ReferenceRow.class, row -> row.represents(FieldPath.of("movements")));
+        assertNotNull(link, "The movements field must expose a card link from " + type);
+        link.setSize(320, 30);
+        var point = new java.awt.Point(200, 12);
+        link.beginSelection(point);
+        link.endSelection(point);
+    }
+
+    private static Card selectedMovementCard(JTabbedPane tabs, Viewable record) {
+        assertEquals("Card", tabs.getTitleAt(tabs.getSelectedIndex()));
+        var view = assertInstanceOf(SearchableView.class, tabs.getSelectedComponent());
+        return assertInstanceOf(Card.class, view.instanceComponent(record));
+    }
+
     @Test void separateMammalCardsAndTaxonGroupsKeepTheirLinksAfterReload(@TempDir File directory)
             throws Exception {
         var model = new GeneratedProjectModel();

@@ -88,6 +88,79 @@ proposal failed validation. OpenAI receives a request with response storage disa
 server-side fallback may answer with another model; the suggestion names the model that answered.
 Anthropic has no per-request equivalent of <code>store: false</code>: retention follows the terms of the Claude
 Console organization that the credentials belong to. <a href="https://github.com/ggyepesi/quiz/issues/185">#185</a></p>
+<h2 id="discovery-from-a-linked-web-list">Discovery from a linked web list</h2>
+<p>Open <strong>Discovery → Wikipedia → Preview groups from a linked list</strong>. Set <strong>List URL</strong> and the CSS
+<strong>Entry link selector</strong>, then set the <strong>Wikipedia link selector</strong> for each linked profile. The
+preview checks up to 50 entries using their explicit English Wikipedia links. Set the same
+<strong>Introduction link after phrase</strong>, <strong>Group instance of</strong>, and <strong>Members sentence starts with</strong>
+criteria used by Wikipedia group discovery. Each group card gives its cited member list, the
+matching entries and the documented members missing from the list. An entry can match several
+groups. <strong>Needs review</strong> names entries with missing or ambiguous links, unresolved identities or
+no match in the cited member lists.</p>
+<p>Use <strong>Additional cited list</strong> for a group documented by another page, including a group without
+its own Wikidata item. Enter a group name, a page URL and the exact text before and after the
+comma-separated names in one passage. Discovery looks up those names as Wikipedia titles, then
+compares the resolved IDs with the IDs from the list entries. The card keeps the cited passage
+and leaves the group's identity for review.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>WikiArt pilot</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>List URL</td>
+<td><a href="https://www.wikiart.org/en/artists-by-painting-school/eight">WikiArt Eight</a></td>
+</tr>
+<tr>
+<td>Entry link selector</td>
+<td><code>.wiki-artistgallery-container .artist-name a[href]</code></td>
+</tr>
+<tr>
+<td>Wikipedia link selector</td>
+<td><code>li.truncated-link a[href]</code></td>
+</tr>
+<tr>
+<td>Introduction link after phrase</td>
+<td><code>a member of | association with | group of painters called</code></td>
+</tr>
+<tr>
+<td>Group instance of</td>
+<td><a href="https://www.wikidata.org/wiki/Q4502119">art group (Q4502119)</a></td>
+</tr>
+<tr>
+<td>Members sentence starts with</td>
+<td><code>The members of</code></td>
+</tr>
+<tr>
+<td>Group name</td>
+<td><code>American Eight</code></td>
+</tr>
+<tr>
+<td>Cited list URL</td>
+<td><a href="https://mam.org/exhibitions/the-eight-and-american-modernisms/">Milwaukee Art Museum exhibition</a></td>
+</tr>
+<tr>
+<td>Text before names</td>
+<td><code>American artists</code></td>
+</tr>
+<tr>
+<td>Text after names</td>
+<td><code>—traveled</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>These preview settings are session inputs. After Build, select an identified candidate and its
+<strong>Group template</strong> in <strong>Group candidates</strong>. For the Hungarian Eight, select <strong>Movements</strong>.
+Use <strong>Review group card…</strong> if its card is missing, then <strong>Review missing member cards…</strong> to
+review and save any missing cards through reviewed generation. Both actions keep their sources.
+<strong>Review cited membership…</strong> opens the same cited review used for publication passages. Select
+the cards to approve from the full cited roster, including members absent from the source list.
+<strong>Accept and save</strong> keeps the selected links and the citation in curation, updates the open group, and
+preserves the approved links on reopen. A group with an unresolved identity, such as the
+American Eight, remains in the preview for identity review. A later Build reuses the saved curation.</p>
 <h2 id="the-problem">The problem</h2>
 <p>A group's Members can be fed by several configured sources that
 disagree. Today the reader settles each disagreement by hand with a curation correction. The

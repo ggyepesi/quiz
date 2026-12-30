@@ -53,6 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A configured group keeps ordinary entity rendering; it is not a second card type. */
@@ -117,6 +118,58 @@ class ConfiguredGroupsTest {
                     members.get("Movement members"));
             assertEquals(Set.of("other-painter"), members.get("Needs review"));
         }
+    }
+
+    @Test void parentLinksProjectOverFlatSavedGroupsAndKeepMultipleParents(@TempDir Path dir) throws Exception {
+        var fixture = fixture();
+        var model = fixture.model();
+        model.name("Parent links");
+        var type = model.findClass("DeityGroup");
+        type.addField("partOf", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName(type.className());
+        var child = fixture.group();
+        var first = new WikidataDynamicObject("Q3", "First parent");
+        var second = new WikidataDynamicObject("Q4", "Second parent");
+        var unclear = new WikidataDynamicObject("Q5", "Unclear parent");
+        for (var parent : List.of(first, second, unclear)) parent.type(type.className());
+        child.put("partOf", List.of(first, second, unclear));
+        var flat = model.groupTemplates().getFirst().withRecordAsCard(true);
+        model.putGroupTemplate(flat);
+        var pool = List.of(fixture.member(), child, first, second, unclear);
+        var storage = DomainStorage.in(dir.toFile());
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(pool, List.of(), null, model), null, List.of()), storage).write();
+        var snapshot = storage.snapshotFile(model.name());
+        var modelFile = storage.modelFile(model.name());
+        var saved = ProjectLoad.read(snapshot).templateGroups().getFirst();
+        assertTrue(saved.nodes().stream().allMatch(node -> node.children().isEmpty()));
+
+        var review = new GroupTemplate.ParentLinkReview(InstanceRef.of(model, child),
+                InstanceRef.of(model, unclear), "Verify this parent");
+        var hierarchy = new GroupTemplate(flat.id(), flat.name(), type.declarationId(), "", "members", "",
+                false, List.of(), "", "", "partOf", "", "")
+                .withRecordAsCard(true).withParentLinksForReview(List.of(review));
+        model.putGroupTemplate(hierarchy);
+        assertEquals(List.of(), hierarchy.problems(model));
+        new GeneratedProjectModelStore().save(model, modelFile);
+
+        var reopened = DomainCatalog.openProject(snapshot, modelFile, storage);
+        assertEquals(List.of(review), reopened.capability(ProjectBacking.class).projectModel()
+                .findGroupTemplate(flat.id()).parentLinksForReview());
+        var binding = ConfiguredGroups.bindingForGroupClass(reopened.groupRootBindings(), type.className());
+        var roots = binding.root().getChildren().stream()
+                .collect(Collectors.toMap(ViewableGroup::getName, group -> group));
+        var firstChild = roots.get("First parent").getChildren().iterator().next();
+        var secondChild = roots.get("Second parent").getChildren().iterator().next();
+        assertSame(firstChild, secondChild);
+        assertEquals(child.getIdentifier(), firstChild.getIdentifier());
+        assertTrue(roots.get("Unclear parent").getChildren().isEmpty());
+        assertEquals(List.of(fixture.member().getIdentifier()),
+                firstChild.getMembers().stream().map(Viewable::getIdentifier).toList());
+        var savedChild = reopened.memberRoots().stream()
+                .filter(card -> child.getIdentifier().equals(card.getIdentifier())).findFirst().orElseThrow();
+        var parents = (List<?>) FieldSet.of(savedChild).read("partOf");
+        assertEquals(List.of("Q3", "Q4", "Q5"),
+                parents.stream().map(parent -> ((Viewable) parent).getIdentifier()).toList());
     }
 
     @Test void aCustomSubgroupNameKeepsTheSameMembershipAndLinkIdentity() {

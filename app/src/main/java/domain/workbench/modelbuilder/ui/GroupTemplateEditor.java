@@ -3,6 +3,7 @@ package domain.workbench.modelbuilder.ui;
 import dataset.DomainStorage;
 import domain.build.GenerationRun;
 import domain.build.ProjectLoad;
+import domain.config.GroupTemplate.ParentLinkReview;
 import domain.config.GroupTemplate.SubgroupName;
 import domain.runtime.TemplateGroupSnapshot;
 import domain.runtime.TemplateGroupSnapshot.InstanceRef;
@@ -69,6 +70,8 @@ final class GroupTemplateEditor {
     private static final String PARENT_LINKS = "Parent links";
     private static final String RECORD_IS_CARD = "The group record is the card";
 
+    private record ParentLinkField(String className, String field) { }
+
     private GroupTemplateEditor() { }
 
     static GroupTemplate edit(Component parent, GeneratedProjectModel project, GroupTemplate original,
@@ -119,6 +122,29 @@ final class GroupTemplateEditor {
                 Dialogs.showMessage(form, error.getMessage(), "Cannot read saved groups", JOptionPane.WARNING_MESSAGE);
             }
         });
+        var parentReviews = new LinkedHashMap<ParentLinkField, List<ParentLinkReview>>();
+        if (original != null && original.source(project) != null && !original.parentField().isBlank()) {
+            parentReviews.put(new ParentLinkField(original.source(project).className(), original.parentField()),
+                    original.parentLinksForReview());
+        }
+        var editParentReviews = new JButton("Parent links for review…");
+        Runnable refreshParentReviews = () -> {
+            boolean available = PARENT_LINKS.equals(selected(direction)) && children.getSelectedIndex() > 0;
+            var key = new ParentLinkField(selected(source), selected(children));
+            int count = available ? parentReviews.getOrDefault(key, List.of()).size() : 0;
+            editParentReviews.setEnabled(available);
+            editParentReviews.setText(count == 0 ? "Parent links for review…"
+                    : "Parent links for review (" + count + ")…");
+        };
+        editParentReviews.addActionListener(event -> {
+            var key = new ParentLinkField(selected(source), selected(children));
+            var review = new ParentLinkReviewForm(project, project.findClass(key.className()), key.field(),
+                    loadedCards, parentReviews.getOrDefault(key, List.of()));
+            if (confirm(form, review, "Parent links for review")) {
+                parentReviews.put(key, review.value());
+                refreshParentReviews.run();
+            }
+        });
         var editRules = new JButton("Generated groups…");
         editRules.addActionListener(event -> {
             var before = generated.values();
@@ -140,6 +166,7 @@ final class GroupTemplateEditor {
         GridBagUtils.wideRow(form, 8, includeDescendants);
         GridBagUtils.wideRow(form, 9, editRules);
         GridBagUtils.wideRow(form, 10, editSubgroups);
+        GridBagUtils.wideRow(form, 11, editParentReviews);
         Runnable memberClasses = () -> {
             var clazz = project.findClass(selected(source));
             var field = memberField(project, clazz, selected(members));
@@ -178,6 +205,7 @@ final class GroupTemplateEditor {
         source.addActionListener(event -> choices.run());
         members.addActionListener(event -> memberClasses.run());
         direction.addActionListener(event -> relationFields.run());
+        children.addActionListener(event -> refreshParentReviews.run());
         if (original != null && original.source(project) != null) {
             source.setSelectedItem(original.source(project).className());
         }
@@ -195,6 +223,7 @@ final class GroupTemplateEditor {
                 children.setSelectedItem(original.childrenField());
             }
         }
+        refreshParentReviews.run();
         String id = original == null ? DeclarationIds.create() : original.id();
         while (Dialogs.confirmResizable(parent, form, original == null ? "Add group template" : "Edit group template",
                 new Dimension(570, 445), new Dimension(475, 375)) == JOptionPane.OK_OPTION) {
@@ -218,7 +247,10 @@ final class GroupTemplateEditor {
                     parents ? relation : "", selectedPopulation == null ? "" : selectedPopulation.declarationId(),
                     selectedPopulation == null ? "" : selectedPopulation.name())
                     .withReferenceSubgroups(referenceSubgroups.get())
-                    .withRecordAsCard(RECORD_IS_CARD.equals(selected(description)));
+                    .withRecordAsCard(RECORD_IS_CARD.equals(selected(description)))
+                    .withParentLinksForReview(parents && !relation.isBlank()
+                            ? parentReviews.getOrDefault(new ParentLinkField(clazz.className(), relation), List.of())
+                            : List.of());
             var problems = template.problems(project);
             if (problems.isEmpty() && project.groupTemplates().stream()
                     .noneMatch(other -> !other.id().equals(id) && other.name().equals(template.name()))) {

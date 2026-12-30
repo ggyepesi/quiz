@@ -11,7 +11,6 @@ import domain.config.CitedPassageSave;
 import domain.config.GeneratedProjectModel;
 import domain.config.TextSource;
 import domain.curation.Curatable;
-import domain.curation.CurationStaging;
 import domain.datasource.Datasources;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.SourceRecipe;
@@ -28,8 +27,6 @@ import domain.datasource.wikidata.CollectionCreatorsDiscovery;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.enrichment.LoadedNameMatches;
 import domain.enrichment.CitedMembership;
-import domain.enrichment.EnrichmentDecisionApplier;
-import domain.enrichment.ui.FindDataBatchReviewPanel;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.DynamicViewable;
 import domain.transform.app.ConfiguredGroups;
@@ -818,23 +815,12 @@ public final class PublicationDiscoveryPanel extends JPanel implements AutoClose
                 "Choose the group that the selected passage describes.", null, null, group -> {
             if (result.domain() != domain.get() || !mayWrite.getAsBoolean()) return;
             var target = ConfiguredGroups.membershipTarget(result.domain(), group);
-            var curated = result.domain().capability(Curatable.class);
-            if (target == null || curated == null || curated.curation() == null) return;
+            if (target == null) return;
             var proposals = CitedMembership.propose(result.domain(), target, result.evidence(), result.candidates());
-            FindDataBatchReviewPanel.showExplicitReview(this, "Review cited membership — " + group.getDisplayName(),
-                    "Select the cards the passage supports as members of “" + group.getDisplayName() + "”. "
-                            + "An existing member gains the citation.",
-                    proposals, decision -> {
-                        try {
-                            EnrichmentDecisionApplier.acceptAndSave(result.domain(),
-                                    CurationStaging.forCuration(curated.curation()), decision.accepted());
-                            status.setText("Saved cited membership for “" + group.getDisplayName() + "”.");
-                            linksAccepted.run();
-                            return true;
-                        } catch (Exception ex) {
-                            saveError(ex.getMessage());
-                            return false;
-                        }
+            CitedMembershipReview.open(this, result.domain(), group.getDisplayName(), proposals,
+                    () -> result.domain() == domain.get() && mayWrite.getAsBoolean(), () -> {
+                        status.setText("Saved cited membership for “" + group.getDisplayName() + "”.");
+                        linksAccepted.run();
                     });
         });
     }

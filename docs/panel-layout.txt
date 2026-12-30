@@ -895,6 +895,12 @@ subjects from Person
     button: Add  (disabled)
     button: Remove  (disabled)
 
+== Group template - Parent links for review ==
+  box: Saved links awaiting review
+    list
+  button: Set aside a saved link…  (disabled)
+  button: Use selected link in outline
+
 == Group template - Subgroups from field ==
   label: Parent group
   combo: 5 item(s)

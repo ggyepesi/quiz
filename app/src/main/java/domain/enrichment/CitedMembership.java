@@ -18,11 +18,16 @@ public final class CitedMembership {
 
     public static List<EnrichmentProposal> propose(DomainModel domain, MembershipTarget target,
             EvidenceFragment fragment, List<? extends Viewable> candidates) {
+        return propose(domain, target, fragment, fragment.document().url(), candidates);
+    }
+
+    public static List<EnrichmentProposal> propose(DomainModel domain, MembershipTarget target,
+            EvidenceFragment fragment, String citationUrl, List<? extends Viewable> candidates) {
         var address = target.address();
         var subject = new EnrichmentProposal.Subject(address.type(), address.identifier(),
                 address.identifier(), target.group().getDisplayName());
         var document = fragment.document();
-        var source = new SourceRef(document.kind(), document.sourceId(), document.url(), PROPERTY,
+        var source = new SourceRef(document.kind(), document.sourceId(), citationUrl, PROPERTY,
                 fragment.section(), "selected passage");
         return candidates.stream().distinct().filter(value -> domain.isInstanceOf(value, target.memberClass()))
                 .map(value -> proposal(target, fragment, subject, source, value)).toList();

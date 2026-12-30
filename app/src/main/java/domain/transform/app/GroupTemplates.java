@@ -100,7 +100,7 @@ final class GroupTemplates {
             }
             if (builtMembership != null) builtMembership.reportSkippedDescriptions(template, skippedDescriptions);
 
-            var children = outlineEdges(template, rows);
+            var children = outlineEdges(project, template, rows);
             Map<SourceRow, List<SourceRow>> parents = new LinkedHashMap<>();
             rows.values().forEach(row -> parents.put(row, new ArrayList<>()));
             children.forEach((parent, descendants) -> descendants.forEach(child -> parents.get(child).add(parent)));
@@ -251,17 +251,25 @@ final class GroupTemplates {
 
     private record SourceRow(Viewable record, Viewable description, String label) { }
 
-    private static Map<SourceRow, Set<SourceRow>> outlineEdges(GroupTemplate template, Map<Key, SourceRow> rows) {
+    private static Map<SourceRow, Set<SourceRow>> outlineEdges(GeneratedProjectModel project,
+            GroupTemplate template, Map<Key, SourceRow> rows) {
         boolean fromParents = !template.parentField().isBlank();
         String field = fromParents ? template.parentField() : template.childrenField();
+        Map<InstanceRef, Set<InstanceRef>> pending = new LinkedHashMap<>();
+        template.parentLinksForReview().forEach(link ->
+                pending.computeIfAbsent(link.child(), ignored -> new LinkedHashSet<>()).add(link.parent()));
         Map<SourceRow, Set<SourceRow>> children = new LinkedHashMap<>();
         rows.values().forEach(row -> children.put(row, new LinkedHashSet<>()));
         for (var row : rows.values()) {
+            var pendingParents = pending.isEmpty() ? Set.<InstanceRef>of()
+                    : pending.getOrDefault(InstanceRef.of(project, row.record()), Set.of());
             for (var reference : references(row.record(), field)) {
                 var related = rows.get(Key.of(reference));
                 if (related == null || related == row) continue;
-                if (fromParents) children.get(related).add(row);
-                else children.get(row).add(related);
+                if (!fromParents) children.get(row).add(related);
+                else if (pendingParents.isEmpty() || !pendingParents.contains(InstanceRef.of(project, related.record()))) {
+                    children.get(related).add(row);
+                }
             }
         }
         ConfiguredGroups.removeCyclicChildLinks(rows.values(), children::get);
@@ -371,10 +379,15 @@ final class GroupTemplates {
                         group.decisions.put(decision.site().owner(), decision));
                 savedIds.put(node.id(), group);
             }
-            for (var node : snapshot.nodes()) {
-                var parent = savedIds.get(node.id());
-                node.children().stream().map(savedIds::get).filter(child -> child != null && child != parent)
-                        .forEach(parent.children::add);
+            boolean fromParents = !template.parentField().isBlank();
+            if (fromParents) {
+                outlineSavedParentLinks(project, template, groups.values());
+            } else {
+                for (var node : snapshot.nodes()) {
+                    var parent = savedIds.get(node.id());
+                    node.children().stream().map(savedIds::get).filter(child -> child != null && child != parent)
+                            .forEach(parent.children::add);
+                }
             }
             connect(groups.values());
             indexMembership(groups.values(), instances, membership.computeIfAbsent(template.id(),
@@ -391,15 +404,36 @@ final class GroupTemplates {
                 };
                 rootGroups.add(unmatched);
             }
+            String outlineField = fromParents ? template.outlineField() : snapshot.childrenField();
             var root = ConfiguredGroups.templateRoot(template.id(), template.name(), sourceClass,
-                    member.className(), snapshot.membersField(), snapshot.childrenField(), snapshot.groupingField(),
+                    member.className(), snapshot.membersField(), outlineField, snapshot.groupingField(),
                     rootGroups);
             bindings.add(new ConfiguredGroups.Binding(sourceClass, member.className(),
-                    snapshot.membersField(), snapshot.childrenField(), root));
+                    snapshot.membersField(), outlineField, root));
         }
         addStoredValueGroups(project, instances, memberCards, membership, bindings);
         installMembership(project, instances, membership);
         return List.copyOf(bindings);
+    }
+
+    private static void outlineSavedParentLinks(GeneratedProjectModel project, GroupTemplate template,
+            Collection<Group> groups) {
+        Map<Key, SourceRow> rows = new LinkedHashMap<>();
+        Map<SourceRow, Group> owners = new LinkedHashMap<>();
+        for (var group : groups) {
+            var records = new ArrayList<>(group.otherSources);
+            if (group.record != null) records.add(group.record);
+            for (var record : records) {
+                var row = new SourceRow(record, group.description, group.label);
+                rows.put(Key.of(record), row);
+                owners.put(row, group);
+            }
+        }
+        outlineEdges(project, template, rows).forEach((parent, descendants) -> {
+            var group = owners.get(parent);
+            descendants.stream().map(owners::get).filter(child -> child != group).forEach(group.children::add);
+        });
+        ConfiguredGroups.removeCyclicChildLinks(groups, group -> group.children);
     }
 
     static ConfiguredGroups.MembershipTarget membershipTarget(List<ConfiguredGroups.Binding> bindings,
@@ -733,8 +767,10 @@ final class GroupTemplates {
             return evidence == null ? groupSource == null ? Set.of() : Set.of(GroupSource.FIELD.name())
                     : ConfiguredGroups.EvidenceFields.FIELD_NAMES;
         }
+        @Override public Viewable recordCard() { return recordIsCard() ? record : null; }
         @Override public Viewable groupCardTarget() {
-            return recordIsCard() ? record : unmatchedMembers == null ? this : null;
+            var card = recordCard();
+            return card != null ? card : unmatchedMembers == null ? this : null;
         }
         @Override public List<Viewable> getMembers() {
             if (unmatchedMembers != null) return unmatchedMembers.get();

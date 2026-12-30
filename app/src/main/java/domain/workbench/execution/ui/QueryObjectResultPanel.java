@@ -472,6 +472,21 @@ public class QueryObjectResultPanel
 
     private JComponent multiView(Map<String, List<Viewable>> byType,
                                  Map<String, GroupedSection> peerSections) {
+        Map<String, List<Viewable>> outlineTargets = new LinkedHashMap<>();
+        Set<Viewable> groupCards = Collections.newSetFromMap(new IdentityHashMap<>());
+        configuredGroups.forEach((key, group) -> {
+            var targets = group.outlineTargets();
+            outlineTargets.put(key, List.copyOf(targets.keySet()));
+            targets.forEach((target, node) -> {
+                if (node.recordCard() == target) groupCards.add(target);
+            });
+        });
+        if (!groupCards.isEmpty()) {
+            byType.replaceAll((type, values) -> peerSections.containsKey(type) ? values
+                    : values.stream().filter(value -> !type.equals(value.typeName()) || !groupCards.contains(value))
+                            .toList());
+            byType.values().removeIf(List::isEmpty);
+        }
         Set<String> sections = new LinkedHashSet<>(byType.keySet());
         sections.addAll(configuredGroups.keySet());
         Set<String> shownClasses = visibleClassesFor(sections);
@@ -524,7 +539,7 @@ public class QueryObjectResultPanel
         configuredGroups.forEach((key, group) -> multi.addWideSection(key,
                 group.groupClass().isBlank() ? group.memberClass() + " groups"
                         : group.root().getDisplayName(),
-                () -> groupView(group, multi.context()), group.independentTargets()));
+                () -> groupView(group, multi.context()), outlineTargets.get(key)));
         multi.build(1);
         activeContext = multi.context();
         return multi;
