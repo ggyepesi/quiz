@@ -17,6 +17,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WorkflowLogWindowLiveUpdateTest {
 
+    /** The label cache is shared by the whole test run; seeded labels must not reach later tests. */
+    @org.junit.jupiter.api.AfterEach void forgetSeededLabels() {
+        wikidata.ui.WikidataLabelsForTests.reset();
+    }
+
     @Test void loggedSparqlKeepsItsTextWhileIdsBecomeLinks() {
         wikidata.ui.WikidataLabels.seed(java.util.Map.of("P31", "instance of", "Q5", "human"));
         var node = new LogNode(LogKind.QUERY, "Find painters");

@@ -11,6 +11,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WikidataLinksTest {
 
+    /** The label cache is shared by the whole test run; seeded labels must not reach later tests. */
+    @org.junit.jupiter.api.AfterEach void forgetSeededLabels() {
+        wikidata.ui.WikidataLabelsForTests.reset();
+    }
+
     @Test void linksBareIdsInText() {
         String h = WikidataLinks.html("nominee Q103916 via P1411 today");
         assertTrue(h.contains("<a href=\"https://www.wikidata.org/wiki/Q103916\">Q103916</a>"), h);
