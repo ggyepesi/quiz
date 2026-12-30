@@ -155,7 +155,7 @@ test('Play groups saved quizzes by domain and type, and deletes only the confirm
 test('Configure checks and saves named quizzes and Play runs both formats by domain', async ({ page }) => {
   const saved = [];
   const formats = [
-    { mode: 'ABCD', label: 'ABCD', defaultSize: 10, min: 1, max: 50 },
+    { mode: 'ABCD', label: 'ABCD', defaultSize: 10, min: 1 },
     { mode: 'PAIRS', label: 'Pairing', defaultSize: 12, min: 2, max: 40 }
   ];
   const fields = [
@@ -299,7 +299,7 @@ test('Configure follows the browsing selection and saves List and Categorize', a
   const formats = [
     ['ABCD', 'ABCD'], ['LIST', 'List'], ['PAIRS', 'Pairing'], ['CATEGORIZE', 'Categorize'],
     ['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'Connected? (Yes/No)']
-  ].map(([mode, label]) => ({ mode, label, defaultSize: 10, min: 1, max: 50 }));
+  ].map(([mode, label]) => ({ mode, label, defaultSize: 10, min: 1, ...(mode === 'ABCD' ? {} : { max: 50 }) }));
   const group = 'All Character/Kind';
   const fields = [
     { name: 'story', label: 'Story', expandable: true, kind: 'ref' },
@@ -633,7 +633,7 @@ for (const [mode, label, moveMode = 'FREE'] of [
   });
 }
 
-test('editing a saved quiz tries the draft, handles clue errors and returns to it', async ({ page }) => {
+test('editing and trying an ABCD quiz above 50 preserves the draft and handles clue errors', async ({ page }) => {
   const original = {
     name: 'Element symbols', description: 'First description', className: 'Element',
     mode: 'ABCD', size: 2, group: '', queryFields: ['symbol'], answerFields: ['name']
@@ -654,7 +654,7 @@ test('editing a saved quiz tries the draft, handles clue errors and returns to i
       case '/api/quiz-setup':
         return route.fulfill({ json: {
           domains: [{ name: 'Periodic Table', types: ['Periodic Table:Element'] }],
-          formats: [{ mode: 'ABCD', label: 'ABCD', defaultSize: 10, min: 1, max: 50 }]
+          formats: [{ mode: 'ABCD', label: 'ABCD', defaultSize: 10, min: 1 }]
         } });
       case '/api/fields':
         return route.fulfill({ json: [
@@ -668,7 +668,7 @@ test('editing a saved quiz tries the draft, handles clue errors and returns to i
       case '/api/quiz-setup/try': {
         expect(route.request().postDataJSON()).toEqual({
           domain: 'Periodic Table',
-          quiz: { ...original, name: 'Identify elements', description: 'Draft description' }
+          quiz: { ...original, name: 'Identify elements', description: 'Draft description', size: 75 }
         });
         expect(route.request().headers().authorization).toBeUndefined();
         if (++trialRequests === 1) {
@@ -699,7 +699,10 @@ test('editing a saved quiz tries the draft, handles clue errors and returns to i
   const description = page.getByLabel('Description', { exact: true });
   await picker.selectOption(original.name);
   await expect(description).toHaveValue(original.description);
-  await expect(page.getByLabel('Questions', { exact: true })).toHaveValue('2');
+  const questions = page.getByLabel('Questions', { exact: true });
+  await expect(questions).toHaveValue('2');
+  await expect(questions).not.toHaveAttribute('max', /.+/);
+  await questions.fill('75');
   await name.fill('Identify elements');
   await description.fill('Draft description');
   await page.getByRole('button', { name: 'Try quiz', exact: true }).click();
@@ -740,6 +743,7 @@ test('editing a saved quiz tries the draft, handles clue errors and returns to i
   await page.reload();
   await picker.selectOption('Identify elements');
   await expect(description).toHaveValue('Draft description');
+  await expect(questions).toHaveValue('75');
 });
 
 test('Configure saves and reopens Top N independently of question and work-image counts', async ({ page }) => {

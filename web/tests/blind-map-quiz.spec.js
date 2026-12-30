@@ -26,7 +26,7 @@ for (const mode of ['ABCD', 'LIST']) test(`Configure saves map appearance and ${
   await page.setViewportSize({ width: 390, height: 844 });
   const type = 'Countries:Country';
   const domains = [{ name: 'Countries', types: [type] }];
-  const formats = [{ mode, label: mode, defaultSize: 10, min: 1, max: 50 }];
+  const formats = [{ mode, label: mode, defaultSize: 10, min: 1, ...(mode === 'LIST' ? { max: 50 } : {}) }];
   let saved;
   let attempts = 0;
   let layerAttempts = 0;

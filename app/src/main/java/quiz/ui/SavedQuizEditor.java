@@ -162,7 +162,7 @@ public final class SavedQuizEditor extends JPanel {
         private final JComboBox<String> type = new JComboBox<>();
         private final JComboBox<Format> format = new JComboBox<>(SavedQuizzes.formats().toArray(Format[]::new));
         private final JComboBox<Scope> group = new JComboBox<>();
-        private final JSpinner size = new JSpinner(new SpinnerNumberModel(10, 1, 50, 1));
+        private final JSpinner size = new JSpinner();
         private final JComboBox<RankingField> rankingField = new JComboBox<>();
         private final JTextField topN = new JTextField(5);
         private final JPanel ranking = new JPanel(new GridLayout(0, 2, 8, 4));
@@ -216,17 +216,17 @@ public final class SavedQuizEditor extends JPanel {
                 description.setText(original.description());
                 if (!quizzes.classes(domainName).contains(original.className())) type.addItem(original.className());
                 type.setSelectedItem(original.className());
-                size.setValue(original.size());
                 SavedQuizzes.formats().stream().filter(item -> item.mode() == original.mode())
                         .findFirst().ifPresent(format::setSelectedItem);
                 hideQueryLinks.setSelected(original.hideQueryLinks());
                 hideAnswerLinks.setSelected(original.hideAnswerLinks());
                 moves.setSelectedItem(original.connectionMoveMode());
             }
+            resetQuestionCount((Format) format.getSelectedItem());
+            if (original != null) size.setValue(original.size());
             type.addActionListener(event -> buildFields(null));
             format.addActionListener(event -> {
-                var selected = (Format) format.getSelectedItem();
-                if (selected != null) size.setValue(selected.defaultSize());
+                resetQuestionCount((Format) format.getSelectedItem());
                 showMode();
             });
             maps.addActionListener(event -> {
@@ -235,6 +235,11 @@ public final class SavedQuizEditor extends JPanel {
             rankingField.addActionListener(event -> topN.setEnabled(rankingField.getSelectedIndex() > 0));
             topN.setToolTipText("Rank cards in the selected group from highest to lowest before checking clues.");
             buildFields(original);
+        }
+
+        private void resetQuestionCount(Format selected) {
+            if (selected == null) return;
+            size.setModel(new SpinnerNumberModel((Number) selected.defaultSize(), selected.min(), selected.max(), 1));
         }
 
         private void buildFields(Definition loaded) {

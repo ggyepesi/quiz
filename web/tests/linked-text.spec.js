@@ -48,7 +48,7 @@ test('quiz and pairing treat linked text as an ordinary textual answer field', a
     const url = new URL(route.request().url());
     if (url.pathname === '/api/quiz-setup') {
       await route.fulfill({ json: { domains: contract.domains, formats: [
-        { mode: 'ABCD', label: 'Multiple choice', defaultSize: 10, min: 1, max: 50 },
+        { mode: 'ABCD', label: 'Multiple choice', defaultSize: 10, min: 1 },
         { mode: 'PAIRS', label: 'Pairing', defaultSize: 12, min: 2, max: 40 }
       ] } });
     } else if (url.pathname === '/api/fields') {

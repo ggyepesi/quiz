@@ -46,6 +46,8 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JRadioButton;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerNumberModel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -133,6 +135,45 @@ class QuizFactoryConfiguredDomainTest {
         assertEquals(original.size(), reopened.size());
         assertEquals(original.queryFields(), reopened.queryFields());
         assertEquals(original.answerFields(), reopened.answerFields());
+    }
+
+    @Test void quizAppReopensAndEditsAnAbcdQuizWithMoreThanFiftyQuestions(@TempDir Path directory)
+            throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var domain = new ReflectionDomain(List.of(
+                new Person("Ari", "Architect"), new Person("Bela", "Baker"),
+                new Person("Casey", "Carpenter"), new Person("Dee", "Designer")));
+        var quizzes = SavedQuizzes.forDomain(storage, "People", domain);
+        var original = new SavedQuizzes.Definition("Occupations", "", "Person", QuizMode.ABCD, "",
+                List.of("occupation"), List.of("@view:display"), 60, List.of(), List.of(), null,
+                false, false, null, null, Map.of(), null);
+        assertEquals(4, quizzes.save(new SavedQuizzes.SaveRequest("People", original, null)).count());
+
+        var completed = new CountDownLatch(1);
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = QuizFactory.savedQuizEditor(storage, "People", domain);
+            var format = labelledControl(panel, "Quiz type", JComboBox.class);
+            var list = SavedQuizzes.formats().stream().filter(item -> item.mode() == QuizMode.LIST)
+                    .findFirst().orElseThrow();
+            format.setSelectedItem(list);
+            assertEquals(list.max(), ((SpinnerNumberModel) labelledControl(panel, "Questions", JSpinner.class)
+                    .getModel()).getMaximum());
+
+            var picker = labelledControl(panel, "Saved quiz", JComboBox.class);
+            picker.setSelectedIndex(1);
+            var questions = labelledControl(panel, "Questions", JSpinner.class);
+            assertEquals(60, questions.getValue());
+            assertNull(((SpinnerNumberModel) questions.getModel()).getMaximum());
+            ((JSpinner.DefaultEditor) questions.getEditor()).getTextField().setText("75");
+            var save = descendants(panel, JButton.class).filter(button -> "Save quiz".equals(button.getText()))
+                    .findFirst().orElseThrow();
+            save.addPropertyChangeListener("enabled", event -> {
+                if (Boolean.TRUE.equals(event.getNewValue())) completed.countDown();
+            });
+            save.doClick();
+        });
+        assertTrue(completed.await(10, TimeUnit.SECONDS));
+        assertEquals(75, quizzes.definitions("People").getFirst().size());
     }
 
     private static <T> T labelledControl(Container panel, String label, Class<T> control) {

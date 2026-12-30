@@ -619,6 +619,39 @@ class SavedQuizzesTest {
         }
     }
 
+    @Test void aLongAbcdQuizUsesTheRequestedCountUpToTheNumberOfPlayableQuestions() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var server = start(storage, false, 56);
+        try (var client = HttpClient.newHttpClient()) {
+            var formats = json(get(client, server, "/api/quiz-setup")).path("formats");
+            var abcd = values(formats).filter(format -> "ABCD".equals(format.path("mode").asText()))
+                    .findFirst().orElseThrow();
+            assertFalse(abcd.hasNonNull("max"));
+
+            var request = (ObjectNode) ViewableJson.mapper().readTree(quiz("Greece", "ABCD", "sharedPrompt", "answer", ""));
+            var definition = (ObjectNode) request.get("quiz");
+            definition.put("size", 54);
+            var trial = post(client, server, TRY, request.toString(), false);
+            assertEquals(200, trial.statusCode(), trial.body());
+            assertEquals(54, json(trial).path("game").path("questions").size());
+
+            definition.put("size", 80);
+            var saved = post(client, server, request.toString(), true);
+            assertEquals(201, saved.statusCode(), saved.body());
+            assertEquals(80, json(saved).path("quiz").path("size").asInt());
+            assertEquals(55, json(saved).path("count").asInt(), "Two cards share one prompt");
+            assertEquals(55, json(get(client, server, play("Greece"))).path("questions").size());
+
+            definition.put("mode", "LIST");
+            assertEquals(400, post(client, server, TRY, request.toString(), false).statusCode());
+            definition.put("mode", "ABCD");
+            definition.put("size", 0);
+            assertEquals(400, post(client, server, TRY, request.toString(), false).statusCode());
+        } finally {
+            server.stop();
+        }
+    }
+
     @Test void anUnsavedTrialUsesTheDraftAndAnEditReplacesOnlyTheOriginalQuiz() throws Exception {
         var storage = DomainStorage.in(directory.toFile());
         var server = start(storage, true);
@@ -1004,9 +1037,14 @@ class SavedQuizzesTest {
     }
 
     private static ViewableHttpServer start(DomainStorage storage, boolean withGreekGroup) throws Exception {
+        return start(storage, withGreekGroup, 4);
+    }
+
+    private static ViewableHttpServer start(DomainStorage storage, boolean withGreekGroup, int greekCards)
+            throws IOException {
         var store = new ViewableStore();
-        register(store, "Greece", withGreekGroup);
-        register(store, "Norse", false);
+        register(store, "Greece", withGreekGroup, greekCards);
+        register(store, "Norse", false, 4);
         var server = new ViewableHttpServer(store).savedQuizzes(storage,
                 Map.of("Greece", List.of("Character"), "Norse", List.of("Character")),
                 new BasicAuthenticator("quiz test") {
@@ -1018,9 +1056,9 @@ class SavedQuizzesTest {
         return server;
     }
 
-    private static void register(ViewableStore store, String domain, boolean withGroup) {
-        var members = List.of(new Character(domain, 1), new Character(domain, 2),
-                new Character(domain, 3), new Character(domain, 4));
+    private static void register(ViewableStore store, String domain, boolean withGroup, int count) {
+        var members = java.util.stream.IntStream.rangeClosed(1, count).mapToObj(index -> new Character(domain, index))
+                .toList();
         members.get(0).father = members.get(1);
         members.get(2).mother = members.get(1);
         members.get(0).related = List.of(members.get(1), members.get(0));

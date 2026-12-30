@@ -75,9 +75,9 @@ public final class SavedQuizzes {
     public record Saved(Definition quiz, int count) { }
     record Trial(QuizGame game, String connectionRun) { }
     record DomainQuizzes(String domain, List<Definition> quizzes) { }
-    public record Format(QuizMode mode, String label, int defaultSize, int min, int max) {
+    public record Format(QuizMode mode, String label, int defaultSize, int min, Integer max) {
         static final List<Format> AVAILABLE = List.of(
-                new Format(QuizMode.ABCD, "ABCD", 10, 1, 50),
+                new Format(QuizMode.ABCD, "ABCD", 10, 1, null),
                 new Format(QuizMode.LIST, "List", 10, 1, 50),
                 new Format(QuizMode.PAIRS, "Pairing", 12, 2, 40),
                 new Format(QuizMode.CATEGORIZE, "Categorize", 10, 1, 50),
@@ -295,8 +295,10 @@ public final class SavedQuizzes {
         }
         var format = Format.AVAILABLE.stream().filter(candidate -> candidate.mode() == quiz.mode())
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("Choose a quiz type."));
-        if (quiz.size() < format.min() || quiz.size() > format.max()) {
-            throw new IllegalArgumentException("Choose between " + format.min() + " and " + format.max() + " items.");
+        Integer maximum = format.max();
+        if (quiz.size() < format.min() || maximum != null && quiz.size() > maximum) {
+            throw new IllegalArgumentException(maximum == null ? "Enter a positive number of questions."
+                    : "Choose between " + format.min() + " and " + maximum + " items.");
         }
 
         boolean usesConnections = quiz.mode().usesConnectionFields();
