@@ -96,12 +96,31 @@
       formats = setup.formats;
       connectionMoveModes = setup.sixDegreesMoveModes ?? [];
       if (formats.length) selectMode(formats[0].mode);
-      await Promise.all([selectClass(preferredClass(domains)), loadCatalogue()]);
+      const requested = new URL(window.location.href).searchParams;
+      if (requested.has('quiz')) {
+        await loadCatalogue();
+        await openSavedQuiz(requested.get('domain'), requested.get('quiz'));
+      } else {
+        await Promise.all([selectClass(preferredClass(domains)), loadCatalogue()]);
+      }
     } catch (failure) {
       showError(failure, loadSetup);
     } finally {
       loading = false;
     }
+  }
+
+  /** Open a saved quiz chosen elsewhere (Modify in Play) exactly as the Saved quiz menu does. */
+  async function openSavedQuiz(quizDomain, title) {
+    const quiz = catalogue.find((entry) => entry.domain === quizDomain)?.quizzes.find((entry) => entry.name === title);
+    const address = quiz && `${quizDomain}:${quiz.className}`;
+    if (!quiz || domainOf(address) !== quizDomain) {
+      await selectClass(preferredClass(domains));
+      showError({ message: `The saved quiz “${title}” is not available in ${quizDomain}.`, status: 404 });
+      return;
+    }
+    type = address;
+    await selectSavedQuiz(title);
   }
 
   async function loadCatalogue() {

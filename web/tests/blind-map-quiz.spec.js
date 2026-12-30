@@ -87,7 +87,7 @@ for (const mode of ['ABCD', 'LIST']) test(`Configure saves map appearance and ${
   await expect(page.getByRole('status')).toContainText('Saved “Countries on a map”');
   expect(attempts).toBe(0);
   await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
-  await page.getByRole('button', { name: 'Countries on a map Country', exact: true }).click();
+  await page.getByRole('button', { name: 'Play Countries on a map', exact: true }).click();
   await expect(page.getByText('Couldn’t load the map clue.')).toBeVisible();
   await page.getByRole('button', { name: 'Retry map' }).click();
   await expect(page.getByText('Couldn’t load the map clue.')).toBeVisible();
@@ -142,7 +142,7 @@ test('a 50-question List loads only the active clue and fetches terrain once', a
 
   await page.goto('/play');
   expect(requests).toEqual([]);
-  await page.getByRole('button', { name: 'World maps Country', exact: true }).click();
+  await page.getByRole('button', { name: 'Play World maps', exact: true }).click();
   try {
     await expect(page.getByText('Question 1 of 50')).toBeVisible();
     await expect(page.getByText('Loading map clue…')).toBeVisible();

@@ -20,7 +20,7 @@ test('a viewBox-only flag has a contrasting background in a quiz and when zoomed
   }] } }));
 
   await page.goto('/play');
-  await page.getByRole('button', { name: 'Flags Country' }).click();
+  await page.getByRole('button', { name: 'Play Flags', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText('Could not open Flags.');
   await expect(page.getByRole('button', { name: 'Choose another quiz' })).toBeVisible();
   await page.getByRole('button', { name: 'Retry' }).click();
@@ -56,7 +56,7 @@ test('a quiz image carousel can move past a failed download', async ({ page }) =
   }] } }));
 
   await page.goto('/play');
-  await page.getByRole('button', { name: 'Flags Country' }).click();
+  await page.getByRole('button', { name: 'Play Flags', exact: true }).click();
   await expect(page.getByText('Which one is this?', { exact: true })).toBeVisible();
   const status = page.getByText('Couldn’t load image', { exact: true });
   await expect(status).toBeVisible();
@@ -104,9 +104,9 @@ test('Play groups saved quizzes by domain and type, and deletes only the confirm
   const other = page.getByRole('region', { name: 'Other Countries', exact: true });
   const abcd = countries.getByRole('region', { name: 'ABCD' });
   const remove = abcd.getByRole('button', { name: 'Delete Flags & places' });
-  await expect(abcd.getByRole('button', { name: 'Flags & places Country' })).toBeVisible();
-  await expect(countries.getByRole('region', { name: 'List' }).getByRole('button', { name: 'Languages Country' })).toBeVisible();
-  await expect(other.getByRole('region', { name: 'ABCD' }).getByRole('button', { name: 'Flags & places Country' })).toBeVisible();
+  await expect(abcd.getByRole('button', { name: 'Play Flags & places', exact: true })).toBeVisible();
+  await expect(countries.getByRole('region', { name: 'List' }).getByRole('button', { name: 'Play Languages', exact: true })).toBeVisible();
+  await expect(other.getByRole('region', { name: 'ABCD' }).getByRole('button', { name: 'Play Flags & places', exact: true })).toBeVisible();
 
   await remove.click();
   const dialog = page.getByRole('dialog', { name: 'Delete “Flags & places”?' });
@@ -126,9 +126,9 @@ test('Play groups saved quizzes by domain and type, and deletes only the confirm
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('status')).toHaveText('Deleted “Flags & places” from Countries.');
   await expect(abcd).toHaveCount(0);
-  await expect(other.getByRole('button', { name: 'Flags & places Country' })).toBeVisible();
+  await expect(other.getByRole('button', { name: 'Play Flags & places', exact: true })).toBeVisible();
   await page.reload();
-  await expect(countries.getByRole('button', { name: 'Languages Country' })).toBeVisible();
+  await expect(countries.getByRole('button', { name: 'Play Languages', exact: true })).toBeVisible();
   await expect(abcd).toHaveCount(0);
 });
 
@@ -238,7 +238,7 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
   await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
   await expect(page.getByRole('heading', { name: 'Periodic Table' })).toBeVisible();
   await expect(page.getByLabel('Quiz type')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Element names Element', exact: true }).click();
+  await page.getByRole('button', { name: 'Play Element names', exact: true }).click();
   await expect(page.getByText('4.0026')).toHaveCount(0);
   await page.getByRole('button', { name: 'Hint', exact: true }).click();
   await expect(page.getByText('4.0026')).toBeVisible();
@@ -254,7 +254,7 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
   await expect(page.getByText('Question 1 of 1 · Score 0')).toBeVisible();
   await page.getByRole('button', { name: 'See results' }).click();
   await page.getByRole('button', { name: 'Quit quiz' }).click();
-  await page.getByRole('button', { name: 'Pair elements Element', exact: true }).click();
+  await page.getByRole('button', { name: 'Play Pair elements', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Hint', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'He', exact: true }).click();
   await page.getByRole('button', { name: 'Hint', exact: true }).click();
@@ -366,7 +366,7 @@ test('Configure follows the browsing selection and saves List and Categorize', a
   await expect(page.getByRole('status')).toContainText('Saved “Categorize characters”');
 
   await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
-  await page.getByRole('button', { name: 'Characters in a list Character', exact: true }).click();
+  await page.getByRole('button', { name: 'Play Characters in a list', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search answers' });
   await search.fill('Athena');
   await expect(page.getByRole('button', { name: 'Odysseus', exact: true })).toHaveCount(0);
@@ -375,7 +375,7 @@ test('Configure follows the browsing selection and saves List and Categorize', a
   await page.getByRole('button', { name: 'Show answer' }).click();
   await expect(page.getByRole('button', { name: /Odysseus.*Answer/ })).toHaveClass(/correct/);
   await page.getByRole('button', { name: 'Quit quiz' }).click();
-  await page.getByRole('button', { name: 'Categorize characters Character', exact: true }).click();
+  await page.getByRole('button', { name: 'Play Categorize characters', exact: true }).click();
   await expect(page.getByText('Which category?')).toBeVisible();
   await page.getByRole('button', { name: 'Mortals', exact: true }).click();
   await expect(page.getByText('Question 1 of 1 · Score 1')).toBeVisible();
@@ -511,7 +511,7 @@ for (const [mode, label, moveMode = 'FREE'] of [
     await page.getByRole('checkbox', { name: 'Hint field Character type' }).check();
     await page.getByRole('button', { name: 'Check and save quiz' }).click();
     await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
-    const savedQuiz = page.getByRole('button', { name: 'Family connections Character', exact: true });
+    const savedQuiz = page.getByRole('button', { name: 'Play Family connections', exact: true });
     await savedQuiz.click();
     const rules = page.getByRole('region', { name: 'Connection fields' });
     await expect(rules.locator('dt')).toHaveText(['father', 'mother', sharedLabel]);
@@ -791,6 +791,20 @@ test('Configure saves and reopens Top N independently of question and work-image
   await expect(rankingField).toHaveValue('sitelinkCount');
   await expect(topN).toHaveValue('100');
   await expect(page.getByLabel('Questions', { exact: true })).toHaveValue('5');
+
+  // Modify in Play opens the same saved quiz in Configure, as the Saved quiz menu does.
+  await page.goto('/play');
+  await page.getByRole('button', { name: `Modify ${saved.name}`, exact: true }).click();
+  await expect(page).toHaveURL(/\/configure\?domain=Painting&quiz=Identify\+the\+painter$/);
+  await expect(picker).toHaveValue(saved.name);
+  await expect(page.getByLabel('Quiz name')).toHaveValue(saved.name);
+  await expect(works).toBeChecked();
+  await expect(rankingField).toHaveValue('sitelinkCount');
+  await expect(topN).toHaveValue('100');
+
+  await page.goto('/configure?domain=Painting&quiz=Gone');
+  await expect(page.getByText('The saved quiz “Gone” is not available in Painting.')).toBeVisible();
+  await expect(picker).toHaveValue('');
 });
 
 test('skipping a failed pairing clue removes only one matching answer', async ({ page }) => {
@@ -811,7 +825,7 @@ test('skipping a failed pairing clue removes only one matching answer', async ({
   });
 
   await page.goto('/play');
-  await page.getByRole('button', { name: 'Match symbols Element' }).click();
+  await page.getByRole('button', { name: 'Play Match symbols', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Couldn’t load the prompt image');
   await page.getByRole('button', { name: 'Skip pair' }).click();
   const gas = page.getByRole('button', { name: 'Gas', exact: true });

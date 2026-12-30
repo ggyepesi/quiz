@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import { goto } from '$app/navigation';
   import { basicCred, deleteSavedQuiz, getFields, getQuizSetup, getSavedQuizzes, nextSavedQuizNode, playSavedQuiz } from '$lib/api.js';
   import { alphabeticalDomains } from '$lib/domainClassSelection.js';
   import QuizPlayer from '$lib/quiz/QuizPlayer.svelte';
@@ -72,6 +73,10 @@
     return start(current.domain, current.quiz);
   }
 
+  function modify(domain, quiz) {
+    return goto(`/configure?${new URLSearchParams({ domain, quiz: quiz.name })}`);
+  }
+
   function confirmDelete(domain, quiz) {
     deletion = { domain, quiz };
     deleteError = '';
@@ -132,12 +137,16 @@
             <ul>
               {#each format.quizzes as quiz (quiz.name)}
                 <li>
-                  <button class="play" onclick={() => start(entry.domain, quiz)}>
+                  <div class="details">
                     <strong>{quiz.name}</strong>
                     <span>{quiz.className}</span>
                     {#if quiz.description}<span class="description">{quiz.description}</span>{/if}
-                  </button>
-                  <button class="delete" aria-label={`Delete ${quiz.name}`} onclick={() => confirmDelete(entry.domain, quiz)}>Delete</button>
+                  </div>
+                  <div class="actions">
+                    <button class="action" aria-label={`Play ${quiz.name}`} onclick={() => start(entry.domain, quiz)}>Play</button>
+                    <button class="action" aria-label={`Modify ${quiz.name}`} onclick={() => modify(entry.domain, quiz)}>Modify</button>
+                    <button class="action delete" aria-label={`Delete ${quiz.name}`} onclick={() => confirmDelete(entry.domain, quiz)}>Delete</button>
+                  </div>
                 </li>
               {/each}
             </ul>
@@ -174,11 +183,13 @@
   section { width: 100%; min-width: 0; }
   .format { padding-inline-start: 12px; border-inline-start: 1px solid var(--line-strong); }
   ul { padding: 0; margin: 0; list-style: none; display: grid; gap: 6px; }
-  li { display: flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); }
-  .play { flex: 1; min-width: 0; text-align: left; padding: 10px 12px; display: grid; gap: 2px; overflow-wrap: anywhere; }
-  .play:hover { color: var(--accent); }
-  .delete { color: #b00020; padding: 8px 10px; }
-  .delete:hover { text-decoration: underline; }
+  li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); }
+  .details { flex: 1; min-width: 12rem; display: grid; gap: 2px; overflow-wrap: anywhere; }
+  .actions { display: flex; gap: 6px; }
+  .action { padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+  .action:hover { color: var(--accent); }
+  .delete { color: #b00020; }
+  .delete:hover { color: #b00020; text-decoration: underline; }
   li span { color: var(--muted); }
   .description { white-space: pre-wrap; }
   dialog { width: min(100% - 32px, 460px); padding: 20px; color: var(--fg); border: 1px solid var(--line-strong); border-radius: var(--radius); }
