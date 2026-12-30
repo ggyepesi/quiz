@@ -18,6 +18,7 @@ import domain.transform.ui.TransformController;
 import wikidata.WikidataIds;
 import domain.runtime.WikidataDynamicObject;
 import domain.datasource.wikipedia.discovery.ui.WikipediaDiscoveryPanel;
+import process.swing.Dialogs;
 
 import javax.swing.*;
 import java.awt.*;
@@ -240,7 +241,11 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
                 JPanel scope = new JPanel(new BorderLayout());
                 scope.add(north, BorderLayout.NORTH);
                 scope.add(selection.tabs(), BorderLayout.CENTER);
-                navigator.addSource("discovery-scope", "Datasource instance selection", scope);
+                JPanel home = new JPanel(new BorderLayout());
+                home.add(scope, BorderLayout.CENTER);
+                navigator.addSource("discovery-scope", "Datasource instance selection", home);
+                wikipediaMembership.offerSelection(() -> chooseInstances(wikipediaMembership, scope, home,
+                        WikipediaMembershipDiscoveryPanel.TITLE));
                 return;
             }
             JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
@@ -252,6 +257,30 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
             add(split, BorderLayout.CENTER);
         } else {
             add(navigator, BorderLayout.CENTER);
+        }
+    }
+
+    /** Open the same selection control from an action and return it to its original place. */
+    private static void chooseInstances(Component owner, JPanel scope, JPanel home, String returnTo) {
+        var dialog = Dialogs.reviewDialog(owner, "Select instances");
+        var back = new JButton("Back to " + returnTo);
+        back.addActionListener(event -> dialog.dispose());
+        var buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
+        buttons.add(back);
+        var contents = new JPanel(new BorderLayout(6, 6));
+        contents.add(scope, BorderLayout.CENTER);
+        contents.add(buttons, BorderLayout.SOUTH);
+        dialog.setContentPane(contents);
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        dialog.setSize(850, 580);
+        dialog.setLocationRelativeTo(owner);
+        try {
+            dialog.setVisible(true);
+        } finally {
+            home.add(scope, BorderLayout.CENTER);
+            home.revalidate();
+            home.repaint();
+            dialog.dispose();
         }
     }
 

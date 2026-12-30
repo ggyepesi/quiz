@@ -1,5 +1,9 @@
 package domain.workbench.execution.ui;
 
+import objectview.field.FieldKind;
+import objectview.field.FieldRef;
+import objectview.field.FieldSchema;
+import objectview.field.FieldSet;
 import objectview.render.CardListView;
 import objectview.render.RenderContext;
 import objectview.search.SearchPanel;
@@ -12,6 +16,7 @@ import work.LogStatus;
 import work.LogText;
 import work.WorkflowRecorder;
 import process.SavedRunArtifact;
+import wikidata.ui.WikidataLinks;
 
 import javax.swing.*;
 import java.awt.*;
@@ -26,6 +31,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class WorkflowLogWindow implements LogListener {
+
+    private static final List<FieldRef> LOG_FIELDS = FieldSet.of(new LogNode()).fields().stream()
+            .map(field -> field.kind() == FieldKind.TEXT && !field.link() && !field.role().renderedInHeader()
+                    ? FieldRef.withValueText(field, (owner, value) -> value instanceof String text
+                            ? WikidataLinks.linksOnly(text) : null)
+                    : field).toList();
+    static final FieldSchema LOG_TEXT = () -> LOG_FIELDS;
 
     private final List<LogNode> workflows =
             new ArrayList<>();
@@ -201,6 +213,7 @@ public class WorkflowLogWindow implements LogListener {
         // build so they pick it up; shared, so streamed new entries collapse too.
         RenderContext ctx = new RenderContext();
         applyLogDisclosure(ctx);
+        ctx.setFieldSchemaResolver(value -> value instanceof LogNode ? LOG_TEXT : null);
         v.setRenderContext(ctx);
 
         for (LogNode workflow : workflows) {

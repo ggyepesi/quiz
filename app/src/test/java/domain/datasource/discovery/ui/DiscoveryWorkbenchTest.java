@@ -6,11 +6,14 @@ import domain.datasource.evidence.SourceDocument;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Settings;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Suggestion;
+import domain.transform.DynamicViewable;
 import domain.transform.app.DomainSaver;
 import domain.transform.discovery.WikidataStatementDiscoveryQuery;
 import domain.transform.ui.TransformController;
 import domain.workbench.execution.ui.SwingQuerySession;
 import objectview.Viewable;
+import objectview.field.LinkedTextSequence;
+import objectview.render.GroupTreeView;
 import org.junit.jupiter.api.Test;
 import domain.runtime.WikidataDynamicObject;
 import wikidata.WikidataSparqlClient;
@@ -320,13 +323,20 @@ class DiscoveryWorkbenchTest {
                         "https://en.wikipedia.org/wiki/Maat", "23", null, "2026-12-29T00:00:00Z");
                 var evidence = EvidenceFragment.excerpt(document, "Introduction", "Maat was one of the deities.");
                 var suggestion = new Suggestion(WikipediaMembershipSuggestion.Provider.CLAUDE, "test-model", new Settings(List.of("one of"), "Q11"),
-                        "Example group type", List.of(evidence));
+                        "Example group type", List.of(evidence),
+                        List.of("Citation 1 points to a different type, human (Q5)."));
                 invoke(panel, "showSuggestion", new Class<?>[] {Suggestion.class, String.class, List.class},
                         suggestion, "EgyptianDeity", List.of(sample));
 
                 var tree = workbench.navigator().tree();
                 var action = child(child(root(tree), "Wikipedia"), "Discover groups from Wikipedia");
                 assertEquals(List.of("(1) Suggested configuration"), children(tree, action));
+                select(tree, child(action, "(1) Suggested configuration"));
+                var outline = field(workbench.navigator(), "outline", GroupTreeView.class);
+                var resultCard = (DynamicViewable) outline.selectedGroup().getMembers().iterator().next();
+                var dropped = (List<?>) resultCard.get("Dropped during validation");
+                assertEquals(List.of("https://www.wikidata.org/wiki/Q5"),
+                        ((LinkedTextSequence) dropped.getFirst()).urls());
                 assertEquals("member of", phrases.getText());
                 assertEquals("Q10", type.getText());
                 assertTrue(field(panel, "previewSuggestion", JButton.class).isEnabled());
@@ -357,9 +367,20 @@ class DiscoveryWorkbenchTest {
                 var suggest = field(panel, "suggest", JButton.class);
                 assertTrue(selection.populate("EgyptianDeity"));
                 assertFalse(suggest.isEnabled());
+                var resultArea = field(panel, "resultArea", javax.swing.JPanel.class);
+                var empty = (javax.swing.JPanel) resultArea.getComponent(0);
+                assertTrue(empty.isVisible());
+                assertEquals("Discovery results", ((javax.swing.border.TitledBorder) empty.getBorder()).getTitle());
                 assertTrue(suggest.getToolTipText().contains("1–5"));
                 assertEquals(0, selection.seed(cards.subList(0, 1), "Selected one card"));
                 assertTrue(suggest.isEnabled());
+                assertTrue(field(panel, "selectedCardsNotice", javax.swing.JTextArea.class).getText().contains("Example 1"));
+                var openChoice = new java.util.concurrent.atomic.AtomicBoolean();
+                panel.offerSelection(() -> openChoice.set(true));
+                var choose = field(panel, "selectInstances", JButton.class);
+                assertEquals("Select instances", choose.getText());
+                choose.doClick(0);
+                assertTrue(openChoice.get());
                 assertEquals(0, selection.seed(cards.subList(0, 5), "Selected five cards"));
                 assertTrue(suggest.isEnabled());
                 assertEquals(0, selection.seed(cards, "Selected six cards"));

@@ -271,7 +271,8 @@ public final class WikipediaMembershipDiscovery {
                 });
     }
 
-    record LinkedExample(String target, String beforeLink, EvidenceFragment evidence, Map<String, String> types) {}
+    record LinkedExample(String target, String qid, String beforeLink, EvidenceFragment evidence,
+                         Map<String, String> types) {}
     private record SampleLink(WikipediaArticle.ArticleLink link, String beforeLink, EvidenceFragment evidence) {}
 
     /** Read versioned, linked examples using the same article cache as Discovery and sample Preview. */
@@ -326,7 +327,7 @@ public final class WikipediaMembershipDiscovery {
                 var named = names.get(type);
                 types.put(type, named == null || named.label().isBlank() ? type : named.label());
             }
-            if (!types.isEmpty()) examples.add(new LinkedExample(link.link().text(), link.beforeLink(),
+            if (!types.isEmpty()) examples.add(new LinkedExample(link.link().text(), id, link.beforeLink(),
                     link.evidence(), types));
         }
         return List.copyOf(examples);

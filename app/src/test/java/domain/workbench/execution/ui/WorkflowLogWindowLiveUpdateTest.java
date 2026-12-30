@@ -17,6 +17,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WorkflowLogWindowLiveUpdateTest {
 
+    @Test void loggedSparqlKeepsItsTextWhileIdsBecomeLinks() {
+        wikidata.ui.WikidataLabels.seed(java.util.Map.of("P31", "instance of", "Q5", "human"));
+        var node = new LogNode(LogKind.QUERY, "Find painters");
+        String sparql = "SELECT ?item WHERE { ?item wdt:P31 wd:Q5 . }";
+        var linked = WorkflowLogWindow.LOG_TEXT.field("request").valueText().apply(node, sparql);
+        assertEquals(sparql, linked.text(), "a cached label must not be written into the logged query");
+        assertEquals(java.util.List.of("https://www.wikidata.org/wiki/Property:P31", "https://www.wikidata.org/wiki/Q5"),
+                linked.urls());
+    }
+
+    @Test void validationLogFieldsPresentIdsAndSourceUrlsAsLinks() {
+        var node = new LogNode(LogKind.QUERY, "Validate suggestion");
+        String context = "Endre Ady (Q211392): human (Q5). Source https://en.wikipedia.org/w/index.php?oldid=1366071714";
+        for (String field : java.util.List.of("request", "error")) {
+            var linked = WorkflowLogWindow.LOG_TEXT.field(field).valueText().apply(node, context);
+            assertEquals(context, linked.text());
+            assertEquals(java.util.List.of("https://www.wikidata.org/wiki/Q211392", "https://www.wikidata.org/wiki/Q5",
+                    "https://en.wikipedia.org/w/index.php?oldid=1366071714"), linked.urls());
+        }
+    }
+
     @Test void searchingADeepRequestExpandsEveryStepThatContainsIt() throws Exception {
         WorkflowRecorder recorder = new WorkflowRecorder(
                 new LogNode(LogKind.WORKFLOW, "Generate History"));

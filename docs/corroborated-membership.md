@@ -33,14 +33,20 @@ For Painting choose **Painter** and **Movements**. Use **one of** as an introduc
 **Suggest configuration…** can draft the introduction phrases and the Wikidata type. Choose
 **OpenAI** or **Claude** as the provider in the dialog. For OpenAI, set `OPENAI_API_KEY` in the
 environment that launches Unified Workbench. For Claude, run `ant auth login` before launching it, or
-set `ANTHROPIC_API_KEY`. Select and add one to five
-example cards in **Datasource instance selection**, then open the action and enter your Discovery
+set `ANTHROPIC_API_KEY`. In **Discover groups from Wikipedia**, open **Select instances**, add
+one to five example cards, and use **Back to Discover groups from Wikipedia**. The chooser uses the
+shared selection and shows the class and selected cards in separate tabs. Open **Suggest configuration…** and enter your Discovery
 goal. For Painting, try Dezső Czigány as an example and ask for groups the painters belonged to.
 The chosen model receives the goal and linked passages from the selected public Wikipedia articles
-with their Wikidata types. Discovery checks the suggested settings against those passages and shows
-the evidence. **Preview sample** runs the existing Discovery checks on the same cards.
+with their Wikidata types. The dialog remembers the last goal during the session. If the model asks
+for clarification, you can reply before it makes a proposal. Discovery keeps citations that match the proposed
+type and follow a proposed phrase. It keeps only phrases supported by those citations. The suggested configuration
+shows the supporting evidence and gives the reasons for any citations or phrases under **Dropped during validation**.
+If no phrase has a valid citation, Discovery reports why the sample did not support a suggestion.
+**Preview sample** runs the existing Discovery checks on the same cards.
 **Apply suggestion** copies the settings into the editor for use in this session. A project refresh clears
-the proposed result. OpenAI receives a request with response storage disabled (`store: false`). [#184](https://github.com/ggyepesi/quiz/issues/184)
+the proposed result. Query logs show the proposed phrases, type, cited articles, and the reason a
+proposal failed validation. OpenAI receives a request with response storage disabled (`store: false`). [#184](https://github.com/ggyepesi/quiz/issues/184)
 
 Claude is asked at low effort (`claude-opus-5-5` by default). If Claude declines the request, Anthropic's
 server-side fallback may answer with another model; the suggestion names the model that answered.

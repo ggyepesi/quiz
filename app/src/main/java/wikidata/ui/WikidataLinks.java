@@ -1,9 +1,12 @@
 package wikidata.ui;
 
+import objectview.field.LinkedTextSequence;
+
 import javax.swing.*;
 import javax.swing.event.HyperlinkEvent;
 import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.*;
+import java.util.ArrayList;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -119,6 +122,65 @@ public final class WikidataLinks {
     //     link the (id, label) PAIR directly — no fuzzy phrase matching. ---
 
     static final Pattern ID = Pattern.compile("\\b[PQ]\\d+\\b");
+    private static final Pattern INLINE_LINK = Pattern.compile("https?://[^\\s<>\"']+|" + ID.pattern());
+
+    /** Link web addresses and IDs without parsing the surrounding prose as markup. */
+    public static LinkedTextSequence linkedText(String text) {
+        return linkedText(text, true);
+    }
+
+    /** Link web addresses and IDs while keeping the text exactly as written, as logged queries need. */
+    public static LinkedTextSequence linksOnly(String text) {
+        return linkedText(text, false);
+    }
+
+    private static LinkedTextSequence linkedText(String text, boolean addNames) {
+        if (text == null || text.isEmpty()) return LinkedTextSequence.of();
+        var matches = INLINE_LINK.matcher(text);
+        var parts = new ArrayList<LinkedTextSequence.Part>();
+        int next = 0;
+        while (matches.find()) {
+            int start = matches.start();
+            int end = matches.end();
+            parts.add(LinkedTextSequence.text(text.substring(next, start)));
+            String token = matches.group();
+            if (isId(token)) {
+                String name = addNames ? WikidataLabels.label(token) : null;
+                boolean alreadyLabelled = name != null && start >= name.length() + 2
+                        && text.startsWith(name + " (", start - name.length() - 2)
+                        && end < text.length() && text.charAt(end) == ')';
+                parts.add(LinkedTextSequence.link(name == null || name.equals(token) || alreadyLabelled ? token
+                        : name + " (" + token + ")", url(token)));
+            } else {
+                while (end > start && ".,;:".indexOf(text.charAt(end - 1)) >= 0) end--;
+                int parentheses = 0;
+                for (int i = start; i < end; i++) {
+                    if (text.charAt(i) == '(') parentheses++;
+                    if (text.charAt(i) == ')') parentheses--;
+                }
+                while (parentheses < 0 && end > start && text.charAt(end - 1) == ')') {
+                    end--;
+                    parentheses++;
+                }
+                token = text.substring(start, end);
+                parts.add(LinkedTextSequence.link(token, token));
+            }
+            next = end;
+        }
+        parts.add(LinkedTextSequence.text(text.substring(next)));
+        return LinkedTextSequence.of(parts.toArray(LinkedTextSequence.Part[]::new));
+    }
+
+    /** Render the same linked runs in a selectable Swing HTML pane. */
+    public static void setLinkedText(JEditorPane pane, String text) {
+        var html = new StringBuilder();
+        for (var part : linkedText(text).parts()) {
+            if (part.linked()) html.append("<a href=\"").append(escape(part.url())).append("\">");
+            html.append(escape(part.text()));
+            if (part.linked()) html.append("</a>");
+        }
+        setHtml(pane, html.toString());
+    }
 
     /**
      * A labelled Wikidata entity kept together with its id — the unit of linking.
