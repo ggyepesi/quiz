@@ -209,6 +209,8 @@ class PanelLayoutIsCheckedInTest {
         var link = new GroupTemplate.ParentLinkReview(matchingCard, InstanceRef.of(art, parent), "Check the parent");
         var parentReview = new ParentLinkReviewForm(art, movement, "partOf", List.of(card, parent), List.of(link));
         describe(actual, "Group template - Parent links for review", parentReview);
+        describe(actual, "Discovery - Map page links",
+                domain.workbench.ui.PageMapPickerTest.layoutFixture());
         assertEquals(List.of(link), parentReview.value());
         find(parentReview, JButton.class, button -> "Use selected link in outline".equals(button.getText())).doClick();
         assertEquals(List.of(), parentReview.value());

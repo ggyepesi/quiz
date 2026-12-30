@@ -4,14 +4,10 @@ import domain.datasource.evidence.EvidenceFragment;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery;
 import domain.enrichment.WikimediaEntityLookup;
 import domain.runtime.WikidataDynamicObject;
-import org.jsoup.Jsoup;
-import org.jsoup.nodes.Document;
-import org.jsoup.select.Selector;
 import wikidata.WikidataLanguageDefaults;
 import work.Query;
 import work.QueryContext;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
@@ -25,16 +21,13 @@ import java.util.stream.Collectors;
 
 /** Compares a linked web list against evidenced group membership by Wikidata identity. */
 public final class LinkedListGroupDiscovery implements Query<LinkedListGroupDiscovery.Result> {
-    private static final int MAX_ENTRIES = 50;
+    public static final int MAX_ENTRIES = 50;
     private static final String ARTICLE_HOST = WikidataLanguageDefaults.CODE + ".wikipedia.org";
 
-    public record Settings(String listUrl, String entryLinkSelector, String articleLinkSelector,
-                           WikipediaMembershipDiscovery.Settings groups, String memberSentenceStart,
-                           CitedList citedList) {
+    public record Settings(PageLinkMap pageMap, WikipediaMembershipDiscovery.Settings groups,
+                           String memberSentenceStart, CitedList citedList) {
         public Settings {
-            requireHttps(listUrl);
-            requireSelector("Entry link selector", entryLinkSelector, listUrl);
-            requireSelector("Wikipedia link selector", articleLinkSelector, listUrl);
+            Objects.requireNonNull(pageMap);
             if (memberSentenceStart.isBlank()) throw new IllegalArgumentException("Enter the start of the members sentence.");
         }
     }
@@ -42,7 +35,7 @@ public final class LinkedListGroupDiscovery implements Query<LinkedListGroupDisc
     /** One explicitly cited list for a group that may have no standalone article. */
     public record CitedList(String group, String url, String beforeNames, String afterNames) {
         public CitedList {
-            requireHttps(url);
+            PageLinks.requireHttps(url);
             if (group.isBlank() || beforeNames.isBlank() || afterNames.isBlank()) {
                 throw new IllegalArgumentException("Enter a group name and the text immediately before and after the names.");
             }
@@ -57,7 +50,6 @@ public final class LinkedListGroupDiscovery implements Query<LinkedListGroupDisc
     public record Result(String listUrl, List<Candidate> groups, List<Review> review, int entries) { }
 
     @FunctionalInterface interface PageReader { byte[] read(String url) throws Exception; }
-    private record ListLink(String name, String url) { }
     private record CitedNames(EvidenceFragment passage, String names) { }
 
     private final Settings settings;
@@ -81,8 +73,8 @@ public final class LinkedListGroupDiscovery implements Query<LinkedListGroupDisc
     @Override public String skeleton() { return "List → entry profiles → Wikipedia → group membership evidence"; }
     @Override public String queryType() { return "Web pages, Wikipedia and Wikidata"; }
     @Override public Map<String, String> parameters() {
-        return Map.of("List URL", settings.listUrl(), "Entry link selector", settings.entryLinkSelector(),
-                "Wikipedia link selector", settings.articleLinkSelector(), "Group instance of", settings.groups().groupType(),
+        return Map.of("List URL", settings.pageMap().url(), "Entry link rule", settings.pageMap().entryLinks(),
+                "Profile link rule", settings.pageMap().profileLinks(), "Group instance of", settings.groups().groupType(),
                 "Introduction link after phrase", String.join(" | ", settings.groups().phrases()),
                 "Members sentence starts with", settings.memberSentenceStart(),
                 "Additional cited list", settings.citedList() == null ? "" : settings.citedList().url());
@@ -90,27 +82,27 @@ public final class LinkedListGroupDiscovery implements Query<LinkedListGroupDisc
 
     @Override public Result execute(QueryContext context) throws Exception {
         var review = new ArrayList<Review>();
-        var listing = context.step("Read links in the source list", "Web page", settings.listUrl(), Map.of(), step -> {
-            var links = selectedLinks(page(settings.listUrl()), settings.entryLinkSelector());
+        var listing = context.step("Read links in the source list", "Web page", settings.pageMap().url(), Map.of(), step -> {
+            var links = page(settings.pageMap().url()).matching(settings.pageMap().entryLinks(), ignored -> true);
             if (links.isEmpty() || links.size() > MAX_ENTRIES) {
-                throw new IOException("The entry link selector must match between 1 and " + MAX_ENTRIES + " distinct links.");
+                throw new IOException("The entry link rule must match between 1 and " + MAX_ENTRIES + " distinct links.");
             }
             step.summary(links.size() + " distinct links");
             return links;
         });
-        var profiles = context.step("Read Wikipedia links in the entry profiles", "Web pages", settings.articleLinkSelector(),
+        var profiles = context.step("Read Wikipedia links in the entry profiles", "Web pages", settings.pageMap().profileLinks(),
                 Map.of(), step -> {
-                    var found = new LinkedHashMap<ListLink, String>();
+                    var found = new LinkedHashMap<PageLinks.Link, String>();
                     for (var link : listing) {
                         context.cancellation().throwIfCancelled();
                         step.request(link.url());
                         try {
-                            var articleLinks = selectedLinks(page(link.url()), settings.articleLinkSelector()).stream()
-                                    .map(ListLink::url).filter(url -> articleTitle(url) != null).distinct().toList();
+                            var articleLinks = page(link.url()).matching(settings.pageMap().profileLinks(),
+                                    LinkedListGroupDiscovery::isWikipediaArticle).stream().map(PageLinks.Link::url).toList();
                             if (articleLinks.size() == 1) found.put(link, articleLinks.getFirst());
                             else review.add(new Review(link.name(), link.url(), "", null, articleLinks.isEmpty()
-                                    ? "The entry has no Wikipedia article link matching the selector."
-                                    : "The entry has several Wikipedia article links matching the selector."));
+                                    ? "The entry has no Wikipedia article link matching the profile link rule."
+                                    : "The entry has several Wikipedia article links matching the profile link rule."));
                         } catch (CancellationException | InterruptedException stopped) {
                             throw stopped;
                         } catch (Exception failure) {
@@ -194,7 +186,7 @@ public final class LinkedListGroupDiscovery implements Query<LinkedListGroupDisc
         entries.values().stream().flatMap(List::stream).filter(entry -> !matched.contains(entry.url())).forEach(entry ->
                 review.add(new Review(entry.name(), entry.url(), entry.articleUrl(), entry.qid(),
                         "None of the cited member lists include this entry.")));
-        return new Result(settings.listUrl(), List.copyOf(groups), List.copyOf(review), listing.size());
+        return new Result(settings.pageMap().url(), List.copyOf(groups), List.copyOf(review), listing.size());
     }
 
     @Override public int rowCount(Result result) { return result.groups().size() + result.review().size(); }
@@ -237,19 +229,12 @@ public final class LinkedListGroupDiscovery implements Query<LinkedListGroupDisc
         return new Member(name, qid, qid == null ? List.of() : List.copyOf(entries.getOrDefault(qid, List.of())));
     }
 
-    private Document page(String url) throws Exception {
-        return Jsoup.parse(new ByteArrayInputStream(pages.read(url)), null, url);
+    private PageLinks page(String url) throws Exception {
+        return PageLinks.parse(url, pages.read(url));
     }
 
-    private static List<ListLink> selectedLinks(Document page, String selector) {
-        var links = new LinkedHashMap<String, ListLink>();
-        for (var element : page.select(selector)) {
-            if (!element.is("a[href]")) continue;
-            String url = element.absUrl("href");
-            if (element.text().isBlank() || !PublicationSearch.https(url)) continue;
-            links.putIfAbsent(url, new ListLink(element.text(), url));
-        }
-        return List.copyOf(links.values());
+    public static boolean isWikipediaArticle(PageLinks.Link link) {
+        return articleTitle(link.url()) != null;
     }
 
     private static String articleTitle(String url) {
@@ -263,20 +248,6 @@ public final class LinkedListGroupDiscovery implements Query<LinkedListGroupDisc
     private static String wikipediaUrl(String title) {
         return title.isBlank() ? "" : "https://" + ARTICLE_HOST + "/wiki/"
                 + java.net.URLEncoder.encode(title.replace(' ', '_'), java.nio.charset.StandardCharsets.UTF_8);
-    }
-
-    /** jsoup reports a malformed selector as an IllegalStateException; the form reports it like any other input. */
-    private static void requireSelector(String name, String selector, String url) {
-        if (selector.isBlank()) throw new IllegalArgumentException("Enter the " + name + ".");
-        try {
-            Selector.select(selector, new Document(url));
-        } catch (Selector.SelectorParseException invalid) {
-            throw new IllegalArgumentException(name + " is not a valid CSS selector: " + invalid.getMessage());
-        }
-    }
-
-    private static void requireHttps(String url) {
-        if (!PublicationSearch.https(url)) throw new IllegalArgumentException("Enter an HTTPS source page URL.");
     }
 
 }

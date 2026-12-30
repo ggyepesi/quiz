@@ -24,14 +24,13 @@ class LinkedListGroupDiscoveryTest {
     private static final String WEB = "https://example.test/";
 
     @Test void aMalformedOrMissingSelectorIsReportedAsAnInputProblem() {
-        var groups = new WikipediaMembershipDiscovery.Settings(java.util.List.of("a member of"), "Q4502119");
         var malformed = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> new LinkedListGroupDiscovery.Settings("https://example.org/list", "a[", "a", groups, "The members of", null));
-        org.junit.jupiter.api.Assertions.assertTrue(malformed.getMessage().startsWith("Entry link selector is not a valid CSS selector"),
+                () -> new PageLinkMap("https://example.org/list", "a[", "a"));
+        org.junit.jupiter.api.Assertions.assertTrue(malformed.getMessage().startsWith("Entry link rule is not valid CSS"),
                 malformed.getMessage());
         var missing = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> new LinkedListGroupDiscovery.Settings("https://example.org/list", "a", " ", groups, "The members of", null));
-        org.junit.jupiter.api.Assertions.assertEquals("Enter the Wikipedia link selector.", missing.getMessage());
+                () -> new PageLinkMap("https://example.org/list", "a", " "));
+        org.junit.jupiter.api.Assertions.assertEquals("Enter the Profile link rule.", missing.getMessage());
     }
 
     @Test void oneListCanSupportDistinctGroupsWithoutTurningAProfileOrAnAssociateIntoAMember() throws Exception {
@@ -73,7 +72,7 @@ class LinkedListGroupDiscoveryTest {
                 """, WEB + "ari", profile("Ari North"), WEB + "bela", profile("Bela South"),
                 WEB + "visitor", profile("Casey Visitor"), WEB + "ambiguous", profile("Ari North") + profile("Bela South"),
                 WEB + "minutes", "<main><p>Members recorded: Bela South, A. North, and Fay West. Guest: Casey Visitor.</p></main>");
-        var settings = new LinkedListGroupDiscovery.Settings(WEB + "list", ".list a", ".wiki[href]",
+        var settings = new LinkedListGroupDiscovery.Settings(new PageLinkMap(WEB + "list", ".list a", ".wiki[href]"),
                 new WikipediaMembershipDiscovery.Settings(List.of("a member of"), "Q99"), "The members are",
                 new LinkedListGroupDiscovery.CitedList("West Society", WEB + "minutes", "Members recorded:", ". Guest:"));
         var query = new LinkedListGroupDiscovery(settings,

@@ -55,14 +55,23 @@ Console organization that the credentials belong to. [#185](https://github.com/g
 
 ## Discovery from a linked web list
 
-Open **Discovery → Wikipedia → Preview groups from a linked list**. Set **List URL** and the CSS
-**Entry link selector**, then set the **Wikipedia link selector** for each linked profile. The
-preview checks up to 50 entries using their explicit English Wikipedia links. Set the same
-**Introduction link after phrase**, **Group instance of**, and **Members sentence starts with**
-criteria used by Wikipedia group discovery. Each group card gives its cited member list, the
-matching entries and the documented members missing from the list. An entry can match several
-groups. **Needs review** names entries with missing or ambiguous links, unresolved identities or
-no match in the cited member lists.
+Open **Discovery → Wikipedia → Preview groups from a linked list**. Enter the **List URL**
+and press Enter or **Map page links…**. Click one entry in the page preview and review the
+highlighted matches. Click another example if needed or choose a different match set.
+**Review sample profile** opens the last clicked entry. Click its Wikipedia link,
+then choose **Use page map**. **Back to list** lets you try another profile. The preview
+shows the fetched page's text and links without scripts or images. Hovering a link names its
+destination. **Show link rules** shows the **Entry link rule** and **Profile link rule** that
+Discovery will use, so you can inspect or edit them. A rule that would match more than 50
+entries is not offered; click an entry inside a smaller part of the page.
+
+The group preview checks up to 50 entries using their explicit English Wikipedia links.
+Set the same **Introduction link after phrase**, **Group instance of**, and
+**Members sentence starts with** criteria used by Wikipedia group discovery.
+Each group card gives its cited member list, the matching entries and the documented
+members missing from the list. An entry can match several groups. **Needs review**
+names entries with missing or ambiguous links, unresolved identities or no match in the
+cited member lists.
 
 Use **Additional cited list** for a group documented by another page, including a group without
 its own Wikidata item. Enter a group name, a page URL and the exact text before and after the
@@ -73,8 +82,8 @@ and leaves the group's identity for review.
 | Setting | WikiArt pilot |
 | --- | --- |
 | List URL | [WikiArt Eight](https://www.wikiart.org/en/artists-by-painting-school/eight) |
-| Entry link selector | `.wiki-artistgallery-container .artist-name a[href]` |
-| Wikipedia link selector | `li.truncated-link a[href]` |
+| Entry link rule | Click an artist name, such as **Bela Czobel**, and review the matching artists. |
+| Profile link rule | Click **Wikipedia** in the profile’s links. |
 | Introduction link after phrase | `a member of \| association with \| group of painters called` |
 | Group instance of | [art group (Q4502119)](https://www.wikidata.org/wiki/Q4502119) |
 | Members sentence starts with | `The members of` |

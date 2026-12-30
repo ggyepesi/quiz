@@ -7,6 +7,8 @@ import domain.datasource.text.LinkedListGroupDiscovery;
 import domain.datasource.text.LinkedListGroupDiscovery.Candidate;
 import domain.datasource.text.LinkedListGroupDiscovery.Member;
 import domain.datasource.text.LinkedListGroupDiscovery.Review;
+import domain.datasource.text.PageLinkMap;
+import domain.datasource.text.PageLinks;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery;
 import domain.enrichment.CitedMembership;
 import domain.enrichment.EnrichmentProposal;
@@ -16,6 +18,7 @@ import domain.transform.app.ConfiguredGroups;
 import domain.transform.ui.BoundedInstanceSelection;
 import domain.transform.ui.ProjectBacking;
 import domain.workbench.execution.ui.SwingQuerySession;
+import domain.workbench.ui.PageMapPicker;
 import domain.workbench.ui.WorkbenchResultViews;
 import objectview.Viewable;
 import objectview.field.LinkedTextSequence;
@@ -71,6 +74,7 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
     private final JTextField citedUrl = new JTextField(32);
     private final JTextField before = new JTextField(21);
     private final JTextField after = new JTextField(15);
+    private final JButton mapLinks = new JButton("Map page links…");
     private final JButton preview = new JButton(TITLE);
     private final JButton cancel = new JButton("Cancel");
     private final JComboBox<GroupReviewDestination> template = new JComboBox<>();
@@ -87,6 +91,8 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
     private BiConsumer<String, List<ReviewedAdmission>> generate;
     private File snapshot;
     private Candidate selectedGroup;
+    /** Whether the runner's current work belongs to the page map (list page or sample profile), not the group preview. */
+    private boolean mapping;
     private boolean closed;
 
     LinkedListGroupDiscoveryPanel(Supplier<DomainModel> domain, BoundedInstanceSelection scope, SwingQuerySession host) {
@@ -96,9 +102,17 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
         queries = host == null ? SwingQuerySession.openWorkbench() : host.companion();
         setName(ACTION);
         var inputs = new JPanel(new WrapLayout(FlowLayout.LEADING, 6, 3));
-        input(inputs, "List URL", listUrl, "HTTPS page containing links to the list entries.");
-        input(inputs, "Entry link selector", entrySelector, "CSS selector for the links on the list page.");
-        input(inputs, "Wikipedia link selector", articleSelector, "CSS selector for the Wikipedia article link on each entry profile.");
+        input(inputs, "List URL", listUrl, "HTTPS page containing links to the list entries. Press Enter to map its links.");
+        inputs.add(mapLinks);
+        mapLinks.addActionListener(event -> mapLinks());
+        listUrl.addActionListener(event -> mapLinks());
+        var rules = new JPanel(new WrapLayout(FlowLayout.LEADING, 6, 3));
+        input(rules, "Entry link rule", entrySelector, "CSS rule for the entry links on the list page.");
+        input(rules, "Profile link rule", articleSelector, "CSS rule for the Wikipedia article link on each entry profile.");
+        rules.setVisible(false);
+        var showRules = new JCheckBox("Show link rules");
+        showRules.addActionListener(event -> rules.setVisible(showRules.isSelected()));
+        inputs.add(showRules);
         input(inputs, "Introduction link after phrase", phrases, "Separate alternative phrases with |.");
         input(inputs, "Group instance of", groupType, "Wikidata item ID for the direct type of the linked group.");
         input(inputs, "Members sentence starts with", sentence, "Start of the sentence that lists members in each group article.");
@@ -109,7 +123,10 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
         input(citation, "Text before names", before, "Exact wording immediately before the names.");
         input(citation, "Text after names", after, "Exact wording immediately after the names.");
         var form = new JTabbedPane();
-        form.addTab("Linked list", inputs);
+        var listForm = new JPanel(new BorderLayout());
+        listForm.add(inputs, BorderLayout.NORTH);
+        listForm.add(rules, BorderLayout.CENTER);
+        form.addTab("Linked list", listForm);
         form.addTab(CITED, citation);
         var actions = new JPanel(new WrapLayout(FlowLayout.LEADING, 6, 2));
         actions.add(preview);
@@ -140,8 +157,10 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
         SwingCancellationConfirmation.wire(cancel, this, queries.runner()::isRunning, queries.runner()::cancel);
         queries.runner().onRunningChanged(active -> {
             scope.setRunning(this, active);
+            mapLinks.setEnabled(!active);
+            mapLinks.setText(active && mapping ? "Mapping page links…" : "Map page links…");
             preview.setEnabled(!active);
-            preview.setText(active ? "Reading list entries…" : TITLE);
+            preview.setText(active && !mapping ? "Reading list entries…" : TITLE);
             cancel.setEnabled(active);
             List.of(listUrl, entrySelector, articleSelector, phrases, groupType, sentence, citedGroup, citedUrl, before, after)
                     .forEach(field -> field.setEditable(!active));
@@ -188,19 +207,55 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
         updateReviewActions();
     }
 
+    private void mapLinks() {
+        if (closed || !scope.canRun()) return;
+        var url = listUrl.getText().strip();
+        try {
+            var read = PageLinks.read(url);
+            mapping = true;
+            setStatus("Reading the list page…");
+            queries.runner().runOnCompletion(read, page -> SwingUtilities.invokeLater(() -> {
+                if (closed) return;
+                if (!listUrl.getText().strip().equals(url)) {
+                    setStatus("The List URL changed while its page was loading. Press Map page links… to read the new page.");
+                    return;
+                }
+                setStatus("Review links in the page preview.");
+                PageMapPicker.open(this, page, LinkedListGroupDiscovery::isWikipediaArticle,
+                        LinkedListGroupDiscovery.MAX_ENTRIES, queries.runner(), this::usePageMap);
+            }), error -> setStatus("Could not read the list page. " + error.getMessage()),
+                    () -> setStatus("Page loading cancelled."));
+        } catch (IllegalArgumentException invalid) {
+            setStatus(invalid.getMessage());
+        }
+    }
+
+    private void usePageMap(PageLinkMap map) {
+        if (closed || !listUrl.getText().strip().equals(map.url())) return;
+        entrySelector.setText(map.entryLinks());
+        articleSelector.setText(map.profileLinks());
+        setStatus("Page map ready. Run “" + TITLE + "” to find candidate groups.");
+    }
+
     private void run() {
         if (closed) return;
         if (!scope.canRun()) {
             setStatus("Wait for the current Discovery operation to finish.");
             return;
         }
+        if (entrySelector.getText().isBlank() || articleSelector.getText().isBlank()) {
+            setStatus("Use Map page links… to choose the entry link rule and the profile link rule.");
+            return;
+        }
         LinkedListGroupDiscovery query;
+        mapping = false;
         try {
             var cited = List.of(citedGroup, citedUrl, before, after).stream().anyMatch(field -> !field.getText().isBlank())
                     ? new LinkedListGroupDiscovery.CitedList(citedGroup.getText().strip(), citedUrl.getText().strip(),
                             before.getText(), after.getText()) : null;
-            query = new LinkedListGroupDiscovery(new LinkedListGroupDiscovery.Settings(listUrl.getText().strip(),
-                    entrySelector.getText().strip(), articleSelector.getText().strip(),
+            var map = new PageLinkMap(listUrl.getText().strip(), entrySelector.getText().strip(),
+                    articleSelector.getText().strip());
+            query = new LinkedListGroupDiscovery(new LinkedListGroupDiscovery.Settings(map,
                     new WikipediaMembershipDiscovery.Settings(Arrays.asList(phrases.getText().split("\\|")), groupType.getText()),
                     sentence.getText().strip(), cited));
         } catch (IllegalArgumentException ex) {
