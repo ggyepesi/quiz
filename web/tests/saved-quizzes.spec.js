@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+/** Play lists each domain folded under its name and quiz count; open it to reach its quizzes. */
+const openDomain = (page, domain) =>
+  page.getByRole('button', { name: new RegExp(`^${domain} \\(\\d+\\)$`) }).click();
+
+
 test('a viewBox-only flag has a contrasting background in a quiz and when zoomed', async ({ page }) => {
   const flagUrl = '/norway-flag.svg';
   let starts = 0;
@@ -20,6 +25,7 @@ test('a viewBox-only flag has a contrasting background in a quiz and when zoomed
   }] } }));
 
   await page.goto('/play');
+  await openDomain(page, 'Countries');
   await page.getByRole('button', { name: 'Play Flags', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText('Could not open Flags.');
   await expect(page.getByRole('button', { name: 'Choose another quiz' })).toBeVisible();
@@ -56,6 +62,7 @@ test('a quiz image carousel can move past a failed download', async ({ page }) =
   }] } }));
 
   await page.goto('/play');
+  await openDomain(page, 'Countries');
   await page.getByRole('button', { name: 'Play Flags', exact: true }).click();
   await expect(page.getByText('Which one is this?', { exact: true })).toBeVisible();
   const status = page.getByText('Couldn’t load image', { exact: true });
@@ -99,11 +106,22 @@ test('Play groups saved quizzes by domain and type, and deletes only the confirm
   });
 
   await page.goto('/play');
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Countries', 'Other Countries']);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['▸ Countries (2)', '▸ Other Countries (1)']);
   const countries = page.getByRole('region', { name: 'Countries', exact: true });
   const other = page.getByRole('region', { name: 'Other Countries', exact: true });
   const abcd = countries.getByRole('region', { name: 'ABCD' });
   const remove = abcd.getByRole('button', { name: 'Delete Flags & places' });
+  // Domains start folded; opening one shows only its quizzes, and a second click folds it again.
+  const countriesToggle = page.getByRole('button', { name: 'Countries (2)', exact: true });
+  await expect(countriesToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: /^Play / })).toHaveCount(0);
+  await countriesToggle.click();
+  await expect(countriesToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: /^Play / })).toHaveCount(2);
+  await countriesToggle.click();
+  await expect(page.getByRole('button', { name: /^Play / })).toHaveCount(0);
+  await openDomain(page, 'Countries');
+  await openDomain(page, 'Other Countries');
   await expect(abcd.getByRole('button', { name: 'Play Flags & places', exact: true })).toBeVisible();
   await expect(countries.getByRole('region', { name: 'List' }).getByRole('button', { name: 'Play Languages', exact: true })).toBeVisible();
   await expect(other.getByRole('region', { name: 'ABCD' }).getByRole('button', { name: 'Play Flags & places', exact: true })).toBeVisible();
@@ -127,7 +145,9 @@ test('Play groups saved quizzes by domain and type, and deletes only the confirm
   await expect(page.getByRole('status')).toHaveText('Deleted “Flags & places” from Countries.');
   await expect(abcd).toHaveCount(0);
   await expect(other.getByRole('button', { name: 'Play Flags & places', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['▾ Countries (1)', '▾ Other Countries (1)']);
   await page.reload();
+  await openDomain(page, 'Countries');
   await expect(countries.getByRole('button', { name: 'Play Languages', exact: true })).toBeVisible();
   await expect(abcd).toHaveCount(0);
 });
@@ -238,6 +258,7 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
   await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
   await expect(page.getByRole('heading', { name: 'Periodic Table' })).toBeVisible();
   await expect(page.getByLabel('Quiz type')).toHaveCount(0);
+  await openDomain(page, 'Periodic Table');
   await page.getByRole('button', { name: 'Play Element names', exact: true }).click();
   await expect(page.getByText('4.0026')).toHaveCount(0);
   await page.getByRole('button', { name: 'Hint', exact: true }).click();
@@ -366,6 +387,7 @@ test('Configure follows the browsing selection and saves List and Categorize', a
   await expect(page.getByRole('status')).toContainText('Saved “Categorize characters”');
 
   await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
+  await openDomain(page, 'Mythology');
   await page.getByRole('button', { name: 'Play Characters in a list', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search answers' });
   await search.fill('Athena');
@@ -511,6 +533,7 @@ for (const [mode, label, moveMode = 'FREE'] of [
     await page.getByRole('checkbox', { name: 'Hint field Character type' }).check();
     await page.getByRole('button', { name: 'Check and save quiz' }).click();
     await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
+    await openDomain(page, 'Mythology');
     const savedQuiz = page.getByRole('button', { name: 'Play Family connections', exact: true });
     await savedQuiz.click();
     const rules = page.getByRole('region', { name: 'Connection fields' });
@@ -794,6 +817,7 @@ test('Configure saves and reopens Top N independently of question and work-image
 
   // Modify in Play opens the same saved quiz in Configure, as the Saved quiz menu does.
   await page.goto('/play');
+  await openDomain(page, 'Painting');
   await page.getByRole('button', { name: `Modify ${saved.name}`, exact: true }).click();
   await expect(page).toHaveURL(/\/configure\?domain=Painting&quiz=Identify\+the\+painter$/);
   await expect(picker).toHaveValue(saved.name);
@@ -825,6 +849,7 @@ test('skipping a failed pairing clue removes only one matching answer', async ({
   });
 
   await page.goto('/play');
+  await openDomain(page, 'Periodic Table');
   await page.getByRole('button', { name: 'Play Match symbols', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Couldn’t load the prompt image');
   await page.getByRole('button', { name: 'Skip pair' }).click();

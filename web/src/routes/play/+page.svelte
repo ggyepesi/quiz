@@ -22,6 +22,7 @@
   let deleting = $state(false);
   let deleteError = $state('');
   let notice = $state('');
+  let openDomains = $state([]);
 
   const grouped = $derived(alphabeticalDomains(catalogue, (entry) => entry.domain).map(({ domain, quizzes }) => ({ domain,
     formats: formats.map(({ mode, label }) => ({ mode, label,
@@ -71,6 +72,12 @@
 
   function replay() {
     return start(current.domain, current.quiz);
+  }
+
+  /** A domain starts folded; each click opens or closes only that domain. */
+  function toggleDomain(domain) {
+    openDomains = openDomains.includes(domain)
+      ? openDomains.filter((name) => name !== domain) : [...openDomains, domain];
   }
 
   function modify(domain, quiz) {
@@ -129,8 +136,15 @@
       <p>No saved quizzes yet. Open <a href="/configure">Configure quiz</a> to add one.</p>
     {/if}
     {#each grouped as entry (entry.domain)}
+      {@const open = openDomains.includes(entry.domain)}
       <section aria-label={entry.domain}>
-        <h2>{entry.domain}</h2>
+        <h2>
+          <button class="domain" aria-expanded={open} onclick={() => toggleDomain(entry.domain)}>
+            <span class="glyph" aria-hidden="true">{open ? '▾' : '▸'}</span>
+            {entry.domain} <span class="count">({entry.formats.reduce((sum, format) => sum + format.quizzes.length, 0)})</span>
+          </button>
+        </h2>
+        {#if open}
         {#each entry.formats as format (format.mode)}
           <section class="format" aria-label={format.label}>
             <h3>{format.label}</h3>
@@ -152,6 +166,7 @@
             </ul>
           </section>
         {/each}
+        {/if}
       </section>
     {/each}
   {/if}
@@ -181,6 +196,10 @@
   h2 { margin: 14px 0 8px; font-size: 1.06rem; }
   h3 { margin: 8px 0 4px; font-size: 0.94rem; }
   section { width: 100%; min-width: 0; }
+  .domain { display: flex; align-items: baseline; gap: 6px; padding: 4px 0; font: inherit; text-align: left; }
+  .domain:hover { color: var(--accent); }
+  .glyph { width: 1em; color: var(--muted); }
+  .count { color: var(--muted); font-weight: normal; }
   .format { padding-inline-start: 12px; border-inline-start: 1px solid var(--line-strong); }
   ul { padding: 0; margin: 0; list-style: none; display: grid; gap: 6px; }
   li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); }

@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
 
+/** Play lists each domain folded under its name and quiz count; open it to reach its quizzes. */
+const openDomain = (page, domain) =>
+  page.getByRole('button', { name: new RegExp(`^${domain} \\(\\d+\\)$`) }).click();
+
+
 const drawing = {
   viewBox: '0 0 120 80',
   layer: '/api/saved-quizzes/map-layer?run=fixture&layer=0',
@@ -87,6 +92,7 @@ for (const mode of ['ABCD', 'LIST']) test(`Configure saves map appearance and ${
   await expect(page.getByRole('status')).toContainText('Saved “Countries on a map”');
   expect(attempts).toBe(0);
   await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
+  await openDomain(page, 'Countries');
   await page.getByRole('button', { name: 'Play Countries on a map', exact: true }).click();
   await expect(page.getByText('Couldn’t load the map clue.')).toBeVisible();
   await page.getByRole('button', { name: 'Retry map' }).click();
@@ -142,6 +148,7 @@ test('a 50-question List loads only the active clue and fetches terrain once', a
 
   await page.goto('/play');
   expect(requests).toEqual([]);
+  await openDomain(page, 'Countries');
   await page.getByRole('button', { name: 'Play World maps', exact: true }).click();
   try {
     await expect(page.getByText('Question 1 of 50')).toBeVisible();
