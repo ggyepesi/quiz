@@ -127,6 +127,32 @@ class ViewableJsonSourceTest {
                 .filter(ref -> ref.inline() != null).count());
     }
 
+    @Test void aSchemaBackedCardOnlyShowsRetainedWikidataEvidenceInsideSources() {
+        var country = new domain.runtime.WikidataDynamicObject("Q28", "Hungary");
+        country.type("Country");
+        var claim = new domain.provenance.WikidataStatementSource(
+                "Q28$a", "Q28", "P47", "Q40", "Austria");
+        country.addWikidataStatementSource(claim);
+        country.addWikidataRelationRouteMatch(new WikidataRelationRouteMatch(
+                "Country", "landNeighbours", "borders", "Land neighbours",
+                new WikidataSource("Q40", "Austria"), WikidataRelationRouteMatch.Status.RETAINED,
+                List.of(claim.statement())));
+        var backing = InstanceSources.backing(country);
+        country.dynamicFieldSchema(backing::fields);
+
+        var view = new ViewableJson(type -> "Country".equals(type) ? country.dynamicFieldSchema() : null)
+                .servedCard(country, "Country");
+
+        assertEquals(List.of(InstanceSources.FIELD), view.fields().stream().map(ViewableView.Field::name).toList());
+        assertEquals(Boolean.TRUE, source(view).sourceField());
+        assertEquals("https://www.wikidata.org/wiki/Q28#P47", statements(view).links().getFirst().url());
+        var sources = source(view).ref().inline();
+        assertTrue(sources.fields().stream().anyMatch(field -> "wikidataRelationRouteMatches".equals(field.name())));
+        assertEquals(List.of(claim), InstanceSources.backing(country).read("wikidataStatements"));
+        assertEquals("Land neighbours",
+                objectview.field.FieldAccess.getPath(country, "wikidataRelationRouteMatches.route"));
+    }
+
     private static objectview.viewconfig.ViewConfig sourceTicks(String... fields) {
         return ticks(InstanceSources.FIELD, fields);
     }
