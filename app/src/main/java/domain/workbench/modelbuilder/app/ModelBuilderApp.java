@@ -3,6 +3,7 @@ package domain.workbench.modelbuilder.app;
 import domain.datasource.http.SharedHttpTransport;
 
 import domain.workbench.modelbuilder.ui.ModelBuilderFrame;
+import objectview.utils.swing.SwingWindowActivation;
 import wikidata.WikidataSparqlClient;
 
 import javax.swing.*;
@@ -10,6 +11,7 @@ import javax.swing.*;
 public final class ModelBuilderApp {
 
     public static void main(String[] args) throws Exception {
+        SwingWindowActivation.rememberApplicationWindows();
 
         // A descriptive User-Agent with a contact (WDQS etiquette — a generic or
         // URL-shaped UA invites throttling), and a small concurrency budget so

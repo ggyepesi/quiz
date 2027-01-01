@@ -17,22 +17,39 @@ import domain.datasource.text.LinkedListGroupDiscovery.Entry;
 import domain.datasource.text.LinkedListGroupDiscovery.Member;
 import domain.enrichment.EnrichmentDecision;
 import domain.enrichment.EnrichmentDecisionApplier;
+import domain.runtime.SnapshotDomain;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.DomainCatalog;
+import domain.transform.ui.BoundedInstanceSelection;
+import domain.transform.ui.TransformController;
 import objectview.Viewable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.swing.JComponent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class LinkedListGroupReviewTest {
+public class LinkedListGroupReviewTest {
+    public static void inspectLayout(Consumer<JComponent> inspect) {
+        var domain = new SnapshotDomain(List.of());
+        var controller = new TransformController(domain, null);
+        var scope = new BoundedInstanceSelection(controller, new BoundedInstanceSelection.Host() {
+            @Override public void selectionChanged(String reason) { }
+            @Override public void updateActions() { }
+        }, 20, 5, "cards", ignored -> true, "have saved cards");
+        try (var panel = new LinkedListGroupDiscoveryPanel(controller::domain, scope, null)) {
+            inspect.accept(panel);
+        }
+    }
+
     @Test void theFullCitedRosterCanBeApprovedAndReopensWithoutSavingTheSnapshot(@TempDir Path directory) throws Exception {
         var model = new GeneratedProjectModel();
         model.name("Linked group review fixture");

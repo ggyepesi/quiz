@@ -2056,7 +2056,7 @@ class UnifiedWorkbenchPanelTest {
                 workbench.persistenceConfirmation(message -> message.contains(
                         curationOf(loaded).file().getPath()));
                 find(workbench, JButton.class, button -> button.getText() != null
-                        && button.getText().startsWith("Save ") && button.getText().endsWith("…")).doClick(0);
+                        && button.getText().matches("Save (domain|model)…")).doClick(0);
             });
             awaitSaved(window.get());
             SwingUtilities.invokeAndWait(() -> {

@@ -335,9 +335,6 @@ class WikipediaListGroupBuildTest {
         model.rootClass(member);
         member.addField("currentFlag", FieldType.IMAGE, FieldCardinality.COLLECTION);
         member.fields().add(field.copy());
-        member.fields().add(shipped.rootClass().fields().stream()
-                .filter(value -> value.name().equals("wikipediaFlagColorCombination"))
-                .findFirst().orElseThrow().copy());
         var parameters = new LinkedHashMap<>(shippedTemplate.groupSource().parameters());
         parameters.put("sectionValues", """
                 White / White, red = white, red
@@ -414,6 +411,10 @@ class WikipediaListGroupBuildTest {
         var relabeled = groups.root().getChildren().stream().filter(group -> group.getDisplayName().equals("Red and white¹"))
                 .findFirst().orElseThrow();
         assertEquals(List.of("white", "red"), FieldSet.of(relabeled).read("colors"));
+        var savedGoldGroup = groups.root().getChildren().stream()
+                .filter(group -> "Gold, red, green".equals(group.getDisplayName())).findFirst().orElseThrow();
+        var savedGoldSource = (LinkedTextSequence) FieldSet.of(savedGoldGroup).read(GroupSource.FIELD.name());
+        assertEquals(1, savedGoldSource.urls().size());
         var cards = reopened.instances().stream().collect(Collectors.toMap(Viewable::getIdentifier, value -> value));
         var schema = reopened.fieldSchema("Country");
         assertEquals(List.of("white", "blue"), FieldSet.of(cards.get("Q1"), schema).read("flagColors"));
@@ -475,8 +476,12 @@ class WikipediaListGroupBuildTest {
         var enrichedSchema = enrichedDomain.fieldSchema("Country");
         var exact = FieldSet.of(enrichedCards.get("Q3"), enrichedSchema);
         assertEquals(List.of("orange"), exact.read("flagColors"));
-        assertEquals(List.of("Gold, red, green"), ((List<?>) exact.read("wikipediaFlagColorCombination")).stream()
-                .map(ViewableGroup.class::cast).map(ViewableGroup::getDisplayName).toList());
+        var evidence = ConfiguredGroups.bindingForGroupClass(enrichedDomain.groupRootBindings(), template.name());
+        var goldGroup = evidence.root().getChildren().stream()
+                .filter(group -> "Gold, red, green".equals(group.getDisplayName())).findFirst().orElseThrow();
+        assertEquals(List.of("Q3"), goldGroup.getMembers().stream().map(Viewable::getIdentifier).toList());
+        assertEquals(savedGoldSource.urls(),
+                ((LinkedTextSequence) FieldSet.of(goldGroup).read(GroupSource.FIELD.name())).urls());
         assertEquals(List.of("white", "blue"),
                 FieldSet.of(enrichedCards.get("Q1"), enrichedSchema).read("flagColors"));
         var graph = SixDegreesPaths.playGraph(enrichedCards.values(), List.of(rule), ignored -> enrichedSchema);

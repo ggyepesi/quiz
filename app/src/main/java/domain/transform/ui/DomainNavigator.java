@@ -6,6 +6,7 @@ import domain.config.GeneratedProjectModel;
 import domain.workbench.ui.ProjectCreation;
 import domain.workbench.ui.ProjectManagement;
 import domain.workbench.ui.ProjectPicker;
+import objectview.utils.swing.SwingWindowActivation;
 import process.swing.Dialogs;
 
 import javax.swing.BorderFactory;
@@ -49,6 +50,7 @@ public final class DomainNavigator {
 
     public static void show(Supplier<List<DomainEntry>> entries, String title, String openLabel,
             BiFunction<DomainModel, String, JFrame> opener) {
+        SwingWindowActivation.rememberApplicationWindows();
         SwingUtilities.invokeLater(() -> showDomains(entries, title, openLabel, opener));
     }
 
@@ -59,6 +61,7 @@ public final class DomainNavigator {
     public static void showProjects(DomainStorage storage, Supplier<List<DomainEntry>> entries,
             String title, BiFunction<DomainModel, String, ProjectWindow> opener,
             Function<GeneratedProjectModel, DomainModel> startProject, Runnable exit) {
+        SwingWindowActivation.rememberApplicationWindows();
         SwingUtilities.invokeLater(() -> {
             var picker = new ProjectPicker();
             var create = new JButton("New project…");

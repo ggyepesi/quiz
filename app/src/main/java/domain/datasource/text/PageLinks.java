@@ -165,10 +165,10 @@ public final class PageLinks {
         return clean.outerHtml();
     }
 
-    static void requireSelector(String name, String selector, String url) {
-        if (selector.isBlank()) throw new IllegalArgumentException("Enter the " + name + ".");
+    static void requireSelector(String name, String selector) {
+        if (selector == null || selector.isBlank()) throw new IllegalArgumentException("Enter the " + name + ".");
         try {
-            Selector.select(selector, new Document(url));
+            Selector.select(selector, new Document(""));
         } catch (Selector.SelectorParseException invalid) {
             throw new IllegalArgumentException(name + " is not valid CSS: " + invalid.getMessage());
         }

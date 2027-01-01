@@ -255,13 +255,14 @@ public class WikidataApiClient {
         List<SearchResult> results = new ArrayList<>();
 
         JsonNode search = root.path("search");
+        if (root.has("error")) throw new IOException(root.path("error").path("info").asText("Wikidata search failed."));
         if (search.isArray()) {
             for (JsonNode hit : search) {
                 String qid         = hit.path("id").asText();
                 String label       = hit.path("label").asText();
                 String description = hit.path("description").asText();
                 String url         = hit.path("url").asText();
-                results.add(new SearchResult(qid, label, description, url));
+                results.add(new SearchResult(qid, label, description, url, hit.path("match").path("text").asText()));
             }
         }
 
@@ -352,7 +353,12 @@ public class WikidataApiClient {
             String qid,
             String label,
             String description,
-            String url) {
+            String url,
+            String matchedText) {
+
+        public SearchResult(String qid, String label, String description, String url) {
+            this(qid, label, description, url, "");
+        }
 
         @Override
         public String toString() {

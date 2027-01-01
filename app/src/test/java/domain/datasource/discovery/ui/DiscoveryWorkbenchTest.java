@@ -378,6 +378,55 @@ class DiscoveryWorkbenchTest {
         });
     }
 
+    @Test void groupDiscoveryStartsWithAPageAndShowsMarksInItsExistingResults() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var existing = deity("Q683135", "Dezső Czigány", "Dezső Czigány");
+            try (var workbench = workbench(domain(existing), null)) {
+                var panel = field(workbench, "wikipediaMembership", WikipediaMembershipDiscoveryPanel.class);
+                var entry = field(panel, "entry", javax.swing.JTabbedPane.class);
+                assertEquals("From a page", entry.getTitleAt(entry.getSelectedIndex()));
+                assertTrue(field(panel, "openPage", JButton.class).isEnabled());
+                assertTrue(workbench.selection().populate("EgyptianDeity"));
+
+                var source = new SourceDocument("Wikipedia (English)", "The Eight (painters)", "The Eight (painters)",
+                        "https://en.wikipedia.org/wiki/The_Eight_(painters)", "1362193601", null, "2026-12-29T00:00:00Z");
+                var group = new domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Group(
+                        null, "The Eight", "The Eight (painters)", List.of());
+                var member = new domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Member(
+                        "Q683135", existing.getDisplayName(), "Dezső Czigány", 0);
+                var evidence = EvidenceFragment.excerpt(source, "Introduction", "Dezső Czigány was a member of The Eight.");
+                var passage = new domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Passage(
+                        evidence, "", List.of(member));
+                var match = new domain.datasource.text.PageMembershipDiscovery.NameMatch("The Eight", true, evidence,
+                        null, List.of(new wikidata.api.WikidataApiClient.SearchResult("Q652003", "The Eight", "Hungarian group", ""),
+                                new wikidata.api.WikidataApiClient.SearchResult("Q999999991", "The Eight", "American group in this fixture", "")), "");
+                panel.showPagePreview(new domain.datasource.text.PageMembershipDiscovery.Preview(
+                        group, evidence, "Names marked in the source passages", List.of(passage), List.of(match)));
+
+                var tree = workbench.navigator().tree();
+                var action = child(child(root(tree), "Wikipedia"), "Discover groups from Wikipedia");
+                assertEquals(List.of("(1) Groups", "(1) Members of The Eight", "(1) Wikidata candidates"), children(tree, action));
+                assertSame(child(action, "(1) Members of The Eight"), tree.getLastSelectedPathComponent());
+                select(tree, child(action, "(1) Groups"));
+                var outline = field(workbench.navigator(), "outline", GroupTreeView.class);
+                var card = (DynamicViewable) outline.selectedGroup().getMembers().iterator().next();
+                assertEquals("Names marked in the source passages", card.get("Pattern"));
+                assertEquals(List.of("https://en.wikipedia.org/w/index.php?oldid=1362193601"),
+                        ((LinkedTextSequence) card.get("Page evidence")).urls());
+                select(tree, child(action, "(1) Members of The Eight"));
+                var reviewed = (DynamicViewable) outline.selectedGroup().getMembers().iterator().next();
+                assertSame(existing, reviewed.get("Matching card"));
+                select(tree, child(action, "(1) Wikidata candidates"));
+                var candidate = (DynamicViewable) outline.selectedGroup().getMembers().iterator().next();
+                assertEquals(List.of("https://www.wikidata.org/wiki/Q652003", "https://www.wikidata.org/wiki/Q999999991"),
+                        ((LinkedTextSequence) candidate.get("Candidates")).urls());
+                assertEquals(List.of("https://en.wikipedia.org/w/index.php?oldid=1362193601"),
+                        ((LinkedTextSequence) candidate.get("Evidence")).urls());
+                assertNull(existing.wikipediaArticle(), "preview does not modify the saved card");
+            }
+        });
+    }
+
     @Test void configurationSuggestionsAreOfferedOnlyForOneToFiveSelectedCards() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var cards = java.util.stream.IntStream.rangeClosed(1, 6)

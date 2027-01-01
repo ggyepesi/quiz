@@ -1060,14 +1060,21 @@ class CountriesModelTest {
                         "Orange, white", Set.of("Q30"), "Colours to verify", Set.of("Q17012")),
                 outline.root().getChildren().stream().collect(Collectors.toMap(Viewable::getDisplayName,
                         group -> group.getMembers().stream().map(Viewable::getIdentifier).collect(Collectors.toSet()))));
-        var country = loaded.instancesOf("Country").stream().filter(value -> value.getIdentifier().equals("Q27"))
-                .findFirst().orElseThrow();
-        var countryFields = FieldSet.of(country);
-        var exactLink = (Viewable) ((List<?>) countryFields.read("flagColorCombination")).getFirst();
-        var evidenceLink = (Viewable) ((List<?>) countryFields.read("wikipediaFlagColorCombination")).getFirst();
-        assertEquals("Green, orange, white", exactLink.getDisplayName());
-        assertEquals("White, gold, green", evidenceLink.getDisplayName());
-        assertEquals(List.of(source.recordUrl()), ((LinkedTextSequence) FieldSet.of(evidenceLink)
+        var exactGroup = outline.root().getChildren().stream()
+                .filter(group -> group.getDisplayName().equals("Green, orange, white")).findFirst().orElseThrow();
+        for (String id : List.of("Q27", "Q1032")) {
+            var country = loaded.instancesOf("Country").stream().filter(value -> value.getIdentifier().equals(id))
+                    .findFirst().orElseThrow();
+            var fields = FieldSet.of(country, loaded.fieldSchema("Country"));
+            assertNull(fields.field("wikipediaFlagColorCombination"));
+            assertEquals(List.of(exactGroup), fields.read("flagColorCombination"));
+        }
+        var evidenceOutline = ConfiguredGroups.bindingForGroupClass(loaded.groupRootBindings(), evidence.name());
+        var evidenceGroup = evidenceOutline.root().getChildren().stream()
+                .filter(group -> group.getDisplayName().equals("White, gold, green")).findFirst().orElseThrow();
+        assertEquals(Set.of("Q27", "Q1032", "Q17012"), evidenceGroup.getMembers().stream()
+                .map(Viewable::getIdentifier).collect(Collectors.toSet()));
+        assertEquals(List.of(source.recordUrl()), ((LinkedTextSequence) FieldSet.of(evidenceGroup)
                 .read(GroupSource.FIELD.name())).urls());
         assertEquals(List.of(evidence.id()), ProjectLoad.read(snapshot).templateGroups().stream()
                 .map(TemplateGroupSnapshot::templateId).toList());

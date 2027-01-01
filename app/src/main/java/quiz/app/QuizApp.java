@@ -1,5 +1,6 @@
 package quiz.app;
 
+import objectview.utils.swing.SwingWindowActivation;
 import quiz.QuizFactory;
 
 import javax.swing.SwingUtilities;
@@ -9,6 +10,7 @@ public final class QuizApp {
     private QuizApp() { }
 
     public static void main(String[] args) {
+        SwingWindowActivation.rememberApplicationWindows();
         SwingUtilities.invokeLater(QuizFactory::showQuizSelector);
     }
 }

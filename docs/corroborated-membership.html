@@ -50,9 +50,32 @@ Two parts, agreed together:
 <strong>policy</strong>, which decides between those sources. Directive 9 in <code>CLAUDE.md</code> now carries the
 agreed wording quoted under <a href="#proposed-directive-change">Proposed directive change</a>.
 The plan, in context, is in <code>docs/datasource-architecture.html</code>.</p>
+<h2 id="discovery-from-a-page">Discovery from a page</h2>
+<p>Open <strong>Discovery → Wikipedia → Discover groups from Wikipedia → From a page</strong>.
+Choose the <strong>Group template</strong>, enter a public HTTPS page under <strong>Page URL</strong>, and click <strong>Open page…</strong>.
+Click a linked name or select text and choose <strong>Mark selection…</strong>. In the prompt, label it
+<strong>Group</strong> or <strong>Member</strong>. Mark the page title when it identifies the group. To mark several names
+in one drag, highlight the list and choose <strong>Mark selection… → Members list</strong>.
+Leave out dates and surrounding text. If a linked name is repeated in a web passage and
+appears as plain text, highlight it to mark it.</p>
+<p><strong>Preview matches</strong> opens <strong>Members of …</strong> when it finds members and shows the pattern
+above the results. <strong>Groups</strong> also shows the pattern and its source. If individual member
+marks bound consecutive links in one passage, the preview includes the links between them.
+<strong>Members list</strong> uses the names inside the highlighted text. <strong>Members of …</strong> shows each name, its evidence, and
+whether it has a saved card. Unresolved names stay visible for review.</p>
+<p>When a marked name has no Wikipedia or Wikidata link, <strong>Wikidata candidates</strong> shows the
+matching entries next to the cited passage. Each entry links to Wikidata and includes its
+description when available. The candidates are for review only: an unlinked name is identified
+only by the one saved card with that name in the group template's class, and stays unresolved
+when Wikidata also has another entry with exactly that name.</p>
+<p>On <a href="https://en.wikipedia.org/wiki/The_Eight_(painters)">The Eight</a>, mark the page title as
+<strong>Group</strong>, then highlight Róbert Berény through Lajos Tihanyi and choose <strong>Members list</strong>. Choose
+<strong>Movements</strong> in Painting. The preview cites the article revision and keeps the later links
+to influences outside the selected list. The result uses the existing group card, missing
+member card, and cited membership reviews when you choose to save.</p>
 <h2 id="discovery-from-saved-class-instances">Discovery from saved class instances</h2>
 <p>In Unified Workbench, choose the saved class in <strong>Datasource instance selection</strong>, then open
-<strong>Discovery → Wikipedia → Discover groups from Wikipedia</strong>. The action shows the full class scope.
+<strong>Discovery → Wikipedia → Discover groups from Wikipedia → From saved instances</strong>. The action shows the full class scope.
 Enter the phrases that must precede an article link and the required Wikidata <strong>instance of</strong> item.
 It checks the English introductions, verifies candidate links in their cited article passages,
 and groups the results by Wikidata identity. <strong>Needs review</strong> shows individual items with the
@@ -98,6 +121,11 @@ shows the fetched page's text and links without scripts or images. Hovering a li
 destination. <strong>Show link rules</strong> shows the <strong>Entry link rule</strong> and <strong>Profile link rule</strong> that
 Discovery will use, so you can inspect or edit them. A rule that would match more than 50
 entries is not offered; click an entry inside a smaller part of the page.</p>
+<p>Choose <strong>Save page map…</strong> to name the two reviewed link rules and save them in the current
+project. To reuse them, enter another <strong>List URL</strong>, select the name under <strong>Saved page map</strong>,
+and choose <strong>Preview page map…</strong>. The preview highlights the matches and selects the first
+entry for <strong>Review sample profile</strong>. After reviewing its Wikipedia link, choose <strong>Use page map</strong>.
+You can then run <strong>Preview groups from a linked list</strong> with the group criteria for this run.</p>
 <p>The group preview checks up to 50 entries using their explicit English Wikipedia links.
 Set the same <strong>Introduction link after phrase</strong>, <strong>Group instance of</strong>, and
 <strong>Members sentence starts with</strong> criteria used by Wikipedia group discovery.
@@ -160,7 +188,8 @@ and leaves the group's identity for review.</p>
 </tr>
 </tbody>
 </table></div>
-<p>These preview settings are session inputs. After Build, select an identified candidate and its
+<p>The page map saves only the two link rules. The list URL and group criteria are session inputs.
+After Build, select an identified candidate and its
 <strong>Group template</strong> in <strong>Group candidates</strong>. For the Hungarian Eight, select <strong>Movements</strong>.
 Use <strong>Review group card…</strong> if its card is missing, then <strong>Review missing member cards…</strong> to
 review and save any missing cards through reviewed generation. Both actions keep their sources.

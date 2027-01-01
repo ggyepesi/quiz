@@ -9,10 +9,38 @@ Two parts, agreed together:
 agreed wording quoted under [Proposed directive change](#proposed-directive-change).
 The plan, in context, is in `docs/datasource-architecture.html`.
 
+## Discovery from a page
+
+Open **Discovery → Wikipedia → Discover groups from Wikipedia → From a page**.
+Choose the **Group template**, enter a public HTTPS page under **Page URL**, and click **Open page…**.
+Click a linked name or select text and choose **Mark selection…**. In the prompt, label it
+**Group** or **Member**. Mark the page title when it identifies the group. To mark several names
+in one drag, highlight the list and choose **Mark selection… → Members list**.
+Leave out dates and surrounding text. If a linked name is repeated in a web passage and
+appears as plain text, highlight it to mark it.
+
+**Preview matches** opens **Members of …** when it finds members and shows the pattern
+above the results. **Groups** also shows the pattern and its source. If individual member
+marks bound consecutive links in one passage, the preview includes the links between them.
+**Members list** uses the names inside the highlighted text. **Members of …** shows each name, its evidence, and
+whether it has a saved card. Unresolved names stay visible for review.
+
+When a marked name has no Wikipedia or Wikidata link, **Wikidata candidates** shows the
+matching entries next to the cited passage. Each entry links to Wikidata and includes its
+description when available. The candidates are for review only: an unlinked name is identified
+only by the one saved card with that name in the group template's class, and stays unresolved
+when Wikidata also has another entry with exactly that name.
+
+On [The Eight](https://en.wikipedia.org/wiki/The_Eight_(painters)), mark the page title as
+**Group**, then highlight Róbert Berény through Lajos Tihanyi and choose **Members list**. Choose
+**Movements** in Painting. The preview cites the article revision and keeps the later links
+to influences outside the selected list. The result uses the existing group card, missing
+member card, and cited membership reviews when you choose to save.
+
 ## Discovery from saved class instances
 
 In Unified Workbench, choose the saved class in **Datasource instance selection**, then open
-**Discovery → Wikipedia → Discover groups from Wikipedia**. The action shows the full class scope.
+**Discovery → Wikipedia → Discover groups from Wikipedia → From saved instances**. The action shows the full class scope.
 Enter the phrases that must precede an article link and the required Wikidata **instance of** item.
 It checks the English introductions, verifies candidate links in their cited article passages,
 and groups the results by Wikidata identity. **Needs review** shows individual items with the
@@ -65,6 +93,12 @@ destination. **Show link rules** shows the **Entry link rule** and **Profile lin
 Discovery will use, so you can inspect or edit them. A rule that would match more than 50
 entries is not offered; click an entry inside a smaller part of the page.
 
+Choose **Save page map…** to name the two reviewed link rules and save them in the current
+project. To reuse them, enter another **List URL**, select the name under **Saved page map**,
+and choose **Preview page map…**. The preview highlights the matches and selects the first
+entry for **Review sample profile**. After reviewing its Wikipedia link, choose **Use page map**.
+You can then run **Preview groups from a linked list** with the group criteria for this run.
+
 The group preview checks up to 50 entries using their explicit English Wikipedia links.
 Set the same **Introduction link after phrase**, **Group instance of**, and
 **Members sentence starts with** criteria used by Wikipedia group discovery.
@@ -92,7 +126,8 @@ and leaves the group's identity for review.
 | Text before names | `American artists` |
 | Text after names | `—traveled` |
 
-These preview settings are session inputs. After Build, select an identified candidate and its
+The page map saves only the two link rules. The list URL and group criteria are session inputs.
+After Build, select an identified candidate and its
 **Group template** in **Group candidates**. For the Hungarian Eight, select **Movements**.
 Use **Review group card…** if its card is missing, then **Review missing member cards…** to
 review and save any missing cards through reviewed generation. Both actions keep their sources.

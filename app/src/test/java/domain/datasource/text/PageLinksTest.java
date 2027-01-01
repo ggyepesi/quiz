@@ -69,6 +69,20 @@ public class PageLinksTest {
         return page(PROFILE, profile("Ari_North"));
     }
 
+    public static PageLinks anotherList() throws Exception {
+        return page("https://example.test/another-list", """
+                <main>
+                  <div class="entry-name"><a href="/members/drew">Drew</a></div>
+                  <div class="entry-name"><a href="/members/elliot">Elliot</a></div>
+                  <a href="/help">Help</a>
+                </main>
+                """);
+    }
+
+    public static PageLinks anotherProfile() throws Exception {
+        return page("https://example.test/members/drew", profile("Drew_West"));
+    }
+
     private static PageLinks page(String url, String html) throws Exception {
         return PageLinks.parse(url, html.getBytes(StandardCharsets.UTF_8));
     }

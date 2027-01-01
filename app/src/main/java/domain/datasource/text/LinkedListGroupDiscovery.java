@@ -237,7 +237,7 @@ public final class LinkedListGroupDiscovery implements Query<LinkedListGroupDisc
         return articleTitle(link.url()) != null;
     }
 
-    private static String articleTitle(String url) {
+    static String articleTitle(String url) {
         URI link = URI.create(url);
         String path = link.getPath();
         if (!ARTICLE_HOST.equalsIgnoreCase(link.getHost()) || !path.startsWith("/wiki/") || path.length() <= 6

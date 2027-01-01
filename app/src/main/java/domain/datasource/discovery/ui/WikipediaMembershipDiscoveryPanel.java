@@ -3,7 +3,11 @@ package domain.datasource.discovery.ui;
 import domain.DomainModel;
 import domain.build.MembershipBuild;
 import domain.curation.ReviewedAdmission;
+import domain.curation.ValueSource;
+import domain.datasource.EntityRef;
 import domain.datasource.evidence.EvidenceFragment;
+import domain.datasource.evidence.ExtractedClaim;
+import domain.datasource.text.PageMembershipDiscovery;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Group;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Member;
@@ -15,6 +19,9 @@ import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Excha
 import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Provider;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Suggestion;
 import domain.membership.CorroboratedMembership.WikipediaSentenceList;
+import domain.membership.CorroboratedMembership.Identity;
+import domain.enrichment.CitedMembership;
+import domain.provenance.SourceIdentities;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.DynamicViewable;
 import domain.transform.app.ConfiguredGroups;
@@ -56,15 +63,19 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     static final String TITLE = "Discover groups from Wikipedia";
     private static final String GROUP = "Wikipedia group candidate";
     private static final String MEMBER = "Wikipedia member candidate";
+    private static final String NAME_MATCH = "Wikidata name match";
     private static final String REVIEW = "Wikipedia discovery review item";
     private static final String SUGGESTION = "Suggested configuration";
     private static final String SAMPLE = "Sample preview";
 
     static {
         RecordTypes.declare(GROUP, RecordTypes.display("Group"), RecordTypes.value("Wikidata"),
-                RecordTypes.value("Wikipedia"), RecordTypes.value("Biography evidence"));
+                RecordTypes.value("Wikipedia"), RecordTypes.value("Biography evidence"),
+                RecordTypes.text("Pattern"), RecordTypes.value("Page evidence"));
         RecordTypes.declare(MEMBER, RecordTypes.display("Name"), RecordTypes.text("Saved card"),
-                RecordTypes.value("Wikidata"), RecordTypes.value("Evidence"));
+                RecordTypes.value("Wikidata"), RecordTypes.value("Evidence"), RecordTypes.reference("Matching card"));
+        RecordTypes.declare(NAME_MATCH, RecordTypes.display("Name"), RecordTypes.text("Marked as"),
+                RecordTypes.value("Match"), RecordTypes.value("Candidates"), RecordTypes.value("Evidence"));
         RecordTypes.declare(REVIEW, RecordTypes.display("Item"), RecordTypes.text("Finding"),
                 RecordTypes.value("Wikipedia"), RecordTypes.value("Wikidata"));
         RecordTypes.declare(SUGGESTION, RecordTypes.display("Suggestion"), RecordTypes.text("Model"),
@@ -91,6 +102,15 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     private final JTextField type = new JTextField(8);
     private final JComboBox<GroupReviewDestination> template = new JComboBox<>();
     private final JTextField prefix = new JTextField(21);
+    private final JTabbedPane entry = new JTabbedPane();
+    private final JTextField pageUrl = new JTextField(30);
+    private final JButton openPage = new JButton("Open page…");
+    private final JButton reviewPageMembers = new JButton("Review cited membership…");
+    private final PageMembershipDiscovery pageDiscovery = new PageMembershipDiscovery();
+    private PageMembershipDiscovery.Page page;
+    private PageMembershipDiscovery.Marks marks;
+    private PageMembershipDiscovery.Preview pagePreview;
+    private String openedUrl;
     private final JButton scan = new JButton(TITLE);
     private final JButton selectInstances = new JButton("Select instances");
     private final JButton suggest = new JButton("Suggest configuration…");
@@ -107,6 +127,7 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     private final JTextArea selectedCardsNotice = new JTextArea(2, 32);
     private DiscoveryResultListener listener = DiscoveryResultListener.NONE;
     private BooleanSupplier mayWrite = () -> false;
+    private Runnable linksAccepted = () -> { };
     private BiConsumer<String, List<ReviewedAdmission>> generate;
     private File snapshot;
     private String scannedClass;
@@ -123,6 +144,7 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     private List<CitedMember> selectedMembers = List.of();
     private boolean closed;
     private boolean refreshing;
+    private boolean rebindingTemplates;
 
     WikipediaMembershipDiscoveryPanel(Supplier<DomainModel> domain, BoundedInstanceSelection selection,
             SwingQuerySession host) {
@@ -140,7 +162,6 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         var inputs = new JPanel(new WrapLayout(FlowLayout.LEADING, 6, 2));
         input(inputs, "Introduction link after phrase (use | for alternatives)", phrases);
         input(inputs, "Group instance of (Wikidata ID)", type);
-        input(inputs, "Group template", template);
         input(inputs, "Members sentence starts with", prefix);
         scan.setName(ACTION + ".scan");
         suggest.setToolTipText("Use Add selection to choose 1–" + WikipediaMembershipSuggestion.MAX_SAMPLE
@@ -150,10 +171,10 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         var logs = new JButton("Query logs");
         logs.addActionListener(event -> queries.showLogs(this));
         var buttons = new JPanel(new WrapLayout(FlowLayout.LEADING, 6, 2));
-        for (var button : List.of(scan, selectInstances, suggest, cancel, logs)) buttons.add(button);
-        var header = new JPanel(new BorderLayout(4, 4));
-        header.add(inputs, BorderLayout.NORTH);
-        header.add(buttons, BorderLayout.CENTER);
+        for (var button : List.of(scan, selectInstances, suggest)) buttons.add(button);
+        var savedInstances = new JPanel(new BorderLayout(4, 4));
+        savedInstances.add(inputs, BorderLayout.NORTH);
+        savedInstances.add(buttons, BorderLayout.CENTER);
         selectedCardsNotice.setEditable(false);
         selectedCardsNotice.setOpaque(false);
         selectedCardsNotice.setLineWrap(true);
@@ -163,8 +184,20 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         selectedNotice.setPreferredSize(new Dimension(200, 47));
         notices.add(selectedNotice, BorderLayout.NORTH);
         statusScroll.setPreferredSize(new Dimension(200, 57));
-        notices.add(statusScroll, BorderLayout.CENTER);
-        header.add(notices, BorderLayout.SOUTH);
+        savedInstances.add(notices, BorderLayout.SOUTH);
+        var pageForm = new JPanel(new WrapLayout(FlowLayout.LEADING, 6, 2));
+        input(pageForm, "Page URL", pageUrl);
+        pageForm.add(openPage);
+        entry.addTab("From a page", pageForm);
+        entry.addTab("From saved instances", savedInstances);
+        var header = new JPanel(new BorderLayout(4, 4));
+        var groupTemplate = new JPanel(new WrapLayout(FlowLayout.LEADING, 6, 2));
+        input(groupTemplate, "Group template", template);
+        groupTemplate.add(cancel);
+        groupTemplate.add(logs);
+        header.add(entry, BorderLayout.NORTH);
+        header.add(groupTemplate, BorderLayout.CENTER);
+        header.add(statusScroll, BorderLayout.SOUTH);
         add(header, BorderLayout.NORTH);
         var empty = new JPanel(new BorderLayout());
         empty.setBorder(BorderFactory.createTitledBorder("Discovery results"));
@@ -178,9 +211,24 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         previewSuggestion.addActionListener(event -> previewSuggestion());
         applySuggestion.addActionListener(event -> applySuggestion());
         read.addActionListener(event -> read());
+        openPage.addActionListener(event -> openPage());
+        pageUrl.addActionListener(event -> openPage());
+        reviewPageMembers.addActionListener(event -> reviewPageMembers());
+        entry.addChangeListener(event -> {
+            rebindTemplates();
+            showScope();
+        });
         addGroup.addActionListener(event -> generateGroup());
         addMembers.addActionListener(event -> generateMembers());
-        template.addActionListener(event -> updateActions());
+        template.addActionListener(event -> {
+            if (rebindingTemplates) return;
+            if (pagePreview != null) {
+                resetReport();
+                clearResults();
+                setStatus("Open the page again to preview your marks for the selected group template.");
+            }
+            updateActions();
+        });
         SwingCancellationConfirmation.wire(cancel, this, queries.runner()::isRunning, queries.runner()::cancel);
         queries.runner().onRunningChanged(active -> {
             selection.setRunning(this, active);
@@ -209,9 +257,10 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         selectInstances.setVisible(true);
     }
 
-    void projectEdits(BooleanSupplier mayWrite,
+    void projectEdits(BooleanSupplier mayWrite, Runnable linksAccepted,
             BiConsumer<String, List<ReviewedAdmission>> generate) {
         this.mayWrite = mayWrite;
+        this.linksAccepted = linksAccepted;
         this.generate = generate;
         refresh();
     }
@@ -226,15 +275,19 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         File file = backing == null ? null : backing.snapshotFile();
         if (!Objects.equals(snapshot, file)) {
             snapshot = file;
+            page = null;
+            marks = null;
+            openedUrl = null;
             discovery = new WikipediaMembershipDiscovery();
             resetReport();
             clearResults();
         }
         rebindTemplates();
         showScope();
-        if (report != null && Objects.equals(scannedClass, selection.className())) {
-            publish(membersOf == null ? 0 : 1);
-            setStatus(report.summary() + ". Saved-card links reflect the current project.");
+        if (report != null && (pagePreview != null || Objects.equals(scannedClass, selection.className()))) {
+            publish(membersOf == null || pagePreview != null && passages.isEmpty() ? 0 : 1);
+            if (pagePreview != null) showPagePreviewStatus();
+            else setStatus(report.summary() + ". Saved-card links reflect the current project.");
         } else if (hadSuggestion) {
             clearResults();
         }
@@ -242,25 +295,41 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
 
     private void rebindTemplates() {
         var old = (GroupReviewDestination) template.getSelectedItem();
-        template.removeAllItems();
         var model = domain.get();
-        if (selection.className() == null) return;
-        for (var option : GroupReviewDestination.available(model)) {
-            if (!model.isSubclassOf(selection.className(), option.memberClass())) continue;
-            template.addItem(option);
-            if (old != null && old.template().id().equals(option.template().id())) template.setSelectedItem(option);
+        boolean fromPage = entry.getSelectedIndex() == 0;
+        rebindingTemplates = true;
+        try {
+            template.removeAllItems();
+            for (var option : GroupReviewDestination.available(model)) {
+                if (!fromPage && (selection.className() == null
+                        || !model.isSubclassOf(selection.className(), option.memberClass()))) continue;
+                template.addItem(option);
+                if (old != null && old.template().id().equals(option.template().id())) template.setSelectedItem(option);
+            }
+        } finally {
+            rebindingTemplates = false;
+        }
+        if (pagePreview != null && !Objects.equals(templateId(old),
+                templateId((GroupReviewDestination) template.getSelectedItem()))) {
+            resetReport();
+            clearResults();
         }
     }
 
+    private static String templateId(GroupReviewDestination destination) {
+        return destination == null ? null : destination.template().id();
+    }
+
     private void showScope() {
-        if ((report != null && !Objects.equals(scannedClass, selection.className()))
+        if ((report != null && pagePreview == null && !Objects.equals(scannedClass, selection.className()))
                 || (suggestion != null && !Objects.equals(suggestionClass, selection.className()))) {
             resetReport();
             resetSuggestion();
             clearResults();
         }
         if (report == null && suggestion == null) {
-            setStatus("Scope: " + selection.availableInstances().size() + " saved "
+            setStatus(entry.getSelectedIndex() == 0 ? "Open a page, then mark the group and any member names."
+                    : "Scope: " + selection.availableInstances().size() + " saved "
                     + (selection.className() == null ? "cards" : selection.className() + " cards")
                     + " in Datasource instance selection. This action reads the whole class scope.");
         }
@@ -272,6 +341,9 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         boolean ready = !closed && !running && selection.canRun();
         scan.setEnabled(ready && snapshot != null && !selection.availableInstances().isEmpty());
         scan.setText(running ? "Reading Wikipedia…" : TITLE);
+        openPage.setEnabled(ready);
+        openPage.setText(running && entry.getSelectedIndex() == 0 ? "Reading page…" : "Open page…");
+        pageUrl.setEditable(!running);
         int sampleSize = selection.size();
         selectInstances.setEnabled(ready);
         selectedCardsNotice.setText(sampleSize == 0 ? "No cards selected for Suggest configuration."
@@ -287,14 +359,89 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         type.setEnabled(!running);
         prefix.setEnabled(!running);
         template.setEnabled(!running);
-        boolean groupSelected = selectedGroup != null;
-        read.setEnabled(ready && groupSelected);
+        boolean groupSelected = selectedGroup != null && selectedGroup.qid() != null;
+        read.setEnabled(ready && groupSelected && pagePreview == null);
         var destination = (GroupReviewDestination) template.getSelectedItem();
         boolean writable = ready && destination != null && generate != null;
         addGroup.setEnabled(writable && groupSelected && findCard(destination.groupClass(), selectedGroup.qid()) == null);
         addMembers.setEnabled(writable && selectedMembers.stream().anyMatch(value ->
-                value.member().qid() != null && findCard(scannedClass, value.member().qid()) == null));
+                value.member().qid() != null && findCard(memberClass(), value.member().qid()) == null)
+                && (pagePreview == null || pageMembershipTarget(destination) != null));
+        reviewPageMembers.setEnabled(ready && pagePreview != null && pageMembershipTarget(destination) != null
+                && passages.stream().flatMap(passage -> passage.members().stream())
+                        .anyMatch(member -> findCard(memberClass(), member.qid()) != null));
         sentenceAction.refresh();
+    }
+
+    private void openPage() {
+        if (!openPage.isEnabled()) return;
+        var url = pageUrl.getText().strip();
+        if (page != null && url.equals(openedUrl)) {
+            markPage(page);
+            return;
+        }
+        try {
+            var read = pageDiscovery.open(url);
+            var project = snapshot;
+            setStatus("Opening " + url + "…");
+            queries.runner().runOnCompletion(read, loaded -> SwingUtilities.invokeLater(() -> {
+                if (closed || !Objects.equals(project, snapshot) || !url.equals(pageUrl.getText().strip())) return;
+                page = loaded;
+                openedUrl = url;
+                marks = null;
+                markPage(loaded);
+            }), error -> setStatus("Could not open the page. " + error.getMessage()),
+                    () -> setStatus("Page loading cancelled."));
+        } catch (IllegalArgumentException invalid) {
+            setStatus(invalid.getMessage());
+        }
+    }
+
+    private void markPage(PageMembershipDiscovery.Page loaded) {
+        PageMembershipPicker.open(this, loaded, marks, approved -> {
+            marks = approved;
+            var destination = (GroupReviewDestination) template.getSelectedItem();
+            var groupNames = savedNames(destination == null ? null : destination.groupClass());
+            var memberNames = savedNames(destination == null ? selection.className() : destination.memberClass());
+            setStatus("Matching the marked names to Wikipedia, Wikidata and saved cards…");
+            queries.runner().runOnCompletion(pageDiscovery.preview(approved, groupNames::get, memberNames::get),
+                    result -> {
+                        if (!closed && page == loaded) showPagePreview(result);
+                    }, error -> setStatus("Could not preview matches. " + error.getMessage()),
+                    () -> setStatus("Preview cancelled."));
+        });
+    }
+
+    private Map<String, String> savedNames(String className) {
+        var names = new LinkedHashMap<String, String>();
+        if (className != null) {
+            for (var card : domain.get().instancesOf(className)) {
+                // A second card with the same name leaves the selection unresolved.
+                names.merge(card.getDisplayName(), Objects.requireNonNullElse(SourceIdentities.wikidataQid(card), ""),
+                        (first, second) -> "");
+            }
+        }
+        names.values().removeIf(String::isBlank);
+        return names;
+    }
+
+    void showPagePreview(PageMembershipDiscovery.Preview preview) {
+        resetReport();
+        resetSuggestion();
+        pagePreview = preview;
+        scannedClass = selection.className();
+        report = new WikipediaMembershipDiscovery.Scan(List.of(preview.group()), 1, 0, List.of());
+        membersOf = preview.group();
+        passages = preview.passages();
+        publish(passages.isEmpty() ? 0 : 1);
+        showPagePreviewStatus();
+    }
+
+    private void showPagePreviewStatus() {
+        long count = passages.stream().mapToLong(passage -> passage.members().size()).sum();
+        setStatus(membersOf.name() + " · " + count + (count == 1 ? " member name" : " member names") + " in the preview."
+                + (membersOf.qid() == null ? " The group identity needs review." : "")
+                + (pagePreview.nameMatches().isEmpty() ? "" : " See Wikidata candidates for the name matches and sources."));
     }
 
     private void scan() {
@@ -516,6 +663,7 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     }
 
     private void resetReport() {
+        pagePreview = null;
         report = null;
         scannedClass = null;
         selectedGroup = null;
@@ -535,19 +683,29 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         if (report != null) addDiscoveryResults();
         if (suggestion != null) addSuggestionResults();
         resultLayout.show(resultArea, "results");
-        listener.published(ACTION, results, Math.max(0, results.indexOfTab(active)));
+        int tab = Math.max(0, results.indexOfTab(active));
+        if (results.getTabCount() != 0) results.setSelectedIndex(tab);
+        listener.published(ACTION, results, tab);
         updateActions();
     }
 
     private void addDiscoveryResults() {
         var byCard = new LinkedHashMap<Viewable, Group>();
-        report.groups().forEach(group -> byCard.put(groupCard(group), group));
+        report.groups().forEach(group -> {
+            var card = groupCard(group);
+            if (pagePreview != null) {
+                card.put("Pattern", pagePreview.pattern());
+                card.put("Page evidence", quotedPassage(pagePreview.evidence()));
+            }
+            byCard.put(card, group);
+        });
         var groups = SearchableView.builder(List.copyOf(byCard.keySet())).columns(1)
                 .sample(DynamicViewable.recordSample("wikipedia-discovered-group", GROUP, byCard.keySet()))
                 .selectionListener(card -> { selectedGroup = byCard.get(card); updateActions(); })
                 .emptyMessage("No matching groups.").build();
         views.add(groups);
-        results.addResultTab("Groups", List.copyOf(byCard.keySet()), controls(groups, read, addGroup));
+        results.addResultTab("Groups", List.copyOf(byCard.keySet()), pagePreview == null
+                ? controls(groups, read, addGroup) : controls(groups, addGroup));
         if (membersOf != null) {
             var members = new LinkedHashMap<Viewable, CitedMember>();
             for (var passage : passages) for (Member member : passage.members()) {
@@ -559,12 +717,50 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
                     .selectionSetListener(cards -> {
                         selectedMembers = cards.stream().map(members::get).filter(Objects::nonNull).toList();
                         updateActions();
-                    }).emptyMessage("No linked members matched the sentence prefix.").build();
+                    }).emptyMessage(pagePreview == null ? "No linked members matched the sentence prefix."
+                            : "No member names were marked.").build();
             views.add(view);
-            results.addResultTab("Members of " + membersOf.name(), List.copyOf(members.keySet()),
-                    controls(view, addMembers, saveMembership));
+            var detail = pagePreview == null ? controls(view, addMembers, saveMembership)
+                    : controls(view, addMembers, reviewPageMembers);
+            if (pagePreview != null) {
+                detail.add(Dialogs.wrapped("Pattern · " + pagePreview.pattern()), BorderLayout.NORTH);
+            }
+            results.addResultTab("Members of " + membersOf.name(), List.copyOf(members.keySet()), detail);
+        }
+        if (pagePreview != null && !pagePreview.nameMatches().isEmpty()) {
+            var cards = new ArrayList<Viewable>();
+            for (var match : pagePreview.nameMatches()) cards.add(nameMatchCard(match, cards.size()));
+            var view = SearchableView.builder(cards).columns(1)
+                    .sample(DynamicViewable.recordSample("wikidata-name-match", NAME_MATCH, cards)).build();
+            views.add(view);
+            results.addResultTab("Wikidata candidates", cards, view);
         }
         addProblems("Needs review", report.problems());
+    }
+
+    private static Viewable nameMatchCard(PageMembershipDiscovery.NameMatch match, int index) {
+        var card = new DynamicViewable("wikidata-name-match-" + index, match.name());
+        card.type(NAME_MATCH);
+        card.put("Marked as", match.group() ? "Group" : "Member");
+        card.put("Match", match.lookupError().isEmpty() ? match.candidates().stream()
+                .filter(candidate -> candidate.qid().equals(match.qid())).findFirst()
+                .map(candidate -> LinkedTextSequence.of(candidateLink(candidate))).orElseGet(() -> itemLink(null))
+                : WikidataLinks.linkedText("Wikidata lookup failed. " + match.lookupError()));
+        var candidates = new ArrayList<LinkedTextSequence.Part>();
+        for (var candidate : match.candidates()) {
+            if (!candidates.isEmpty()) candidates.add(LinkedTextSequence.text("\n"));
+            candidates.add(candidateLink(candidate));
+            if (!candidate.description().isBlank()) candidates.add(LinkedTextSequence.text(" · " + candidate.description()));
+        }
+        if (!candidates.isEmpty()) card.put("Candidates", LinkedTextSequence.of(candidates.toArray(LinkedTextSequence.Part[]::new)));
+        else if (match.lookupError().isEmpty()) card.put("Candidates", "No candidates found");
+        card.put("Evidence", quotedPassage(match.evidence()));
+        return card;
+    }
+
+    private static LinkedTextSequence.Part candidateLink(wikidata.api.WikidataApiClient.SearchResult candidate) {
+        String label = candidate.label().isBlank() ? candidate.qid() : candidate.label() + " (" + candidate.qid() + ")";
+        return LinkedTextSequence.link(label, "https://www.wikidata.org/wiki/" + candidate.qid());
     }
 
     private void addSuggestionResults() {
@@ -622,10 +818,12 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
     }
 
     private static DynamicViewable groupCard(Group group) {
-        var card = new DynamicViewable(group.qid(), group.name());
+        var card = new DynamicViewable(Objects.requireNonNullElse(group.qid(), group.name()), group.name());
         card.type(GROUP);
         card.put("Wikidata", itemLink(group.qid()));
-        card.put("Wikipedia", link(group.articleTitle(), wikipedia.WikipediaArticleClient.pageUrl(group.articleTitle())));
+        if (!group.articleTitle().isBlank()) {
+            card.put("Wikipedia", link(group.articleTitle(), wikipedia.WikipediaArticleClient.pageUrl(group.articleTitle())));
+        }
         card.put("Biography evidence", group.mentions().stream().map(mention ->
                 quotedPassage(mention.evidence())).toList());
         return card;
@@ -637,8 +835,10 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
                 + cited.evidence().excerpt().hashCode() + ":" + member.title(), member.label());
         card.type(MEMBER);
         card.put("Wikidata", itemLink(member.qid()));
-        card.put("Saved card", member.qid() == null ? "Unresolved article identity"
-                : findCard(scannedClass, member.qid()) == null ? "Outside the saved class" : "In the saved class");
+        var saved = findCard(memberClass(), member.qid());
+        card.put("Saved card", member.qid() == null ? "Identity needs review"
+                : saved == null ? "Outside the saved class" : "In the saved class");
+        if (pagePreview != null && saved != null) card.put("Matching card", saved);
         card.put("Evidence", quotedPassage(cited.evidence()));
         return card;
     }
@@ -666,22 +866,73 @@ final class WikipediaMembershipDiscoveryPanel extends JPanel implements AutoClos
         if (!addGroup.isEnabled()) return;
         var destination = (GroupReviewDestination) template.getSelectedItem();
         var group = selectedGroup;
-        generate.accept(destination.groupClass(), destination.groupAdmissions(group.qid(), group.mentions()));
+        generate.accept(destination.groupClass(), pagePreview == null
+                ? destination.groupAdmissions(group.qid(), group.mentions())
+                : List.of(pageAdmission(destination.declaration(), group.qid(), group.qid(),
+                        "identifies group", pagePreview.evidence())));
     }
 
     private void generateMembers() {
         if (!addMembers.isEnabled()) return;
         var backing = domain.get().capability(ProjectBacking.class);
-        var type = backing.projectModel().findClass(scannedClass);
+        var className = memberClass();
+        var type = backing.projectModel().findClass(className);
         if (type == null || type.isImported() || !type.classKind().identityFromSource()) {
             setStatus("The selected class cannot acquire reviewed Wikidata identities.");
             return;
         }
         var admissions = selectedMembers.stream().filter(value -> value.member().qid() != null
-                && findCard(scannedClass, value.member().qid()) == null).map(value ->
-                WikipediaMembershipDiscovery.admission(type.declarationId(), value.member().qid(), membersOf.qid(),
-                        "has member", value.evidence())).distinct().toList();
-        if (!admissions.isEmpty()) generate.accept(scannedClass, admissions);
+                && findCard(className, value.member().qid()) == null).map(value -> pagePreview == null
+                ? WikipediaMembershipDiscovery.admission(type.declarationId(), value.member().qid(), membersOf.qid(),
+                        "has member", value.evidence())
+                : pageAdmission(type.declarationId(), value.member().qid(), membersOf.qid(), "has member", value.evidence()))
+                .distinct().toList();
+        if (!admissions.isEmpty()) generate.accept(className, admissions);
+    }
+
+    private String memberClass() {
+        var destination = (GroupReviewDestination) template.getSelectedItem();
+        return pagePreview != null && destination != null ? destination.memberClass() : scannedClass;
+    }
+
+    private ConfiguredGroups.MembershipTarget pageMembershipTarget(GroupReviewDestination destination) {
+        return membersOf == null || membersOf.qid() == null || destination == null ? null
+                : ConfiguredGroups.membershipTarget(domain.get(), destination.groupClass(), membersOf.qid(),
+                        destination.template().membersField());
+    }
+
+    private void reviewPageMembers() {
+        if (!reviewPageMembers.isEnabled() || !mayWrite.getAsBoolean()) return;
+        var model = domain.get();
+        var target = pageMembershipTarget((GroupReviewDestination) template.getSelectedItem());
+        if (target == null) return;
+        var className = memberClass();
+        var proposals = passages.stream().flatMap(passage -> CitedMembership.propose(model, target,
+                passage.evidence(), WikipediaMembershipDiscovery.revisionUrl(passage.evidence()),
+                passage.members().stream().map(member -> findCard(className, member.qid()))
+                        .filter(Objects::nonNull).distinct().toList()).stream()).toList();
+        CitedMembershipReview.open(this, model, membersOf.name(), proposals,
+                () -> {
+                    if (model != domain.get()) return false;
+                    // Resolving unapplied edits can replace the domain while asking for permission to write.
+                    return mayWrite.getAsBoolean() && model == domain.get();
+                }, () -> {
+                    setStatus("Saved cited membership for “" + membersOf.name() + "”.");
+                    linksAccepted.run();
+                    updateActions();
+                });
+    }
+
+    private static ReviewedAdmission pageAdmission(String declaration, String qid, String group,
+            String relationship, EvidenceFragment evidence) {
+        var document = evidence.document();
+        var claim = new ExtractedClaim(EntityRef.wikidata(group), relationship,
+                qid.equals(group) ? evidence.excerpt() : null, qid.equals(group) ? null : EntityRef.wikidata(qid),
+                List.of(evidence), "Selected page passage", "1", "", 1, List.of());
+        String kind = document.kind().startsWith("Wikipedia") ? "wikipedia" : document.kind();
+        return new ReviewedAdmission(null, new Identity(declaration, qid),
+                new ValueSource(kind, document.sourceId(), "", relationship, "",
+                        WikipediaMembershipDiscovery.revisionUrl(evidence), List.of(claim)));
     }
 
     private GroupSideSentenceAction.Candidate sentenceCandidate() {

@@ -34,6 +34,7 @@ final class PageLinkPicker extends JPanel {
     private final Predicate<Link> eligible;
     private final int maximum;
     private final Runnable changed;
+    private final boolean reviewing;
     private final List<Link> examples = new ArrayList<>();
     private final JComboBox<String> alternatives = new JComboBox<>();
     private final JTextArea matches = new JTextArea(4, 36);
@@ -44,11 +45,16 @@ final class PageLinkPicker extends JPanel {
     private Link example;
 
     PageLinkPicker(PageLinks page, Predicate<Link> eligible, int maximum, Runnable changed) {
+        this(page, eligible, maximum, null, changed);
+    }
+
+    PageLinkPicker(PageLinks page, Predicate<Link> eligible, int maximum, String rule, Runnable changed) {
         super(new BorderLayout(6, 6));
         this.page = page;
         this.eligible = eligible;
         this.maximum = maximum;
         this.changed = changed;
+        reviewing = rule != null;
         pageView.setEditable(false);
         pageView.setName("page-map.preview");
         pageView.addHyperlinkListener(event -> {
@@ -73,7 +79,7 @@ final class PageLinkPicker extends JPanel {
         var controls = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 0));
         controls.add(label);
         controls.add(alternatives);
-        controls.add(clear);
+        if (!reviewing) controls.add(clear);
         var review = new JPanel(new BorderLayout(0, 4));
         review.add(controls, BorderLayout.NORTH);
         review.add(new JScrollPane(matches), BorderLayout.CENTER);
@@ -85,7 +91,13 @@ final class PageLinkPicker extends JPanel {
             suggest();
         });
         alternatives.addActionListener(event -> showSelection());
-        showSelection();
+        if (reviewing) {
+            var found = page.matching(rule, eligible);
+            example = found.isEmpty() ? null : found.getFirst();
+            showSelections(List.of(new Selection(rule, found)));
+        } else {
+            showSelection();
+        }
     }
 
     Selection selection() {
@@ -95,7 +107,21 @@ final class PageLinkPicker extends JPanel {
 
     Link example() { return example; }
 
+    boolean canUseSelection() {
+        var selection = selection();
+        return selection != null && !selection.matches().isEmpty() && selection.matches().size() <= maximum;
+    }
+
     private void selectExample(Link link) {
+        if (reviewing) {
+            var selection = selection();
+            if (maximum > 1 && selection != null && selection.matches().stream().anyMatch(
+                    match -> match.url().equals(link.url()))) {
+                example = link;
+                changed.run();
+            }
+            return;
+        }
         if (maximum == 1) examples.clear();
         if (!examples.contains(link)) examples.add(link);
         example = link;
@@ -103,7 +129,11 @@ final class PageLinkPicker extends JPanel {
     }
 
     private void suggest() {
-        selections = page.suggest(examples, eligible, maximum);
+        showSelections(page.suggest(examples, eligible, maximum));
+    }
+
+    private void showSelections(List<Selection> choices) {
+        selections = choices;
         var options = IntStream.range(0, selections.size())
                 .mapToObj(index -> "Match set " + (index + 1) + " (" + selections.get(index).matches().size() + ")")
                 .toArray(String[]::new);
@@ -114,7 +144,13 @@ final class PageLinkPicker extends JPanel {
     private void showSelection() {
         var selection = selection();
         if (selection != null) {
-            matches.setText(selection.matches().stream().map(Link::name).collect(Collectors.joining("\n")));
+            var found = selection.matches();
+            String names = found.stream().map(Link::name).collect(Collectors.joining("\n"));
+            if (found.isEmpty()) matches.setText("The saved rule matches no usable links on this page.");
+            else if (found.size() > maximum) matches.setText((maximum == 1
+                    ? "The saved rule must match one profile link."
+                    : "The saved rule exceeds the preview limit of " + maximum + " entries.") + "\n" + names);
+            else matches.setText(names);
         } else if (example != null) {
             matches.setText(noRuleExplanation());
         } else {

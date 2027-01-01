@@ -901,14 +901,46 @@ subjects from Person
   button: Set aside a saved link…  (disabled)
   button: Use selected link in outline
 
+== Discovery - Preview groups from a linked list ==
+  label: List URL
+  text: []
+  label: Saved page map
+  combo: 0 item(s)  (disabled)
+  button: Map page links…
+  button: Save page map…  (disabled)
+  check: Show link rules
+  label: Introduction link after phrase
+  text: []
+  label: Group instance of
+  text: []
+  label: Members sentence starts with
+  text: []
+  button: Preview groups from a linked list
+  button: Cancel  (disabled)
+  button: Query logs
+
 == Discovery - Map page links ==
-  textarea
   label: Matching links
   combo: 0 item(s)  (disabled)
   button: Clear examples  (disabled)
   textarea
   button: Back to list  (disabled)
   button: Review sample profile  (disabled)
+  button: Cancel
+
+== Discovery - Preview saved page map ==
+  label: Matching links
+  combo: 1 item(s)  (disabled)
+  textarea
+  button: Back to list  (disabled)
+  button: Review sample profile
+  button: Cancel
+
+== Discovery - Mark group and members ==
+  textarea
+  button: Mark selection…  (disabled)
+  button: Clear marks  (disabled)
+  button: Preview matches  (disabled)
   button: Cancel
 
 == Group template - Subgroups from field ==

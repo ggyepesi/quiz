@@ -126,6 +126,10 @@ public record CitedGroupDiscovery(List<String> urls, List<String> groupTypes)
     }
 
     static List<EvidenceFragment> paragraphs(String url, byte[] bytes) throws IOException {
+        return paragraphs(url, bytes, false);
+    }
+
+    static List<EvidenceFragment> paragraphs(String url, byte[] bytes, boolean includeLinks) throws IOException {
         var page = Jsoup.parse(new ByteArrayInputStream(bytes), null, url);
         String title = page.title().isBlank() ? url : page.title();
         var document = new SourceDocument("cited-web-record", url, title, url, "",
@@ -143,7 +147,11 @@ public record CitedGroupDiscovery(List<String> urls, List<String> groupTypes)
             String text = element.text().strip();
             if (text.isEmpty()) continue;
             String section = "Text block " + (++number);
-            passages.add(EvidenceFragment.positioned(document, section, 0, text));
+            var links = includeLinks ? element.select("a[href]").stream()
+                    .filter(link -> PublicationSearch.https(link.absUrl("href")) && !link.text().isBlank())
+                    .map(link -> new EvidenceFragment.Link(link.text(), link.absUrl("href"))).toList()
+                    : List.<EvidenceFragment.Link>of();
+            passages.add(new EvidenceFragment(document, section, 0, text.length(), text, links));
         }
         if (passages.isEmpty()) throw new IOException("No readable text on page " + url);
         return passages;
