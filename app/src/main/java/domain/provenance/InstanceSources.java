@@ -208,7 +208,13 @@ public final class InstanceSources {
     }
 
     public static FieldSet fields(FieldSet backing, Supplier<Entry> accepted) {
-        return new Projection(backing, accepted);
+        return fields(backing, accepted, java.util.function.UnaryOperator.identity());
+    }
+
+    /** Add view-only fields while keeping the original backing available to storage readers. */
+    public static FieldSet fields(FieldSet backing, Supplier<Entry> accepted,
+            java.util.function.UnaryOperator<FieldSet> viewFields) {
+        return new Projection(backing, accepted, viewFields);
     }
 
     /** Storage and identity readers keep the original provider fields and values. */
@@ -290,6 +296,7 @@ public final class InstanceSources {
     private static final class Projection implements FieldSet {
         private final FieldSet backing;
         private final Supplier<Entry> accepted;
+        private final java.util.function.UnaryOperator<FieldSet> viewFields;
 
         // ObjectView keys disclosure by collection identity. Keep the list and its
         // members until the underlying descriptors change (including retained articles).
@@ -300,25 +307,31 @@ public final class InstanceSources {
         private volatile EvidenceContext evidenceContext = EvidenceContext.EMPTY;
         private EvidenceContext visibleContext = EvidenceContext.EMPTY;
 
-        private Projection(FieldSet backing, Supplier<Entry> accepted) {
+        private Projection(FieldSet backing, Supplier<Entry> accepted,
+                java.util.function.UnaryOperator<FieldSet> viewFields) {
             this.backing = backing;
             this.accepted = accepted;
+            this.viewFields = viewFields;
         }
 
-        @Override public List<FieldRef> fields() { return project(backing.fields()); }
+        @Override public List<FieldRef> fields() { return project(viewFields.apply(backing).fields()); }
         @Override public FieldRef displayField() { return backing.displayField(); }
         @Override public boolean has(String name) {
             return FIELD.equals(name)
                     ? backing.field(FIELD) != null || backing.fields().stream()
                             .anyMatch(InstanceSources::shownInSources)
-                    : !isProjectedOrigin(name) && backing.has(name);
+                    : !isProjectedOrigin(name) && viewFields.apply(backing).has(name);
         }
 
         @Override public Object read(String name) {
             // Evidence paths remain addressable for stored Transform rules. Only the
             // Sources entry publishes the evidence in its card field list.
-            if (!FIELD.equals(name)) return isProjectedOrigin(name) ? null : backing.read(name);
+            if (!FIELD.equals(name)) return isProjectedOrigin(name) ? null : viewFields.apply(backing).read(name);
             return sources();
+        }
+
+        @Override public Object readStored(String name) {
+            return backing.readStored(name);
         }
 
         private boolean isProjectedOrigin(String name) {
@@ -400,7 +413,7 @@ public final class InstanceSources {
 
         @Override public void write(String name, Object value) {
             if (FIELD.equals(name)) throw new UnsupportedOperationException("Sources are read-only");
-            backing.write(name, value);
+            viewFields.apply(backing).write(name, value);
         }
     }
 

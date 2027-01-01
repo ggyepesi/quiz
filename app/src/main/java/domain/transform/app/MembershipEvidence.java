@@ -27,6 +27,8 @@ import objectview.annotations.DisplayField;
 import objectview.annotations.Hidden;
 import objectview.annotations.Label;
 import objectview.field.LinkedTextSequence;
+import objectview.field.RecordTypes;
+import objectview.plan.TypeShape;
 import wikidata.WikidataIds;
 
 import java.util.ArrayList;
@@ -42,11 +44,18 @@ import static objectview.field.LinkedTextSequence.text;
 
 /** Read-only, versioned evidence for the existing member links of a configured group. */
 final class MembershipEvidence extends ViewableAdapter {
+    static final String TYPE = "MembershipEvidence";
+
+    static {
+        RecordTypes.declare(TYPE, TypeShape.ofClass(MembershipEvidence.class).fields());
+        RecordTypes.declare(MemberEvidence.class.getSimpleName(), TypeShape.ofClass(MemberEvidence.class).fields());
+    }
+
     @Hidden private final String id;
     @DisplayField private final LinkedTextSequence source;
-    @Label("Member evidence") private final List<Member> members;
+    @Label("Member evidence") private final List<MemberEvidence> members;
 
-    private MembershipEvidence(String id, LinkedTextSequence source, List<Member> members) {
+    private MembershipEvidence(String id, LinkedTextSequence source, List<MemberEvidence> members) {
         this.id = id;
         this.source = source;
         this.members = List.copyOf(members);
@@ -75,23 +84,26 @@ final class MembershipEvidence extends ViewableAdapter {
     }
 
     static List<MembershipEvidence> reviewed(List<Correction> decisions, List<Viewable> members) {
-        Map<LinkedTextSequence, List<Viewable>> bySource = new LinkedHashMap<>();
+        Map<List<LinkedTextSequence.Part>, Map<Viewable, MemberEvidence>> bySource = new LinkedHashMap<>();
         for (var decision : decisions) {
             if (decision.source() == null || decision.effectivePolicy() == CorrectionPolicy.REMOVE_FROM_COLLECTION) {
                 continue;
             }
-            var link = decision.source().recordLink();
-            if (link == null) continue;
+            var source = decision.source().recordLink();
+            if (source == null) continue;
+            var urls = source.urls();
             for (var member : members) {
                 if (references(decision, member)) {
-                    var supported = bySource.computeIfAbsent(link, ignored -> new ArrayList<>());
-                    if (!supported.contains(member)) supported.add(member);
+                    var supported = bySource.computeIfAbsent(source.parts(), ignored -> new LinkedHashMap<>());
+                    supported.computeIfAbsent(member, value -> urls.isEmpty() ? new MemberEvidence(value)
+                            : new MemberEvidence(value, text(" — "), link("Citation", urls.getFirst())));
                 }
             }
         }
         var result = new ArrayList<MembershipEvidence>();
         bySource.forEach((source, supported) -> result.add(new MembershipEvidence(
-                "reviewed:" + result.size(), source, supported.stream().map(Member::new).toList())));
+                "reviewed:" + result.size(), LinkedTextSequence.of(source.toArray(LinkedTextSequence.Part[]::new)),
+                List.copyOf(supported.values()))));
         return List.copyOf(result);
     }
 
@@ -195,7 +207,7 @@ final class MembershipEvidence extends ViewableAdapter {
                 .collect(java.util.stream.Collectors.toSet());
         var named = members.stream().filter(member -> ids.contains(member.getIdentifier())).toList();
         var caption = new ArrayList<LinkedTextSequence.Part>();
-        List<Member> supported;
+        List<MemberEvidence> supported;
         String routeId = CorroboratedMembershipInputs.routeId(evidence.key());
         var route = routeId == null ? null : routes(owner, field).stream()
                 .filter(value -> value.id().equals(routeId)).findFirst().orElse(null);
@@ -205,7 +217,7 @@ final class MembershipEvidence extends ViewableAdapter {
         } else {
             String name = CorroboratedMembershipInputs.wikipediaSourceName(evidence.key());
             caption.add(evidence.sources().size() == 1 ? link(name, evidence.sources().getFirst()) : text(name));
-            supported = named.stream().map(Member::new).toList();
+            supported = named.stream().map(MemberEvidence::new).toList();
         }
         if (!evidence.setAside().isEmpty()) {
             caption.add(text(" — set aside " + evidence.setAside().size() + ": "));
@@ -246,7 +258,7 @@ final class MembershipEvidence extends ViewableAdapter {
             if (!resolution.ambiguities().isEmpty() || !resolution.unresolvedLinks().isEmpty()
                     || resolution.matches().size() != members.size()) continue;
             var supported = resolution.matches().stream().map(match ->
-                    new Member(match.candidate(), text(" — “" + match.link().text() + "”"))).toList();
+                    new MemberEvidence(match.candidate(), text(" — “" + match.link().text() + "”"))).toList();
             return new MembershipEvidence(infobox.document().versionId() + ":" + key,
                     LinkedTextSequence.of(link("Wikipedia — " + key.parameter() + " row",
                             revisionUrl), text(" (authoritative)")), supported);
@@ -276,7 +288,7 @@ final class MembershipEvidence extends ViewableAdapter {
 
     /** The executor's own record: which route reached which member, and the statements that
      *  made that path true (#590). Nothing here re-derives a claim from properties. */
-    private static List<Member> routeMembers(WikidataDynamicObject owner, String groupClass,
+    private static List<MemberEvidence> routeMembers(WikidataDynamicObject owner, String groupClass,
             GeneratedFieldModel field, RelationRoute route, Collection<? extends Viewable> members,
             boolean retainedInSourceOnly) {
         Map<String, WikidataRelationRouteMatch> reached = new LinkedHashMap<>();
@@ -286,7 +298,7 @@ final class MembershipEvidence extends ViewableAdapter {
                 reached.putIfAbsent(match.terminal().qid(), match);
             }
         }
-        List<Member> supported = new ArrayList<>();
+        List<MemberEvidence> supported = new ArrayList<>();
         for (Viewable member : members) {
             var match = reached.get(SourceIdentities.wikidataQid(member));
             if (match == null) continue;
@@ -298,7 +310,7 @@ final class MembershipEvidence extends ViewableAdapter {
                 detail.add(link("claim", url));
             }
             if (detail.isEmpty()) detail.add(text(" — " + route.label()));
-            supported.add(new Member(member, detail.toArray(LinkedTextSequence.Part[]::new)));
+            supported.add(new MemberEvidence(member, detail.toArray(LinkedTextSequence.Part[]::new)));
         }
         return supported;
     }
@@ -317,11 +329,11 @@ final class MembershipEvidence extends ViewableAdapter {
                 text(corroboration ? " (corroborating)" : ""));
     }
 
-    private static final class Member extends ViewableAdapter {
+    private static final class MemberEvidence extends ViewableAdapter {
         @Hidden private final String id;
         @DisplayField private final LinkedTextSequence evidence;
 
-        private Member(Viewable member, LinkedTextSequence.Part... detail) {
+        private MemberEvidence(Viewable member, LinkedTextSequence.Part... detail) {
             id = member.identityTypeName() + ":" + member.getIdentifier();
             var parts = new ArrayList<LinkedTextSequence.Part>();
             parts.add(reference(member.getDisplayName(), member));

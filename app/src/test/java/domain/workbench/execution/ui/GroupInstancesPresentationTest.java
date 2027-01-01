@@ -10,6 +10,10 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GroupTemplate;
+import domain.curation.Correction;
+import domain.curation.CorrectionPolicy;
+import domain.curation.CurationStaging;
+import domain.curation.ManualCuration;
 import domain.datasource.schema.FieldType;
 import domain.provenance.InstanceSources;
 import domain.runtime.SnapshotDomain;
@@ -39,6 +43,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import process.swing.DetachablePanel;
+import quiz.web.ViewableJson;
 import wikidata.explore.query.result.ObjectQueryResult;
 
 import javax.swing.JButton;
@@ -138,12 +143,13 @@ class GroupInstancesPresentationTest {
         var renaissance = instance("Q4692", "Movement", "Renaissance");
         var highRenaissance = instance("Q1474884", "Movement", "High Renaissance");
         var painter = instance("Q128027", "Painter", "Giorgio Vasari");
+        var secondPainter = instance("Q5598", "Painter", "Sandro Botticelli");
         var painting = instance("Q1473546", "Painting", "Doni Tondo");
         renaissance.put("painters", List.of(painter));
         highRenaissance.put("partOf", List.of(renaissance));
         painting.put("movements", List.of(highRenaissance));
 
-        var pool = List.of(renaissance, highRenaissance, painter, painting);
+        var pool = List.of(renaissance, highRenaissance, painter, secondPainter, painting);
         ModelInverts.apply(model, pool, null);
         var groups = ConfiguredGroups.snapshotTemplates(model, ProductCompiler.compile(model, pool));
         var storage = DomainStorage.in(directory);
@@ -151,6 +157,14 @@ class GroupInstancesPresentationTest {
         var snapshot = storage.snapshotFile("Painting");
         new WikidataDynamicObjectJsonStore().saveWithFieldGraph(pool, snapshot, model, List.of(),
                 null, null, List.of(), groups);
+        var citation = new domain.curation.ValueSource("Wikipedia (English)", "Renaissance painting",
+                "group membership", "https://example.test/renaissance?oldid=123#Members");
+        var memberEvidence = List.of(painter, secondPainter).stream().map(member -> new Correction(
+                "Movement", renaissance.qid(), objectview.group.ViewableGroupFields.MEMBERS,
+                member.qid(), "Wikipedia", Correction.REFERENCE_COLLECTION,
+                CorrectionPolicy.ADD_TO_COLLECTION, citation, "Painter")).toList();
+        CurationStaging.forCuration(ManualCuration.forSnapshot(snapshot)).applyBatch(
+                memberEvidence, List.of(), List.of());
         var reopened = DomainCatalog.open(snapshot, modelFile, storage);
         var renaissanceCard = reopened.instancesOf("Movement").stream()
                 .filter(card -> renaissance.qid().equals(card.getIdentifier())).findFirst().orElseThrow();
@@ -176,7 +190,9 @@ class GroupInstancesPresentationTest {
             assertSame(renaissanceCard, outline.selectedGroup().recordCard());
             assertEquals(List.of("Card", "children", "Painter members"),
                     java.util.stream.IntStream.range(0, tabs.getTabCount()).mapToObj(tabs::getTitleAt).toList());
-            assertSame(renaissanceCard, selectedMovementCard(tabs, renaissanceCard).renderedInstance());
+            var movementCard = selectedMovementCard(tabs, renaissanceCard);
+            assertSame(renaissanceCard, movementCard.renderedInstance());
+            assertRecordCardMembershipEvidence(panel, movementCard, painter, secondPainter, citation.recordUrl());
             tabs.setSelectedIndex(tabs.indexOfTab("Painter members"));
 
             multi.visibleSections(Set.of("Painting"));
@@ -187,7 +203,44 @@ class GroupInstancesPresentationTest {
             assertSame(renaissanceCard, outline.selectedGroup().getParent().recordCard());
             var selected = selectedMovementCard(tabs, highRenaissanceCard);
             assertNotNull(find(selected, ReferenceRow.class, row -> row.represents(FieldPath.of("partOf"))));
+            assertFalse(FieldSet.of(highRenaissanceCard).has("@membership-evidence"));
         });
+    }
+
+    private static void assertRecordCardMembershipEvidence(QueryObjectResultPanel panel, Card card,
+            Viewable first, Viewable second, String citationUrl) {
+        var record = card.renderedInstance();
+        var fields = FieldSet.of(record);
+        var evidenceField = fields.fields().stream().filter(field -> "Membership evidence".equals(field.label()))
+                .findFirst().orElseThrow();
+        assertNull(fields.readStored(evidenceField.name()), "Evidence is a projection of curation.");
+        var evidence = (List<?>) fields.read(evidenceField.name());
+        assertEquals(1, evidence.size(), "The painters sharing a citation appear under one source.");
+        var source = (Viewable) evidence.getFirst();
+        var details = (List<?>) FieldSet.of(source).read("members");
+        assertEquals(List.of(first.getDisplayName(), second.getDisplayName()), details.stream().map(Viewable.class::cast)
+                .map(GroupInstancesPresentationTest::linkedCaption)
+                .map(caption -> {
+                    assertEquals(List.of(citationUrl), caption.urls());
+                    return caption.parts().getFirst().text();
+                }).toList());
+
+        var context = panel.activeRenderContext();
+        context.setCollectionExpanded(evidence, true);
+        context.setExpanded(source, true);
+        context.setCollectionExpanded(details, true);
+        card.refresh();
+        for (var member : List.of(first, second)) {
+            assertNotNull(find(card, TextRow.class, row -> row.linkedUrls().contains(citationUrl)
+                    && row.matchesRenderedText(List.of(member.getDisplayName()), false)),
+                    "Each painter's row on the Movement card opens its citation.");
+        }
+
+        var web = ViewableJson.of(record);
+        var webEvidence = web.fields().stream().filter(field -> evidenceField.name().equals(field.name()))
+                .findFirst().orElseThrow();
+        assertEquals("Membership evidence", webEvidence.heading());
+        assertTrue(ViewableJson.json(record).contains(citationUrl));
     }
 
     private static void clickMovementField(QueryObjectResultPanel panel, String type, String id) {

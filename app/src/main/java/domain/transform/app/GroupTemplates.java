@@ -554,6 +554,7 @@ final class GroupTemplates {
         for (var group : groups) {
             if (group.recordIsCard() && group.record instanceof WikidataDynamicObject card) {
                 card.runtimeFieldValue(group.template.membersField(), group.getMembers());
+                card.groupCardFields(group::withEvidence);
             }
         }
     }
@@ -807,6 +808,11 @@ final class GroupTemplates {
             return decisions.get(new Identity(ref.classId(), ref.id()));
         }
 
+        private FieldSet withEvidence(FieldSet fields) {
+            return evidence == null ? fields : evidence.overlay(fields, getMembers(), otherSources,
+                    List.copyOf(reviewedEvidence), this::decision);
+        }
+
         @Override public FieldSet fields() {
             if (recordIsCard()) {
                 FieldRef members = template.cardMembers(project);
@@ -836,8 +842,7 @@ final class GroupTemplates {
                     throw new UnsupportedOperationException("The group description is read-only.");
                 }
             };
-            return ViewableGroupFields.describedGroup(this,
-                    evidence == null ? fields : evidence.overlay(fields, getMembers(), otherSources, List.copyOf(reviewedEvidence), this::decision));
+            return ViewableGroupFields.describedGroup(this, withEvidence(fields));
         }
     }
 }

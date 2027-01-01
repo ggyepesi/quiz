@@ -535,9 +535,9 @@ public final class ConfiguredGroups {
                 "@member-sources", "Member sources", FieldRole.NONE, FieldKind.TEXT,
                 FieldKind.TEXT, "Text", false, false, null, false, false, false, false, "", false);
         private static final FieldRef MEMBERSHIP_EVIDENCE = FieldRef.described(
-                "@membership-evidence", "Membership evidence", FieldRole.NONE,
+                "@membership-evidence", "Membership evidence", FieldRole.PROVENANCE,
                 FieldKind.COLLECTION, FieldKind.REFERENCE, "List<MembershipEvidence>",
-                true, true, null, false, false, true, false, "", false);
+                true, true, MembershipEvidence.TYPE, false, false, true, false, "", false);
         static final Set<String> FIELD_NAMES = Set.of(GROUP_SOURCE.name(), MEMBER_SOURCES.name(),
                 MEMBERSHIP_EVIDENCE.name());
         private final Viewable entity;

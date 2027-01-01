@@ -62,13 +62,22 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
     }
 
     @Hidden private transient FieldSet sourceProjection;
+    @Hidden private transient volatile java.util.function.UnaryOperator<FieldSet> groupCardFields;
+
+    /** The selected group supplies view-only fields on its existing record card. */
+    public void groupCardFields(java.util.function.UnaryOperator<FieldSet> fields) {
+        groupCardFields = fields;
+    }
 
     @Override public FieldSet fields() {
         if (sourceProjection == null) {
             FieldSet backing = super.fields();
             FieldSchema original = InstanceSources.backingSchema(dynamicFieldSchema);
             if (original != null) backing = new objectview.field.SchemaFieldSet(backing, original);
-            sourceProjection = InstanceSources.fields(backing, () -> acceptedRecord);
+            sourceProjection = InstanceSources.fields(backing, () -> acceptedRecord, fields -> {
+                var overlay = groupCardFields;
+                return overlay == null ? fields : overlay.apply(fields);
+            });
         }
         return sourceProjection;
     }
