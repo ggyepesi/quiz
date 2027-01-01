@@ -516,13 +516,21 @@ public final class GeneratedProjectModelValidator {
                 var location = clazz.className() + "." + field.name();
                 String valueField = field.membershipValueField();
                 boolean readsValues = !valueField.isEmpty();
+                String mapField = field.membershipMapField();
                 if (field.membershipTemplateId().isBlank()) {
-                    if (readsValues) problems.add(Problem.error(location, "Choose a group template to supply the values."));
+                    if (readsValues || !mapField.isEmpty()) {
+                        problems.add(Problem.error(location, "Choose a group template to supply the values."));
+                    }
                     continue;
                 }
                 var template = project.findGroupTemplate(field.membershipTemplateId());
-                if (template == null || !template.acceptsMemberClass(project, clazz.className())) {
+                if (template == null) {
+                    problems.add(Problem.error(location, "Choose an existing group template."));
+                } else if (mapField.isEmpty() && !template.acceptsMemberClass(project, clazz.className())) {
                     problems.add(Problem.error(location, "Choose a group template that accepts this class as a member."));
+                } else if (!mapField.isEmpty() && template.membershipMapFields(project, clazz).stream()
+                        .noneMatch(candidate -> candidate.name().equals(mapField))) {
+                    problems.add(Problem.error(location, "Choose a map whose key class is a member of " + template.name() + "."));
                 } else if (readsValues && !template.groupTextFields().contains(valueField)) {
                     problems.add(Problem.error(location, "Choose a configured group text field on " + template.name() + "."));
                 }

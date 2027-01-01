@@ -412,7 +412,8 @@ public record GroupTemplate(String id, String name, String sourceClassId,
     }
 
     public static boolean acceptsStoredTextSetField(GeneratedFieldModel field) {
-        return field != null && isText(field.type()) && field.cardinality() == FieldCardinality.COLLECTION;
+        return field != null && isText(field.type())
+                && (field.cardinality() == FieldCardinality.SINGLE || field.cardinality() == FieldCardinality.COLLECTION);
     }
 
     public static boolean acceptsStoredReferenceGroupField(GeneratedProjectModel project, GeneratedFieldModel field) {
@@ -496,6 +497,12 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                 includeChildGroupMembers, generatedGroups, memberClassId, memberClassName,
                 parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
                 unmatchedGroupName, inheritMembershipFrom, storedTextSetField, value, storedReferenceGroups, recordAsCard, parentLinksForReview);
+    }
+
+    public List<GeneratedFieldModel> membershipMapFields(GeneratedProjectModel project, GeneratedClassModel owner) {
+        return owner.effectiveFields(project).stream()
+                .filter(field -> field.cardinality() == FieldCardinality.MAP)
+                .filter(field -> acceptsMemberClass(project, field.mapKeyClassName())).toList();
     }
 
     public List<GeneratedFieldModel> referenceSubgroupFields(GeneratedProjectModel project) {
@@ -597,7 +604,7 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                     : acceptsStoredReferenceGroupField(project, field);
             if (member == null) problems.add("Choose a member class.");
             else if (!validField) {
-                problems.add("Choose a " + (storedReferenceGroups == null ? "text collection" : "reference collection")
+                problems.add("Choose a " + (storedReferenceGroups == null ? "text field or text collection" : "reference collection")
                         + " on " + member.className() + ".");
             }
             if (groupSource != null || acquisition != null || !sourceClassId.isBlank()

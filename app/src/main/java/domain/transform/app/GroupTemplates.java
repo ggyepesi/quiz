@@ -232,7 +232,7 @@ final class GroupTemplates {
     private static List<String> storedTextSet(Viewable member, String field) {
         // A displayed fallback can explain a missing source value, but it does not supply a saved value.
         Object value = FieldSet.of(member).readStored(field);
-        if (!(value instanceof Collection<?> values)) return List.of();
+        Collection<?> values = value instanceof Collection<?> collection ? collection : java.util.Collections.singletonList(value);
         return values.stream().filter(CharSequence.class::isInstance)
                 .map(item -> item.toString().strip().toLowerCase(java.util.Locale.ROOT))
                 .filter(item -> !item.isEmpty()).distinct().sorted().toList();
@@ -624,8 +624,16 @@ final class GroupTemplates {
             for (var field : clazz.effectiveFields(project)) {
                 String templateId = field.membershipTemplateId();
                 if (templateId.isBlank()) continue;
-                List<Group> groups = List.copyOf(membership.getOrDefault(templateId, Map.of())
-                        .getOrDefault(Key.of(instance), List.of()));
+                var groupsByMember = membership.getOrDefault(templateId, Map.of());
+                String mapField = field.membershipMapField();
+                Collection<Group> groups = groupsByMember.getOrDefault(Key.of(instance), List.of());
+                if (!mapField.isEmpty()) {
+                    Object saved = FieldSet.of(instance).read(mapField);
+                    groups = saved instanceof Map<?, ?> map ? references(map.keySet()).stream()
+                            .flatMap(key -> groupsByMember.getOrDefault(Key.of(key), List.of()).stream())
+                            .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new))
+                            : List.of();
+                }
                 String valueField = field.membershipValueField();
                 List<?> values = valueField.isEmpty() ? groups.stream().map(group -> group.recordIsCard() ? group.record : group)
                         .toList() : groups.stream()

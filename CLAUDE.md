@@ -869,6 +869,9 @@ construct per thing produced:
   group that matches one of its values, and every group links to that same card. An optional
   unmatched group collects cards with no match. The member class limits the candidate cards to
   direct assignments by default. **Include subclasses** also admits cards of its subclasses.
+  **Saved text sets** also accepts a single text field, whose value supplies the group's name.
+  **Add field from groups** can read memberships for the current card or for the keys of a
+  configured map. If several keys share a group, the field links to it once.
   A group holds members. A subclass classifies instances.
   A project declares its group templates independently of its classes. The template supplies
   a fixed structure for members and child groups, and gives each group a separate identity and

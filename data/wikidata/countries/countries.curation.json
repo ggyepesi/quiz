@@ -5890,6 +5890,2709 @@
       "evidence" : []
     },
     "referenceType" : "Country"
+  }, {
+    "type" : "Currency",
+    "qid" : "Q1983857",
+    "field" : "currencyName",
+    "value" : "apsar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Abkhazian apsar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L1",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q199471",
+    "field" : "currencyName",
+    "value" : "afghani",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Afghanistan",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394238390",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q125999",
+    "field" : "currencyName",
+    "value" : "lek",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Albania",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393373099",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q199674",
+    "field" : "currencyName",
+    "value" : "dinar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Algerian dinar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L6",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q199578",
+    "field" : "currencyName",
+    "value" : "peso",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Argentine peso",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L11",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4584",
+    "field" : "currencyName",
+    "value" : "ariary",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Madagascar",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393541238",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q130498",
+    "field" : "currencyName",
+    "value" : "dram",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Armenia",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393694490",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q232270",
+    "field" : "currencyName",
+    "value" : "florin",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Aruban florin",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L15",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q259502",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Australian dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L17",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q483725",
+    "field" : "currencyName",
+    "value" : "manat",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Azerbaijan",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1392507592",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q194339",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Bahamian dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L20",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q201871",
+    "field" : "currencyName",
+    "value" : "dinar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Bahraini dinar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L21",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q177882",
+    "field" : "currencyName",
+    "value" : "baht",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q177882",
+      "propertyId" : null,
+      "propertyLabel" : "English label",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q177882",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q194453",
+    "field" : "currencyName",
+    "value" : "taka",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Bangladesh",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394350160",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q194351",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Barbadian dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L25",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q21531507",
+    "field" : "currencyName",
+    "value" : "ruble",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Belarusian ruble",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L26",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q275112",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Belize dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L28",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q210478",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Bermudian dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L30",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q206243",
+    "field" : "currencyName",
+    "value" : "bir",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q206243",
+      "propertyId" : null,
+      "propertyLabel" : "English label",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q206243",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q131723",
+    "field" : "currencyName",
+    "value" : "bitcoin",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q131723",
+      "propertyId" : null,
+      "propertyLabel" : "English label",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q131723",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q200737",
+    "field" : "currencyName",
+    "value" : "boliviano",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Bolivia",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394186187",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q186794",
+    "field" : "currencyName",
+    "value" : "pula",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Botswana",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394136247",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q173117",
+    "field" : "currencyName",
+    "value" : "real",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Brazil",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393708268",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q206319",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Brunei dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L40",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q238007",
+    "field" : "currencyName",
+    "value" : "franc",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Burundian franc",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L44",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q1104069",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Canadian dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L48",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4591",
+    "field" : "currencyName",
+    "value" : "escudo",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Cape Verdean escudo",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L49",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q319885",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Cayman Islands dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L50",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q847739",
+    "field" : "currencyName",
+    "value" : "franc",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Central African CFA franc",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L47",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q214393",
+    "field" : "currencyName",
+    "value" : "franc",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "CFP franc",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L90",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q200050",
+    "field" : "currencyName",
+    "value" : "peso",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Chilean peso",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L53",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q244819",
+    "field" : "currencyName",
+    "value" : "peso",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Colombian peso",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L55",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q267264",
+    "field" : "currencyName",
+    "value" : "franc",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Comorian franc",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L56",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4734",
+    "field" : "currencyName",
+    "value" : "franc",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Congolese franc",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L57",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q179620",
+    "field" : "currencyName",
+    "value" : "convertible mark",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Bosnia and Herzegovina",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394275789",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q507737",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Cook Islands dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L59",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q242915",
+    "field" : "currencyName",
+    "value" : "colón",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Costa Rican colón",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L61",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q201505",
+    "field" : "currencyName",
+    "value" : "peso",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Cuban peso",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L64",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q131016",
+    "field" : "currencyName",
+    "value" : "koruna",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Czech koruna",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L67",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q202885",
+    "field" : "currencyName",
+    "value" : "dalasi",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q202885",
+      "propertyId" : null,
+      "propertyLabel" : "English label",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q202885",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q25417",
+    "field" : "currencyName",
+    "value" : "krone",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Danish krone",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L68",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4594",
+    "field" : "currencyName",
+    "value" : "franc",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Djiboutian franc",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L69",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q242922",
+    "field" : "currencyName",
+    "value" : "peso",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Dominican peso",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L71",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q26365",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Eastern Caribbean dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L9",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q199462",
+    "field" : "currencyName",
+    "value" : "pound",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Egyptian pound",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L74",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4916",
+    "field" : "currencyName",
+    "value" : "euro",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Akrotiri and Dhekelia",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1390287679",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q330044",
+    "field" : "currencyName",
+    "value" : "pound",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Falkland Islands pound",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L83",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q191068",
+    "field" : "currencyName",
+    "value" : "króna",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Faroese króna",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L86",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4592",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Fijian dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L87",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q47190",
+    "field" : "currencyName",
+    "value" : "forint",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Hungary",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394274480",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4608",
+    "field" : "currencyName",
+    "value" : "lari",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Georgian lari",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L93",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q183530",
+    "field" : "currencyName",
+    "value" : "cedi",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Ghana",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394183423",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q41429",
+    "field" : "currencyName",
+    "value" : "pound",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Gibraltar pound",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L96",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q203955",
+    "field" : "currencyName",
+    "value" : "gourde",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Haiti",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393443380",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q255792",
+    "field" : "currencyName",
+    "value" : "pound",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Guernsey pound",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L22",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q213311",
+    "field" : "currencyName",
+    "value" : "franc",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Guinean franc",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L102",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q213005",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Guyanese dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L104",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4719",
+    "field" : "currencyName",
+    "value" : "lempira",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Honduras",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1391498860",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q31015",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Hong Kong dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L107",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q81893",
+    "field" : "currencyName",
+    "value" : "hryvnia",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q81893",
+      "propertyId" : null,
+      "propertyLabel" : "English label",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q81893",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q131473",
+    "field" : "currencyName",
+    "value" : "króna",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Icelandic króna",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L109",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q80524",
+    "field" : "currencyName",
+    "value" : "rupee",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Indian rupee",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L110",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q188608",
+    "field" : "currencyName",
+    "value" : "rial",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Iranian rial",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L112",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q193094",
+    "field" : "currencyName",
+    "value" : "dinar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Iraqi dinar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L113",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q209792",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Jamaican dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L119",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q270744",
+    "field" : "currencyName",
+    "value" : "pound",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Jersey pound",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L121",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q203722",
+    "field" : "currencyName",
+    "value" : "dinar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Jordanian dinar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L123",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q173751",
+    "field" : "currencyName",
+    "value" : "tenge",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Kazakhstan",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393713340",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q202882",
+    "field" : "currencyName",
+    "value" : "shilling",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Kenyan shilling",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L125",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q200759",
+    "field" : "currencyName",
+    "value" : "kina",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Papua New Guinea",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394002885",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q193098",
+    "field" : "currencyName",
+    "value" : "dinar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Kuwaiti dinar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L131",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q200337",
+    "field" : "currencyName",
+    "value" : "kwanza",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q200337",
+      "propertyId" : null,
+      "propertyLabel" : "English label",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q200337",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q201875",
+    "field" : "currencyName",
+    "value" : "kyat",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q201875",
+      "propertyId" : null,
+      "propertyLabel" : "English label",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q201875",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q35881",
+    "field" : "currencyName",
+    "value" : "som",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Kyrgyz som",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L132",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q200055",
+    "field" : "currencyName",
+    "value" : "kip",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Laos",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393849212",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q201880",
+    "field" : "currencyName",
+    "value" : "pound",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Lebanese pound",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L135",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4587",
+    "field" : "currencyName",
+    "value" : "leone",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Sierra Leone",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393884798",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q242988",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Liberian dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L138",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q190699",
+    "field" : "currencyName",
+    "value" : "dinar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Libyan dinar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L140",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4823",
+    "field" : "currencyName",
+    "value" : "lilangeni",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Eswatini",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394142967",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q208039",
+    "field" : "currencyName",
+    "value" : "loti",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q208039",
+      "propertyId" : null,
+      "propertyLabel" : "English label",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q208039",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q241214",
+    "field" : "currencyName",
+    "value" : "pataca",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Macanese pataca",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L144",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q177875",
+    "field" : "currencyName",
+    "value" : "denar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Macedonian denar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L178",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q211694",
+    "field" : "currencyName",
+    "value" : "kwacha",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Malawian kwacha",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L147",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q163712",
+    "field" : "currencyName",
+    "value" : "ringgit",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Malaysian ringgit",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L148",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q206600",
+    "field" : "currencyName",
+    "value" : "rufiyaa",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Maldivian rufiyaa",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L149",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q27614",
+    "field" : "currencyName",
+    "value" : "pound",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Manx pound",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L115",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q207024",
+    "field" : "currencyName",
+    "value" : "ouguiya",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Mauritania",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394123594",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q212967",
+    "field" : "currencyName",
+    "value" : "rupee",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Mauritian rupee",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L154",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q181129",
+    "field" : "currencyName",
+    "value" : "leu",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Moldovan leu",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L157",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q183435",
+    "field" : "currencyName",
+    "value" : "tögrög",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Mongolia",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1392753242",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q200192",
+    "field" : "currencyName",
+    "value" : "dirham",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Moroccan dirham",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L162",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q200753",
+    "field" : "currencyName",
+    "value" : "metical",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Mozambique",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394265924",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q203567",
+    "field" : "currencyName",
+    "value" : "naira",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Nigeria",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394014179",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q171503",
+    "field" : "currencyName",
+    "value" : "nakfa",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Eritrea",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393533259",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q202462",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Namibian dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L165",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q202895",
+    "field" : "currencyName",
+    "value" : "rupee",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Nepalese rupee",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L168",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q131309",
+    "field" : "currencyName",
+    "value" : "new shekel",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Israel",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393112817",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q208526",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "New Taiwan dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L240",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q1472704",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "New Zealand dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L60",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q201799",
+    "field" : "currencyName",
+    "value" : "ngultrum",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Bhutan",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393695409",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q207312",
+    "field" : "currencyName",
+    "value" : "córdoba",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Nicaragua",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394273297",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q106720",
+    "field" : "currencyName",
+    "value" : "won",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "North Korean won",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L128",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q132643",
+    "field" : "currencyName",
+    "value" : "krone",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Norwegian krone",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L180",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q204656",
+    "field" : "currencyName",
+    "value" : "sol",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Peruvian sol",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L190",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q272290",
+    "field" : "currencyName",
+    "value" : "rial",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Omani rial",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L181",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q188289",
+    "field" : "currencyName",
+    "value" : "rupee",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Pakistani rupee",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L182",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q210472",
+    "field" : "currencyName",
+    "value" : "balboa",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Panama",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394145449",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q207514",
+    "field" : "currencyName",
+    "value" : "guaraní",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Paraguay",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393994636",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4730",
+    "field" : "currencyName",
+    "value" : "peso",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q4730",
+      "propertyId" : null,
+      "propertyLabel" : "English label",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q4730",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q17193",
+    "field" : "currencyName",
+    "value" : "peso",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Philippine peso",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L191",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q25224",
+    "field" : "currencyName",
+    "value" : "sterling",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "British Indian Ocean Territory",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393622228",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q206386",
+    "field" : "currencyName",
+    "value" : "riyal",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Qatari riyal",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L196",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q207396",
+    "field" : "currencyName",
+    "value" : "quetzal",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Guatemala",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1392832850",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q181907",
+    "field" : "currencyName",
+    "value" : "rand",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q181907",
+      "propertyId" : null,
+      "propertyLabel" : "English label",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q181907",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q39099",
+    "field" : "currencyName",
+    "value" : "renminbi",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "People's Republic of China",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394345469",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q204737",
+    "field" : "currencyName",
+    "value" : "riel",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Cambodia",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1392756188",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q131645",
+    "field" : "currencyName",
+    "value" : "leu",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Romanian leu",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L197",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q41588",
+    "field" : "currencyName",
+    "value" : "rupiah",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q41588",
+      "propertyId" : null,
+      "propertyLabel" : "English label",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q41588",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q41044",
+    "field" : "currencyName",
+    "value" : "ruble",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Russian ruble",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L2",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4741",
+    "field" : "currencyName",
+    "value" : "franc",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Rwandan franc",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L199",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q374453",
+    "field" : "currencyName",
+    "value" : "pound",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Saint Helena pound",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L16",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4588",
+    "field" : "currencyName",
+    "value" : "tālā",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Samoa",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1392843586",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q199857",
+    "field" : "currencyName",
+    "value" : "riyal",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Saudi riyal",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L213",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q172524",
+    "field" : "currencyName",
+    "value" : "dinar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Serbian dinar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L215",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4595",
+    "field" : "currencyName",
+    "value" : "rupee",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Seychellois rupee",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L216",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q190951",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Singapore dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L218",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4597",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Solomon Islands dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L224",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4603",
+    "field" : "currencyName",
+    "value" : "shilling",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Somali shilling",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L225",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q737384",
+    "field" : "currencyName",
+    "value" : "shilling",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Somaliland shilling",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L226",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q244366",
+    "field" : "currencyName",
+    "value" : "pound",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "South Sudanese pound",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L231",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4596",
+    "field" : "currencyName",
+    "value" : "rupee",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Sri Lankan rupee",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L233",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q271206",
+    "field" : "currencyName",
+    "value" : "pound",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Sudanese pound",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L234",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q202036",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Surinamese dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L235",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q122922",
+    "field" : "currencyName",
+    "value" : "krona",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Swedish krona",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L236",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q25344",
+    "field" : "currencyName",
+    "value" : "franc",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Swiss franc",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L141",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q240468",
+    "field" : "currencyName",
+    "value" : "pound",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Syrian pound",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L238",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q193712",
+    "field" : "currencyName",
+    "value" : "dobra",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "São Tomé and Príncipe",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394261632",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q199886",
+    "field" : "currencyName",
+    "value" : "somoni",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Tajikistan",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393354132",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4589",
+    "field" : "currencyName",
+    "value" : "shilling",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Tanzanian shilling",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L242",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4613",
+    "field" : "currencyName",
+    "value" : "paʻanga",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Tonga",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393061432",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q200979",
+    "field" : "currencyName",
+    "value" : "ruble",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Transnistrian ruble",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L246",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q242890",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Trinidad and Tobago dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L247",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4602",
+    "field" : "currencyName",
+    "value" : "dinar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Tunisian dinar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L248",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q172872",
+    "field" : "currencyName",
+    "value" : "lira",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Turkish lira",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L249",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q486637",
+    "field" : "currencyName",
+    "value" : "manat",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Turkmenistan",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1393606027",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4406",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Tuvaluan dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L252",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4598",
+    "field" : "currencyName",
+    "value" : "shilling",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Ugandan shilling",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L254",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q200294",
+    "field" : "currencyName",
+    "value" : "dirham",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "United Arab Emirates dirham",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L256",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q4917",
+    "field" : "currencyName",
+    "value" : "dollar",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "United States dollar",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L34",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q209272",
+    "field" : "currencyName",
+    "value" : "peso",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Uruguayan peso",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L259",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q207523",
+    "field" : "currencyName",
+    "value" : "vatu",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Vanuatu",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1392544374",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q192090",
+    "field" : "currencyName",
+    "value" : "đồng",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Vietnamese đồng",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L266",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q861690",
+    "field" : "currencyName",
+    "value" : "franc",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "West African CFA franc",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L29",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q202040",
+    "field" : "currencyName",
+    "value" : "won",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q202040",
+      "propertyId" : null,
+      "propertyLabel" : "English label",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q202040",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q240512",
+    "field" : "currencyName",
+    "value" : "rial",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Yemeni rial",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L268",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q8146",
+    "field" : "currencyName",
+    "value" : "yen",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q8146",
+      "propertyId" : null,
+      "propertyLabel" : "English label",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q8146",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q73408",
+    "field" : "currencyName",
+    "value" : "kwacha",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Legacy currency list",
+      "entityId" : "Zambian kwacha",
+      "propertyId" : null,
+      "propertyLabel" : "Denomination",
+      "direction" : null,
+      "recordUrl" : "https://github.com/ggyepesi/quiz-archive/blob/e47a112dfde95d4a25742f3d582608c65866e1b3/app/src/main/resources/flag/txt/currencies.txt#L269",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "Currency",
+    "qid" : "Q123213",
+    "field" : "currencyName",
+    "value" : "złoty",
+    "origin" : "manual",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "Poland",
+      "propertyId" : null,
+      "propertyLabel" : "Rendered.Currency",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1394321219",
+      "evidence" : [ ]
+    }
   } ],
   "instances" : [ {
     "type" : "CountryGroup",

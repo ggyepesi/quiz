@@ -57,6 +57,9 @@ public class GeneratedFieldModel {
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
     private String membershipValueField = "";
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private String membershipMapField = "";
 
     public boolean corroboratedMembership() { return corroboratedMembership; }
     public void corroboratedMembership(boolean value) { corroboratedMembership = value; }
@@ -65,7 +68,10 @@ public class GeneratedFieldModel {
 
     public String membershipValueField() { return DeclarationIds.clean(membershipValueField); }
 
-    /** Read this instance's groups as links, or collect a text field from those groups. */
+    public String membershipMapField() { return DeclarationIds.clean(membershipMapField); }
+    public void membershipMapField(String field) { membershipMapField = DeclarationIds.clean(field); }
+
+    /** Read groups as links, or collect a text field from those groups. */
     public void groupMembershipSource(GroupTemplate template, String valueField) {
         membershipTemplateId = template.id();
         membershipValueField = DeclarationIds.clean(valueField);
@@ -78,10 +84,12 @@ public class GeneratedFieldModel {
 
     public String groupMembershipDescription(GroupTemplate template) {
         String valueField = membershipValueField();
+        String members = membershipMapField().isEmpty()
+                ? "this instance" : "the keys of " + membershipMapField();
         return valueField.isEmpty()
-                ? "Links to the " + template.name() + " groups that list this instance in Members."
+                ? "Links to the " + template.name() + " groups that list " + members + " in Members."
                 : "Collects distinct values from “" + valueField + "” on the " + template.name()
-                    + " groups that list this instance in Members.";
+                    + " groups that list " + members + " in Members.";
     }
 
     public static GeneratedFieldModel groupMembership(String name, GroupTemplate template) {
@@ -322,6 +330,7 @@ public class GeneratedFieldModel {
         c.corroboratedMembership = corroboratedMembership;
         c.membershipTemplateId = membershipTemplateId;
         c.membershipValueField = membershipValueField;
+        c.membershipMapField = membershipMapField;
         c.required = required;
         c.expectation = expectation;
         c.filterOperator = filterOperator;

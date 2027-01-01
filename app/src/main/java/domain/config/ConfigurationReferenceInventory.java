@@ -96,6 +96,7 @@ public final class ConfigurationReferenceInventory {
         AGGREGATE_TARGET_FIELD,
         AGGREGATE_SOURCE_FIELD,
         GROUP_MEMBERS_FIELD,
+        GROUP_MEMBERSHIP_MAP_FIELD,
         GROUP_MEMBER_CLASS,
         GROUP_CHILDREN_FIELD,
         GROUP_PARENT_FIELD,
@@ -577,6 +578,8 @@ public final class ConfigurationReferenceInventory {
             addLocalField(entries, project, owner, source, mapping.rankBy(),
                     Relation.POPULATION_RANK_FIELD, "class ranking field");
         }
+        addLocalField(entries, project, owner, source, field.membershipMapField(),
+                Relation.GROUP_MEMBERSHIP_MAP_FIELD, "map keys supplying group members");
         var chart = field.collectionChart();
         if (chart != null) {
             for (String name : List.of(chart.labelField(), chart.leftField(), chart.rightField())) {

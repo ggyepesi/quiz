@@ -170,6 +170,17 @@ class PanelLayoutIsCheckedInTest {
                 .filter(template -> template.storedTextSetField().equals("flagColors")).findFirst().orElseThrow();
         describe(actual, "Group template - Saved text sets",
                 new GroupTemplateEditor.StoredValueForm(countries, exactFlagColours, false, List.of()).panel());
+        var currencyNames = countries.groupTemplates().stream()
+                .filter(template -> "By currency name".equals(template.name())).findFirst().orElseThrow();
+        describe(actual, "Group template - Saved currency names",
+                new GroupTemplateEditor.StoredValueForm(countries, currencyNames, false, List.of()).panel());
+        var country = countries.findClass("Country");
+        var currencyGroupField = country.fields().stream()
+                .filter(candidate -> candidate.name().equals("currencyGroups")).findFirst().orElseThrow();
+        var membershipForm = new SingleRootClassModelPanel.MembershipFieldForm(
+                countries, country, List.of(currencyNames), currencyGroupField);
+        assertEquals("currencies keys", membershipForm.memberInput.getSelectedItem().toString());
+        describe(actual, "Field from groups - Map keys", membershipForm.panel);
         var geography = new GeneratedProjectModelStore()
                 .load(Path.of("../data/wikidata/geography/geography.model.json").toFile());
         var waterGroups = geography.groupTemplates().stream()

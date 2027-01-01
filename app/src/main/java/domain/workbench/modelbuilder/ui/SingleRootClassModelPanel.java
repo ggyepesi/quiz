@@ -1118,51 +1118,28 @@ public class SingleRootClassModelPanel extends JPanel {
 
     private List<GroupTemplate> membershipTemplates(GeneratedClassModel clazz) {
         return projectModel.groupTemplates().stream()
-                .filter(template -> template.acceptsMemberClass(projectModel, clazz.className())).toList();
+                .filter(template -> template.acceptsMemberClass(projectModel, clazz.className())
+                        || !template.membershipMapFields(projectModel, clazz).isEmpty()).toList();
     }
 
     private void editMembershipField(GeneratedClassModel clazz, GeneratedFieldModel existing) {
         if (clazz == null || clazz.isImported()) return;
         var templates = membershipTemplates(clazz);
         if (templates.isEmpty()) return;
-        var fieldName = new JTextField(existing == null ? "memberOf" : existing.name(), 24);
-        fieldName.setEditable(existing == null);
-        var templateBox = new JComboBox<>(templates.toArray(GroupTemplate[]::new));
-        if (existing != null) templateBox.setSelectedItem(projectModel.findGroupTemplate(existing.membershipTemplateId()));
-        String groupLinks = "Links to groups";
-        var valueField = new JComboBox<String>();
-        Runnable refreshValueFields = () -> {
-            var selected = (GroupTemplate) templateBox.getSelectedItem();
-            valueField.removeAllItems();
-            valueField.addItem(groupLinks);
-            if (selected != null) selected.groupTextFields().forEach(valueField::addItem);
-        };
-        templateBox.addActionListener(event -> refreshValueFields.run());
-        refreshValueFields.run();
-        if (existing != null && !existing.membershipValueField().isEmpty()) {
-            // Keep a value field the template no longer offers, so OK cannot silently turn it into links;
-            // validation names the missing group text field.
-            if (((DefaultComboBoxModel<String>) valueField.getModel()).getIndexOf(existing.membershipValueField()) < 0) {
-                valueField.addItem(existing.membershipValueField());
-            }
-            valueField.setSelectedItem(existing.membershipValueField());
-        }
-        var form = GroupTemplateEditor.form();
-        var c = GroupTemplateEditor.constraints();
-        GridBagUtils.labeledRow(form, c, 0, "Field name", fieldName);
-        GridBagUtils.labeledRow(form, c, 1, "Group template", templateBox);
-        GridBagUtils.labeledRow(form, c, 2, "Read", valueField);
+        var form = new MembershipFieldForm(projectModel, clazz, templates, existing);
         var title = existing == null ? "Add field from groups" : "Edit field from groups";
-        while (GroupTemplateEditor.confirm(this, form, title)) {
-            String name = fieldName.getText().trim();
-            var template = (GroupTemplate) templateBox.getSelectedItem();
+        while (GroupTemplateEditor.confirm(this, form.panel, title)) {
+            String name = form.fieldName.getText().trim();
+            var template = (GroupTemplate) form.templateBox.getSelectedItem();
             boolean available = existing != null || clazz.effectiveFields(projectModel).stream()
                     .noneMatch(field -> field.name().equals(name));
             if (template != null && name.matches("[A-Za-z_$][A-Za-z0-9_$]*")
                     && !GeneratedClassModel.isReservedFieldName(name) && available) {
                 var field = existing == null ? GeneratedFieldModel.groupMembership(name, template) : existing;
-                String read = (String) valueField.getSelectedItem();
-                field.groupMembershipSource(template, groupLinks.equals(read) ? "" : read);
+                field.groupMembershipSource(template, form.valueField.getSelectedIndex() == 0 ? ""
+                        : (String) form.valueField.getSelectedItem());
+                field.membershipMapField(form.memberInput.getSelectedIndex() < 0
+                        ? "" : ((MemberInput) form.memberInput.getSelectedItem()).mapField());
                 if (existing == null) clazz.fields().add(field);
                 refresh();
                 selectField(field);
@@ -1171,6 +1148,61 @@ public class SingleRootClassModelPanel extends JPanel {
             }
             Dialogs.showMessage(this, "Choose a group template and an unused field name.",
                     title, JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private record MemberInput(String mapField) {
+        @Override public String toString() {
+            return mapField.isEmpty() ? "This instance" : mapField + " keys";
+        }
+    }
+
+    static final class MembershipFieldForm {
+        final JPanel panel = GroupTemplateEditor.form();
+        final JTextField fieldName;
+        final JComboBox<GroupTemplate> templateBox;
+        final JComboBox<MemberInput> memberInput = new JComboBox<>();
+        final JComboBox<String> valueField = new JComboBox<>();
+
+        MembershipFieldForm(GeneratedProjectModel project, GeneratedClassModel owner,
+                            List<GroupTemplate> templates, GeneratedFieldModel existing) {
+            fieldName = new JTextField(existing == null ? "memberOf" : existing.name(), 24);
+            fieldName.setEditable(existing == null);
+            templateBox = new JComboBox<>(templates.toArray(GroupTemplate[]::new));
+            if (existing != null && templates.contains(project.findGroupTemplate(existing.membershipTemplateId()))) {
+                templateBox.setSelectedItem(project.findGroupTemplate(existing.membershipTemplateId()));
+            }
+            Runnable refreshInputs = () -> {
+                var template = (GroupTemplate) templateBox.getSelectedItem();
+                memberInput.removeAllItems();
+                valueField.removeAllItems();
+                valueField.addItem("Links to groups");
+                if (template != null) {
+                    if (template.acceptsMemberClass(project, owner.className())) {
+                        memberInput.addItem(new MemberInput(""));
+                    }
+                    template.membershipMapFields(project, owner)
+                            .forEach(field -> memberInput.addItem(new MemberInput(field.name())));
+                    template.groupTextFields().forEach(valueField::addItem);
+                }
+            };
+            templateBox.addActionListener(event -> refreshInputs.run());
+            refreshInputs.run();
+            if (existing != null) {
+                memberInput.setSelectedItem(new MemberInput(existing.membershipMapField()));
+                if (!existing.membershipValueField().isEmpty()) {
+                    if (((DefaultComboBoxModel<String>) valueField.getModel())
+                            .getIndexOf(existing.membershipValueField()) < 0) {
+                        valueField.addItem(existing.membershipValueField());
+                    }
+                    valueField.setSelectedItem(existing.membershipValueField());
+                }
+            }
+            var c = GroupTemplateEditor.constraints();
+            GridBagUtils.labeledRow(panel, c, 0, "Field name", fieldName);
+            GridBagUtils.labeledRow(panel, c, 1, "Group template", templateBox);
+            GridBagUtils.labeledRow(panel, c, 2, "Members from", memberInput);
+            GridBagUtils.labeledRow(panel, c, 3, "Read", valueField);
         }
     }
 

@@ -852,11 +852,31 @@ subjects from Person
   label: Name
   text: [Flag color combinations]
   label: Member class
-  combo: 5 item(s)
+  combo: 11 item(s)
+  label: Group by saved values of
+  combo: 2 item(s)
+  label: Group for empty values
+  text: [Colours to verify]
+
+== Group template - Saved currency names ==
+  label: Name
+  text: [By currency name]
+  label: Member class
+  combo: 11 item(s)
   label: Group by saved values of
   combo: 1 item(s)
   label: Group for empty values
-  text: [Colours to verify]
+  text: [Needs review]
+
+== Field from groups - Map keys ==
+  label: Field name
+  text: [currencyGroups]
+  label: Group template
+  combo: 1 item(s)
+  label: Members from
+  combo: 1 item(s)
+  label: Read
+  combo: 1 item(s)
 
 == Group template - Saved reference values ==
   label: Name
