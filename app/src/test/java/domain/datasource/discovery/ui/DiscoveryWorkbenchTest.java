@@ -458,7 +458,7 @@ class DiscoveryWorkbenchTest {
                 assertEquals("", entry.getText());
                 invoke(panel, "usePageMap", new Class<?>[]{PageLinkMap.class}, new PageLinkMap(url, saved.rules()));
                 assertFalse(add.isEnabled(), "Reviewing identical rules as a new map must not enable Add.");
-                assertTrue(status.getText().contains("These link rules are already saved as page map"));
+                assertTrue(status.getText().contains("These link rules are already page map"));
                 assertTrue(status.getText().contains("Artist lists"));
 
                 var differentRules = new PageLinkMap(url, ".other-entry a[href]", saved.rules().profileLinks());

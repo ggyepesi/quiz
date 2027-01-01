@@ -438,7 +438,7 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
     private void refreshStatus() {
         var existing = selectedMap() == null && pageMapAdded != null ? existingMapForReview() : null;
         String text = existing == null ? statusMessage
-                : "These link rules are already saved as page map “" + existing.name() + "”.\n" + statusMessage;
+                : "These link rules are already page map “" + existing.name() + "”.\n" + statusMessage;
         if (!text.equals(displayedStatus)) {
             displayedStatus = text;
             WikidataLinks.setLinkedText(status, text);
