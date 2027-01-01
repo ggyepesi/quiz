@@ -111,6 +111,22 @@ class OrderingQuizGeneratorTest {
     }
 
     @Test
+    void laterFieldsBreakOnlyEarlierTiesAndMayUseTheOppositeDirection() {
+        var terms = List.of(
+                new OrderingQuizGenerator.Term(new OrderKey("date", OrderValueType.DATE), SortDirection.ASCENDING),
+                new OrderingQuizGenerator.Term(new OrderKey("title", OrderValueType.TEXT), SortDirection.DESCENDING));
+        var ranked = OrderingQuizGenerator.rank(List.of(
+                new Event("earlier", "A", new FlexibleDate(1900)),
+                new Event("firstZ", "Z", new FlexibleDate(1910)),
+                new Event("secondZ", "z", new FlexibleDate(1910)),
+                new Event("laterA", "A", new FlexibleDate(1910))),
+                terms, EqualValuePolicy.EQUIVALENT).items();
+        assertEquals(List.of("earlier", "firstZ", "secondZ", "laterA"),
+                ranked.stream().map(item -> item.viewable().getIdentifier()).toList());
+        assertEquals(List.of(1, 2, 2, 3), ranked.stream().map(OrderingQuizGenerator.Ranked::rank).toList());
+    }
+
+    @Test
     void stableByIdBreaksGenerationTiesDeterministically() {
         ViewConfig empty = ViewConfig.of(RawEvent.class);
         empty.setAllFields(false);

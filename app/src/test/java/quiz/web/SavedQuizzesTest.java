@@ -1,5 +1,6 @@
 package quiz.web;
 
+import aux.FlexibleDate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.BasicAuthenticator;
@@ -75,6 +76,60 @@ class SavedQuizzesTest {
 
     @TempDir Path directory;
 
+    @Test void sixPaintersCanBeOrderedByBirthDateInEitherOrderWithinATie() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var model = new GeneratedProjectModelStore()
+                .load(Path.of("../data/wikidata/painting/painting.model.json").toFile());
+        var cards = new ArrayList<WikidataDynamicObject>();
+        var dates = List.of("", "1452-04-15", "1564-01-02", "1564-01-02", "1571-09-29", "1593-07-08",
+                "1606-07-15", "1712-02-13");
+        for (int i = 0; i < dates.size(); i++) {
+            var card = painterWithWorks("Q" + (i + 1), "Painter " + (i + 1));
+            card.put("sitelinkCount", 100 - i);
+            if (!dates.get(i).isEmpty()) card.put("dateOfBirth", FlexibleDate.parse(dates.get(i)));
+            cards.add(card);
+        }
+        var domain = ProductCompiler.compile(model, cards);
+        var desktop = SavedQuizzes.forDomain(storage, "Painting", domain);
+        var settings = (ObjectNode) ViewableJson.mapper().readTree("""
+                {"name":"Birth dates","className":"Painter","mode":"ORDERING",
+                 "queryFields":["@view:display"],"size":2,
+                 "ordering":{"sort":[{"field":"dateOfBirth","direction":"ASCENDING"}],"cardsPerRound":6},
+                 "topN":{"field":"sitelinkCount","limit":7}}
+                """);
+        var draft = ViewableJson.mapper().treeToValue(settings, SavedQuizzes.Definition.class);
+        desktop.save(new SavedQuizzes.SaveRequest("Painting", draft, null));
+        assertEquals(draft, desktop.find("Painting", "Birth dates"));
+
+        var store = new ViewableStore();
+        DomainModelSource.register(store, "Painting", domain);
+        var web = new SavedQuizzes(storage, store, Map.of("Painting", List.of("Painter")));
+        var reopened = web.find("Painting", "Birth dates");
+        assertEquals(draft.ordering(), reopened.ordering());
+        assertEquals(draft.topN(), reopened.topN());
+        var game = assertInstanceOf(OrderingGame.class, web.play("Painting", reopened));
+        assertEquals(1, game.itemCount(), "Only complete rounds are playable");
+        var byId = game.rounds().getFirst().stream()
+                .collect(Collectors.toMap(OrderingGame.Item::id, item -> item));
+        assertEquals(Set.of("Q2", "Q3", "Q4", "Q5", "Q6", "Q7"), byId.keySet());
+        var ordered = new ArrayList<>(List.of("Q2", "Q3", "Q4", "Q5", "Q6", "Q7").stream().map(byId::get).toList());
+        assertTrue(OrderingGame.inOrder(ordered));
+        assertEquals(byId.get("Q3").rank(), byId.get("Q4").rank());
+        java.util.Collections.swap(ordered, 1, 2);
+        assertTrue(OrderingGame.inOrder(ordered), "The two painters born on the same day can be swapped");
+        java.util.Collections.swap(ordered, 0, 1);
+        assertFalse(OrderingGame.inOrder(ordered));
+        var payload = ViewableJson.mapper().valueToTree(game).path("rounds").get(0);
+        assertEquals(6, payload.size());
+        assertFalse(payload.get(0).has("viewable"));
+        assertEquals("@view:display", payload.get(0).path("prompts").get(0).path("name").asText());
+        assertEquals(1, payload.get(0).path("sortValues").size());
+
+        settings.remove("topN");
+        var all = ViewableJson.mapper().treeToValue(settings, SavedQuizzes.Definition.class);
+        assertEquals(1, desktop.playOrdering("Painting", all).itemCount());
+    }
+
     @Test void paintingQuizRequiresTheWorkClueAndPersistsItsDisplayLimit() throws Exception {
         var storage = DomainStorage.in(directory.toFile());
         var model = new GeneratedProjectModelStore()
@@ -149,6 +204,7 @@ class SavedQuizzesTest {
         var unranked = painterWithWorks("Q6", "No rank");
         var scores = Map.of(missing, 500, first, 300, second, 300, below, 100, outside, 900);
         scores.forEach((card, value) -> card.put("sitelinkCount", value));
+        scores.keySet().forEach(card -> card.put("dateOfBirth", new FlexibleDate(card == second ? 1564 : 1600)));
         cubism.put("painters", List.of(missing, first, second, below, unranked));
         var pool = new ArrayList<>(List.of(cubism, missing, first, second, below, outside, unranked));
         for (var painter : List.of(first, second, below, outside, unranked)) {
@@ -207,16 +263,27 @@ class SavedQuizzesTest {
         var quiz = (ObjectNode) request.get("quiz");
         quiz.put("group", group);
         var topN = (ObjectNode) quiz.get("topN");
+        var quizFile = storage.directory("Painting").toPath().resolve("quizzes.json");
+        Files.writeString(quizFile, "[" + quiz + "]");
         server.start(0);
         try (var client = HttpClient.newHttpClient()) {
             var fields = json(get(client, server, "/api/fields?type=Painting%3APainter"));
-            assertEquals(Set.of("sitelinkCount", "sitelinkRank"),
-                    values(fields).filter(field -> field.path("canRank").asBoolean())
-                            .map(field -> field.path("name").asText()).collect(Collectors.toSet()));
+            assertTrue(values(fields).flatMap(field -> values(field.path("sortFields")))
+                    .map(field -> field.path("field").asText()).collect(Collectors.toSet())
+                    .containsAll(Set.of("sitelinkCount", "sitelinkRank", "dateOfBirth")));
+            var play = PLAY + "?domain=Painting&name=Top%20Cubist%20painters";
+            var before = json(get(client, server, play));
+            assertEquals(Set.of("First tied painter", "Second tied painter"),
+                    values(before.path("choices")).map(choice -> choice.path("label").asText()).collect(Collectors.toSet()));
+            request.set("original", quiz.deepCopy());
             var saved = post(client, server, request.toString(), true);
-            assertEquals(201, saved.statusCode(), saved.body());
-            assertEquals(topN, json(saved).path("quiz").path("topN"));
-            var game = json(get(client, server, PLAY + "?domain=Painting&name=Top%20Cubist%20painters"));
+            assertEquals(200, saved.statusCode(), saved.body());
+            var canonical = json(saved).path("quiz").path("topN");
+            assertEquals(ViewableJson.mapper().readTree("""
+                    {"limit":3,"sort":[{"field":"sitelinkCount","direction":"DESCENDING"}]}
+                    """), canonical);
+            assertEquals(canonical, ViewableJson.mapper().readTree(quizFile.toFile()).get(0).path("topN"));
+            var game = json(get(client, server, play));
             assertEquals(1, game.path("questions").size());
             assertEquals("Painter", game.path("ask").asText());
             assertTrue(game.path("classAnswer").asBoolean());
@@ -229,12 +296,19 @@ class SavedQuizzesTest {
             assertEquals(1, trial.path("questions").size());
             assertEquals("First tied painter", trial.path("questions").get(0).path("answer").asText());
 
+            topN.remove("field");
+            var sort = topN.putArray("sort");
+            sort.addObject().put("field", "sitelinkCount").put("direction", "DESCENDING");
+            sort.addObject().put("field", "dateOfBirth").put("direction", "ASCENDING");
+            var byDate = json(post(client, server, TRY, request.toString(), false)).path("game");
+            assertEquals("Second tied painter", byDate.path("questions").get(0).path("answer").asText());
+
             quiz.put("mode", "PAIRS");
             topN.put("limit", 10);
             trial = json(post(client, server, TRY, request.toString(), false)).path("game");
             assertEquals(Set.of("First tied painter", "Second tied painter", "Below cutoff"),
                     values(trial.path("pairs")).map(pair -> pair.path("answer").asText()).collect(Collectors.toSet()));
-            topN.put("field", "works.image");
+            ((ObjectNode) sort.get(0)).put("field", "works.image");
             assertEquals(400, post(client, server, TRY, request.toString(), false).statusCode());
         } finally {
             server.stop();
@@ -564,7 +638,7 @@ class SavedQuizzesTest {
         String norse = quiz("Norse", "PAIRS", "question", "answer", "");
         try {
             var setup = json(get(client, server, "/api/quiz-setup"));
-            assertEquals(List.of("ABCD", "LIST", "PAIRS", "CATEGORIZE", "SIX_DEGREES", "CONNECTIVITY"),
+            assertEquals(List.of("ABCD", "LIST", "ORDERING", "PAIRS", "CATEGORIZE", "SIX_DEGREES", "CONNECTIVITY"),
                     values(setup.path("formats")).map(format -> format.path("mode").asText()).toList());
             assertEquals("ABCD", setup.path("formats").get(0).path("label").asText());
             assertEquals(2, setup.path("domains").size());

@@ -8,6 +8,7 @@
   import EditorCredentials from '$lib/quiz/EditorCredentials.svelte';
   import QuizPlayer from '$lib/quiz/QuizPlayer.svelte';
   import QuizProblem from '$lib/quiz/QuizProblem.svelte';
+  import SortConfig from '$lib/quiz/SortConfig.svelte';
   import MapAppearance from '$lib/maps/MapAppearance.svelte';
   import { preferredClass } from '$lib/domainClassSelection.js';
   import { isTextualKind } from '$lib/fieldKinds.js';
@@ -27,8 +28,11 @@
   let fields = $state([]);
   let groupTree = $state(null);
   let group = $state('');
-  let rankingField = $state('');
+  let useTopN = $state(false);
+  let rankingSort = $state([]);
   let topN = $state();
+  let sort = $state([]);
+  let cardsPerRound = $state(6);
   let dimensions = $state([]);
   let promptFields = $state([]);
   let promptLimits = $state({});
@@ -61,9 +65,10 @@
   const format = $derived(formats.find((entry) => entry.mode === mode));
   const connectionMode = $derived(usesConnectionFields(mode));
   const categorize = $derived(mode === 'CATEGORIZE');
+  const ordering = $derived(mode === 'ORDERING');
+  const sortFields = $derived(fields.flatMap((field) => field.sortFields ?? []));
   const supportsMaps = $derived(mode === 'ABCD' || mode === 'LIST');
   const storedFields = $derived(fields.filter((field) => !field.mapOptions));
-  const rankingFields = $derived(fields.filter((field) => field.canRank));
   const mapClue = $derived(supportsMaps
     ? fields.find((field) => field.mapOptions && promptFields.includes(field.name))?.mapOptions : null);
   const currentGroup = $derived(group ? findNode(groupTree, group) : groupTree);
@@ -71,9 +76,10 @@
     : promptFields.filter((path) => !hidden(path) && (supportsMaps || !fields.find((field) => field.name === path)?.mapOptions)));
   const connectionFields = $derived(Object.keys(connectionRules));
   const responseSelection = $derived(connectionMode ? connectionFields : answerFields.filter((path) => !hidden(path)));
-  const ready = $derived(!loadingClass && querySelection.length > 0 &&
-    (!rankingField || (Number.isInteger(topN) && topN > 0 && topN <= 2147483647)) &&
-    (categorize ? currentGroup?.canCategorize : responseSelection.length > 0));
+  const sizeLabel = $derived(connectionMode || ordering ? 'Rounds' : mode === 'PAIRS' ? 'Pairs' : 'Questions');
+  const draftProblem = $derived(checkDraft());
+  const busyReason = $derived(saving ? 'Checking and saving the quiz…' : startingTrial ? 'Starting the trial…' : '');
+  const saveProblem = $derived(busyReason || draftProblem || checkSaveDetails());
 
   onMount(loadSetup);
 
@@ -153,8 +159,11 @@
     type = next;
     groupTree = null;
     group = '';
-    rankingField = '';
+    useTopN = false;
+    rankingSort = [];
     topN = undefined;
+    sort = [];
+    cardsPerRound = 6;
     dimensions = [];
     fields = [];
     promptFields = [];
@@ -224,8 +233,11 @@
     moveMode = quiz.moveMode ?? 'FREE';
     size = quiz.size;
     group = quiz.group ?? '';
-    rankingField = quiz.topN?.field ?? '';
+    useTopN = !!quiz.topN;
+    rankingSort = (quiz.topN?.sort ?? []).map((term) => ({ ...term }));
     topN = quiz.topN?.limit;
+    sort = (quiz.ordering?.sort ?? []).map((term) => ({ ...term }));
+    cardsPerRound = quiz.ordering?.cardsPerRound ?? 6;
     promptFields = connectionMode ? [] : innermost(quiz.queryFields ?? []);
     promptLimits = { ...(quiz.promptLimits ?? {}) };
     cardFields = connectionMode ? innermost(quiz.queryFields ?? []) : [];
@@ -256,11 +268,16 @@
   }
 
   function hidden(path) {
+    if (ordering) return sort.some((term) => term.field && overlaps(term.field, path));
     if (connectionMode) return connectionFields.some((edge) => contains(edge, path));
     if (categorize) return !!currentGroup?.categoryField && contains(currentGroup.categoryField, path);
     const segments = group.split('/');
     return dimensions.some((dimension) => segments.some((segment, i) =>
       i % 2 === 1 && segment === dimension.label && contains(dimension.path, path)));
+  }
+
+  function canExpandCardField(path) {
+    return ordering ? !sort.some((term) => term.field && contains(term.field, path)) : !hidden(path);
   }
 
   function selectGroup(next) {
@@ -330,21 +347,56 @@
     clearUsedHint();
   }
 
+  function sortReady(terms) {
+    return terms.length > 0 && terms.every(({ field }) => sortFields.some((choice) => choice.field === field));
+  }
+
+  function checkDraft() {
+    if (loadingClass) return 'Loading the fields for this class…';
+    if (!type) return 'Choose a class.';
+    if (!format) return 'Choose a quiz type.';
+    if (!Number.isInteger(size) || size < format.min || (format.max != null && size > format.max)) {
+      return format.max == null
+        ? `Enter at least ${format.min} for ${sizeLabel}.`
+        : `Enter a whole number from ${format.min} to ${format.max} for ${sizeLabel}.`;
+    }
+    if (useTopN && (!Number.isInteger(topN) || topN < 1 || topN > 2147483647)) {
+      return 'Enter a whole number from 1 to 2,147,483,647 for Top N.';
+    }
+    if (useTopN && !sortReady(rankingSort)) return 'Choose valid sort fields under Top N sort.';
+    if (ordering && !sortReady(sort)) return 'Choose valid sort fields under Ordering sort.';
+    if (ordering && (!Number.isInteger(cardsPerRound) || cardsPerRound < 2)) {
+      return 'Enter at least two cards per round.';
+    }
+    if (!querySelection.length) return connectionMode || ordering ? 'Choose a card field.' : 'Choose a query field.';
+    if (categorize) return currentGroup?.canCategorize ? '' : 'Select a group with at least two eligible subgroups.';
+    if (ordering || responseSelection.length) return '';
+    return connectionMode ? 'Choose a connection field.' : 'Choose an answer field.';
+  }
+
+  function checkSaveDetails() {
+    if (!name.trim()) return 'Enter a quiz name.';
+    if (name.trim().length > 120) return 'Use 120 characters or fewer for the quiz name.';
+    if (!user.trim()) return 'Enter the editor username.';
+    if (!password) return 'Enter the editor password.';
+    return '';
+  }
+
   function draft() {
     const quiz = {
       name, description, className: typeLabel(type), mode, group, size,
       queryFields: querySelection,
-      ...(hintField ? { hintField } : {}),
-      ...(rankingField ? { topN: { field: rankingField, limit: topN } } : {}),
+      ...(!ordering && hintField ? { hintField } : {}),
+      ...(useTopN ? { topN: { sort: rankingSort.map((term) => ({ ...term })), limit: topN } } : {}),
       ...(hideQueryLinks ? { hideQueryLinks } : {}),
-      ...(hideAnswerLinks && !connectionMode && !categorize ? { hideAnswerLinks } : {})
+      ...(hideAnswerLinks && !ordering && !connectionMode && !categorize ? { hideAnswerLinks } : {})
     };
     if (mapClue) {
       quiz.mapClue = { field: mapClue.field, extent: mapExtent,
         ...(mapClue.appearanceOptions?.backgrounds?.length ? { background: mapAppearance.background } : {}),
         ...(mapClue.appearanceOptions?.placeNames ? { placeNames: mapAppearance.placeNames } : {}) };
     }
-    if (!connectionMode) {
+    if (!connectionMode && !ordering) {
       const limits = Object.fromEntries(Object.entries(promptLimits).filter(([path]) =>
         querySelection.includes(path) && !querySelection.some((field) => field.startsWith(`${path}.`))));
       if (Object.keys(limits).length) quiz.promptLimits = limits;
@@ -353,6 +405,8 @@
       quiz.connectionFields = connectionFields.filter((field) => connectionRules[field] === 'RELATION');
       quiz.sharedValueFields = connectionFields.filter((field) => connectionRules[field] === 'SHARED_VALUE');
       if (mode === 'SIX_DEGREES' && moveMode !== 'FREE') quiz.moveMode = moveMode;
+    } else if (ordering) {
+      quiz.ordering = { sort: sort.map((term) => ({ ...term })), cardsPerRound };
     } else if (!categorize) {
       quiz.answerFields = responseSelection;
     }
@@ -361,7 +415,7 @@
 
   async function save(event) {
     event?.preventDefault();
-    if (saving || startingTrial || !ready) return;
+    if (saveProblem) return;
     saving = true;
     clearError();
     saved = null;
@@ -383,7 +437,7 @@
   }
 
   async function startTrial() {
-    if (startingTrial || saving || !ready) return;
+    if (busyReason || draftProblem) return;
     startingTrial = true;
     trialResult = '';
     clearError();
@@ -441,8 +495,13 @@
             </label>
           {/if}
           {#if format}
-            <label>{connectionMode ? 'Rounds' : mode === 'PAIRS' ? 'Pairs' : 'Questions'}
+            <label>{sizeLabel}
               <input type="number" min={format.min} max={format.max} required bind:value={size} />
+            </label>
+          {/if}
+          {#if ordering}
+            <label>Cards per round
+              <input type="number" min="2" step="1" required bind:value={cardsPerRound} />
             </label>
           {/if}
         </div>
@@ -458,40 +517,49 @@
               </div>
             </section>
           {/if}
-          {#if rankingFields.length || rankingField}
-            <div class="row">
-              <label>Top N by field
-                <select bind:value={rankingField}>
-                  <option value="">All cards</option>
-                  {#if rankingField && !rankingFields.some((field) => field.name === rankingField)}
-                    <option value={rankingField}>{rankingField} (unavailable)</option>
-                  {/if}
-                  {#each rankingFields as field (field.name)}
-                    <option value={field.name}>{field.label ?? field.name}</option>
-                  {/each}
-                </select>
-              </label>
-              {#if rankingField}
-                <label>Top N
-                  <input type="number" min="1" max="2147483647" step="1" bind:value={topN} required />
-                </label>
+          {#if sortFields.length || useTopN}
+            <section aria-label="Top N">
+              <div class="top-n">
+                <label class="inline"><input type="checkbox" bind:checked={useTopN} /> Limit to Top N</label>
+                {#if useTopN}
+                  <label class="inline">Top N
+                    <input type="number" min="1" max="2147483647" step="1" bind:value={topN} required />
+                  </label>
+                {/if}
+              </div>
+              {#if useTopN}
+                <details name="quiz-sort-config">
+                  <summary>Top N sort</summary>
+                  {#key type}
+                    <SortConfig {type} {fields} choices={sortFields} sort={rankingSort}
+                      initialDirection="DESCENDING" onChange={(next) => rankingSort = next} />
+                  {/key}
+                </details>
               {/if}
-            </div>
-            {#if rankingField}
-              <p class="hint">Rank cards in the selected group from highest to lowest before checking clues.</p>
-            {/if}
+            </section>
+          {/if}
+          {#if ordering}
+            <section aria-label="Ordering sort">
+              <details name="quiz-sort-config">
+                <summary>Ordering sort</summary>
+                {#key type}
+                  <SortConfig {type} {fields} choices={sortFields} {sort}
+                    initialDirection="ASCENDING" onChange={(next) => sort = next} />
+                {/key}
+              </details>
+            </section>
           {/if}
           {#if fields.length}
-            {#key `${type}:${connectionMode}:${categorize}`}
+            {#key `${type}:${connectionMode}:${categorize}:${ordering}`}
               <div class="field-panels">
-                <section aria-label={connectionMode ? 'Card fields' : 'Query fields'}>
-                  <h2>{connectionMode ? 'Card fields' : 'Query fields'}</h2>
+                <section aria-label={connectionMode || ordering ? 'Card fields' : 'Query fields'}>
+                  <h2>{connectionMode || ordering ? 'Card fields' : 'Query fields'}</h2>
                   <div class="fields">
-                    <FieldPicker {type} initialFields={fields} label={connectionMode ? 'Card' : 'Query'}
+                    <FieldPicker {type} initialFields={fields} label={connectionMode || ordering ? 'Card' : 'Query'}
                       selected={querySelection} onToggle={toggleQuery}
-                      limits={promptLimits} onLimit={connectionMode ? null : setPromptLimit}
+                      limits={promptLimits} onLimit={connectionMode || ordering ? null : setPromptLimit}
                       canSelect={(field, path) => !hidden(path) && (!field.mapOptions || supportsMaps)}
-                      canExpand={(_, path) => !hidden(path)} />
+                      canExpand={(_, path) => canExpandCardField(path)} />
                   </div>
                   <label class="inline"><input type="checkbox" bind:checked={hideQueryLinks} /> Hide links to instances</label>
                   {#if mapClue}
@@ -506,6 +574,7 @@
                       onChange={(appearance) => { mapAppearance = appearance; }} />
                   {/if}
                 </section>
+                {#if !ordering}
                 <section aria-label="Answer setup">
                   <div class="field-tabs" aria-label="Answer setup views">
                     <button type="button" aria-pressed={answerTab === 'answers'} onclick={() => answerTab = 'answers'}>
@@ -549,6 +618,7 @@
                     <label class="inline"><input type="checkbox" bind:checked={hideAnswerLinks} /> Hide links to instances</label>
                   {/if}
                 </section>
+                {/if}
               </div>
               {#if connectionMode && group}
                 <p class="hint">A group limits the starting and ending cards. Connections may pass through other loaded instances of the class.</p>
@@ -558,12 +628,13 @@
         {/if}
         <EditorCredentials bind:user bind:password />
         <div class="actions">
-          <button type="button" class="secondary" disabled={!ready} onclick={startTrial}>
+          <button type="button" class="secondary" disabled={!!(draftProblem || busyReason)} onclick={startTrial}>
             {startingTrial ? 'Starting trial…' : 'Try quiz'}
           </button>
-          <button class="primary" disabled={!ready}>
+          <button class="primary" disabled={!!saveProblem} aria-describedby={saveProblem ? 'save-problem' : undefined}>
             {saving ? 'Checking and saving…' : original ? 'Check and save changes' : 'Check and save quiz'}
           </button>
+          {#if saveProblem}<span id="save-problem" class="hint" role="status">{saveProblem}</span>{/if}
         </div>
       </fieldset>
     </form>
@@ -608,7 +679,9 @@
   .field-tabs button[aria-pressed='true'] { color: var(--fg); border-color: var(--accent); font-weight: 650; }
   .primary { justify-self: start; padding: 9px 16px; border-radius: var(--radius-sm); background: var(--accent); color: white; font-weight: 600; }
   .secondary { padding: 9px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .actions, .top-n { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .top-n input[type='number'] { width: 7rem; }
+  details > summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
   .actions button:disabled { opacity: 0.55; }
   .hint { margin: 0; color: var(--muted); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

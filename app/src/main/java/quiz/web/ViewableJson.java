@@ -1,6 +1,8 @@
 package quiz.web;
 
-import quiz.data.QuizTopN;
+import quiz.data.ViewableKeyExtractor;
+import quiz.ordering.OrderingQuizGenerator;
+import quiz.ordering.QuizSort;
 
 import domain.config.DomainReference;
 import domain.datasource.api.MapViewOperation;
@@ -479,6 +481,16 @@ public final class ViewableJson {
         return instance == null ? null : TypeShape.of(instance, schema(instance), typeSchemas);
     }
 
+    List<QuizSort.Choice> quizSortFields(Viewable instance) {
+        return QuizSort.choices(fieldShape(instance));
+    }
+
+    List<OrderingQuizGenerator.Term> quizSort(Viewable instance, List<QuizSort.Field> fields, String purpose) {
+        var extractor = new ViewableKeyExtractor();
+        extractor.setSchemas(this::schema, typeSchemas);
+        return QuizSort.terms(fields, quizSortFields(instance), purpose, extractor);
+    }
+
     private static List<FieldRef> fieldsAt(TypeShape shape, String path) {
         if (path != null && !path.isBlank()) {
             for (String segment : FieldPath.parse(path).segments()) {
@@ -497,10 +509,6 @@ public final class ViewableJson {
 
     List<FieldRef> quizFieldChoices(Viewable instance, String path) {
         return selectableFields(QuizInputs.fieldChoices(fieldShape(instance)), path);
-    }
-
-    List<FieldRef> quizRankFields(Viewable instance) {
-        return quizFieldChoices(instance, "").stream().filter(QuizTopN::offers).toList();
     }
 
     boolean quizCollectionPath(Viewable instance, FieldPath path) {

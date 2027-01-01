@@ -18,6 +18,8 @@ import quiz.data.QuizTopN;
 import quiz.graph.ConnectionRule;
 import quiz.graph.SixDegreesPaths.MoveMode;
 import quiz.model.QuizMode;
+import quiz.ordering.OrderingSettings;
+import quiz.ordering.SortDirection;
 import quiz.web.QuizMapClue;
 import quiz.web.SavedQuizzes;
 import quiz.web.SavedQuizzes.Definition;
@@ -34,16 +36,13 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /** Edits the domain's shared saved quiz definitions using the ordinary desktop field picker. */
 public final class SavedQuizEditor extends JPanel {
     private record Scope(String path, String label) {
-        @Override public String toString() { return label; }
-    }
-
-    private record RankingField(String name, String label) {
         @Override public String toString() { return label; }
     }
 
@@ -54,6 +53,8 @@ public final class SavedQuizEditor extends JPanel {
     private final JComboBox<Definition> saved = new JComboBox<>();
     private final JButton reload = new JButton("Reload saved quizzes");
     private final JButton save = new JButton("Save quiz");
+    private final JButton trial = new JButton("Try quiz");
+    private final JButton play = new JButton("Play saved quiz");
     private final JLabel status = new JLabel(" ");
     private final JPanel form = new JPanel(new BorderLayout(8, 8));
     private Draft draft;
@@ -85,6 +86,8 @@ public final class SavedQuizEditor extends JPanel {
         add(form, BorderLayout.CENTER);
         var actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
         actions.add(save);
+        actions.add(trial);
+        actions.add(play);
         actions.add(status);
         add(actions, BorderLayout.SOUTH);
 
@@ -93,6 +96,8 @@ public final class SavedQuizEditor extends JPanel {
         });
         reload.addActionListener(event -> reload((Definition) saved.getSelectedItem()));
         save.addActionListener(event -> saveDraft());
+        trial.addActionListener(event -> playOrdering(trial, true));
+        play.addActionListener(event -> playOrdering(play, false));
         reload(null);
     }
 
@@ -121,6 +126,23 @@ public final class SavedQuizEditor extends JPanel {
         status.setText(" ");
         form.revalidate();
         form.repaint();
+        updatePlayActions();
+    }
+
+    private void updatePlayActions() {
+        boolean ordering = draft != null && draft.mode() == QuizMode.ORDERING;
+        trial.setVisible(ordering);
+        play.setVisible(ordering && draft.original != null && draft.original.mode() == QuizMode.ORDERING);
+    }
+
+    private void playOrdering(JButton action, boolean useDraft) {
+        try {
+            var quiz = useDraft ? draft.request().quiz() : draft.original;
+            SwingActionRunner.run(action, "Preparing quiz…", this, () -> quizzes.playOrdering(domainName, quiz),
+                    game -> OrderingPlayer.show(this, domain, quiz, game), this::showFailure);
+        } catch (IllegalArgumentException failure) {
+            showFailure(failure);
+        }
     }
 
     private void saveDraft() {
@@ -163,9 +185,14 @@ public final class SavedQuizEditor extends JPanel {
         private final JComboBox<Format> format = new JComboBox<>(SavedQuizzes.formats().toArray(Format[]::new));
         private final JComboBox<Scope> group = new JComboBox<>();
         private final JSpinner size = new JSpinner();
-        private final JComboBox<RankingField> rankingField = new JComboBox<>();
+        private final JLabel sizeLabel = new JLabel("Questions");
+        private final JSpinner cardsPerRound = new JSpinner(new SpinnerNumberModel(6, 2, null, 1));
+        private final JPanel orderingPanel = new JPanel(new BorderLayout(0, 6));
+        private final JCheckBox limitToTopN = new JCheckBox("Limit to Top N");
         private final JTextField topN = new JTextField(5);
-        private final JPanel ranking = new JPanel(new GridLayout(0, 2, 8, 4));
+        private final JPanel ranking = new JPanel(new BorderLayout(0, 6));
+        private QuizSortConfig rankingSort;
+        private QuizSortConfig orderingSort;
         private final JCheckBox hideQueryLinks = new JCheckBox("Hide links to instances");
         private final JCheckBox hideAnswerLinks = new JCheckBox("Hide links to instances");
         private final JComboBox<MoveMode> moves = new JComboBox<>(MoveMode.values());
@@ -198,14 +225,18 @@ public final class SavedQuizEditor extends JPanel {
             row(details, "Class", type);
             row(details, "Quiz type", format);
             row(details, "Group", group);
-            row(details, "Questions", size);
-            row(ranking, "Top N by field", rankingField);
-            row(ranking, "Top N", topN);
-            var settings = new JPanel(new BorderLayout(0, 4));
-            settings.add(details, BorderLayout.CENTER);
-            settings.add(ranking, BorderLayout.SOUTH);
-            add(settings, BorderLayout.NORTH);
+            sizeLabel.setLabelFor(size);
+            details.add(sizeLabel);
+            details.add(size);
+            add(details, BorderLayout.NORTH);
             add(fieldHost, BorderLayout.CENTER);
+            var rankSettings = new JPanel(new FlowLayout(FlowLayout.LEFT));
+            rankSettings.add(limitToTopN);
+            row(rankSettings, "Top N", topN);
+            ranking.add(rankSettings, BorderLayout.NORTH);
+            var orderSettings = new JPanel(new GridLayout(0, 2, 8, 4));
+            row(orderSettings, "Cards per round", cardsPerRound);
+            orderingPanel.add(orderSettings, BorderLayout.NORTH);
             quizzes.classes(domainName).forEach(type::addItem);
             maps.setRenderer(labelled(offer -> offer.field()));
             extent.setRenderer(labelled(Extent::label));
@@ -228,12 +259,13 @@ public final class SavedQuizEditor extends JPanel {
             format.addActionListener(event -> {
                 resetQuestionCount((Format) format.getSelectedItem());
                 showMode();
+                updatePlayActions();
             });
             maps.addActionListener(event -> {
                 if (!rebuilding) populateMap(null);
             });
-            rankingField.addActionListener(event -> topN.setEnabled(rankingField.getSelectedIndex() > 0));
-            topN.setToolTipText("Rank cards in the selected group from highest to lowest before checking clues.");
+            limitToTopN.addActionListener(event -> showTopNSort());
+            topN.setToolTipText("Take this many cards in the selected sort order before checking clues.");
             buildFields(original);
         }
 
@@ -248,10 +280,7 @@ public final class SavedQuizEditor extends JPanel {
             fieldHost.removeAll();
             group.removeAllItems();
             group.addItem(new Scope("", "All instances"));
-            rankingField.removeAllItems();
-            rankingField.addItem(new RankingField("", "All cards"));
             topN.setText("");
-            ranking.setVisible(false);
             maps.removeAllItems();
             maps.addItem(null);
             limitEdits.clear();
@@ -266,12 +295,21 @@ public final class SavedQuizEditor extends JPanel {
             shape = sample == null ? TypeShape.of(domain.fieldTypes(className), className)
                     : TypeShape.of(sample, domain.fieldSchema(className), domain::fieldSchema);
             var instances = domain.instancesOf(className);
-            quizzes.rankingFields(domainName, className, instances.getFirst()).forEach(field ->
-                    rankingField.addItem(new RankingField(field.name(), field.label())));
-            if (loaded != null && loaded.topN() != null) {
-                restoreRanking(loaded.topN());
-            }
-            ranking.setVisible(rankingField.getItemCount() > 1);
+            var sortChoices = quizzes.sortFields(domainName, className, instances.getFirst());
+            var savedRanking = loaded == null ? null : loaded.topN();
+            if (rankingSort != null) ranking.remove(rankingSort);
+            rankingSort = new QuizSortConfig(sample, shape, sortChoices,
+                    savedRanking == null ? List.of() : savedRanking.sort(), SortDirection.DESCENDING, () -> { });
+            ranking.add(rankingSort, BorderLayout.CENTER);
+            limitToTopN.setSelected(savedRanking != null);
+            if (savedRanking != null) topN.setText(Integer.toString(savedRanking.limit()));
+            showTopNSort();
+            if (orderingSort != null) orderingPanel.remove(orderingSort);
+            orderingSort = new QuizSortConfig(sample, shape, sortChoices,
+                    loaded == null || loaded.ordering() == null ? List.of() : loaded.ordering().sort(),
+                    SortDirection.ASCENDING, this::refreshSortExclusions);
+            orderingPanel.add(orderingSort, BorderLayout.CENTER);
+            cardsPerRound.setValue(loaded == null || loaded.ordering() == null ? 6 : loaded.ordering().cardsPerRound());
             var root = ConfiguredGroups.forClass(domain, className, instances);
             if (root != null) for (var child : root.getChildren()) addGroup(child);
             if (loaded != null && !loaded.group().isBlank()) {
@@ -327,18 +365,9 @@ public final class SavedQuizEditor extends JPanel {
             groupNode.getChildren().forEach(this::addGroup);
         }
 
-        private void restoreRanking(QuizTopN ranking) {
-            for (int i = 0; i < rankingField.getItemCount(); i++) {
-                if (rankingField.getItemAt(i).name().equals(ranking.field())) {
-                    rankingField.setSelectedIndex(i);
-                    topN.setText(Integer.toString(ranking.limit()));
-                    return;
-                }
-            }
-            var missing = new RankingField(ranking.field(), ranking.field() + " (unavailable)");
-            rankingField.addItem(missing);
-            rankingField.setSelectedItem(missing);
-            topN.setText(Integer.toString(ranking.limit()));
+        private void showTopNSort() {
+            topN.setEnabled(limitToTopN.isSelected());
+            if (rankingSort != null) rankingSort.setVisible(limitToTopN.isSelected());
         }
 
         private void populateMap(QuizMapClue.Selection selected) {
@@ -370,6 +399,7 @@ public final class SavedQuizEditor extends JPanel {
         private void showMode() {
             if (query == null || rebuilding) return;
             var mode = mode();
+            sizeLabel.setText(mode == QuizMode.ORDERING ? "Rounds" : "Questions");
             boolean mapMode = mode == QuizMode.ABCD || mode == QuizMode.LIST;
             var options = new JPanel();
             options.setLayout(new BoxLayout(options, BoxLayout.Y_AXIS));
@@ -382,7 +412,7 @@ public final class SavedQuizEditor extends JPanel {
                 mapOptions.add(placeNames);
                 options.add(mapOptions);
             }
-            if (!mode.usesConnectionFields()) {
+            if (!mode.usesConnectionFields() && mode != QuizMode.ORDERING) {
                 var limits = new JScrollPane(limitRows);
                 limits.setBorder(BorderFactory.createEmptyBorder());
                 options.add(limits);
@@ -392,8 +422,11 @@ public final class SavedQuizEditor extends JPanel {
             queryPanel.add(options, BorderLayout.SOUTH);
 
             var tabs = new JTabbedPane();
-            tabs.addTab(mode.usesConnectionFields() ? "Card fields" : "Query fields", queryPanel);
-            if (mode.usesConnectionFields()) {
+            boolean ordering = mode == QuizMode.ORDERING;
+            tabs.addTab(mode.usesConnectionFields() || ordering ? "Card fields" : "Query fields", queryPanel);
+            if (ordering) {
+                tabs.addTab("Sort", orderingPanel);
+            } else if (mode.usesConnectionFields()) {
                 var connectionPanel = new JPanel(new BorderLayout());
                 if (mode == QuizMode.SIX_DEGREES) {
                     var moveOptions = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -405,19 +438,36 @@ public final class SavedQuizEditor extends JPanel {
             } else if (mode != QuizMode.CATEGORIZE) {
                 tabs.addTab("Answer fields", answerPanel);
             }
-            tabs.addTab("Hint", hintPanel);
+            if (!ordering) tabs.addTab("Hint", hintPanel);
+            tabs.addTab("Top N", ranking);
             fieldHost.removeAll();
             fieldHost.add(tabs, BorderLayout.CENTER);
-            refreshLimits();
+            refreshSortExclusions();
             fieldHost.revalidate();
             fieldHost.repaint();
         }
 
         private QuizMode mode() { return ((Format) format.getSelectedItem()).mode(); }
 
+        private void refreshSortExclusions() {
+            if (query == null || rebuilding) return;
+            query.setExcludedFieldPaths(mode() == QuizMode.ORDERING ? orderingSort.sort().stream()
+                    .map(choice -> FieldPath.parse(choice.field()))
+                    .collect(java.util.stream.Collectors.toSet()) : Set.of());
+        }
+
+        private OrderingSettings ordering() {
+            try {
+                cardsPerRound.commitEdit();
+            } catch (java.text.ParseException invalid) {
+                throw new IllegalArgumentException("Enter a valid number of cards per round.");
+            }
+            return new OrderingSettings(orderingSort.sort(), (Integer) cardsPerRound.getValue());
+        }
+
         private void refreshLimits() {
             limitRows.removeAll();
-            if (!mode().usesConnectionFields()) for (String path : paths(query, List.of())) {
+            if (!mode().usesConnectionFields() && mode() != QuizMode.ORDERING) for (String path : paths(query, List.of())) {
                 if (QuizInputs.collectionPath(shape, FieldPath.parse(path))) {
                     row(limitRows, "Max items for " + path,
                             limitEdits.computeIfAbsent(path, ignored -> limitField(null)));
@@ -457,13 +507,13 @@ public final class SavedQuizEditor extends JPanel {
                 int index = original == null ? -1 : original.queryFields().indexOf(mapSelection.field());
                 queryPaths.add(index < 0 ? queryPaths.size() : Math.min(index, queryPaths.size()), mapSelection.field());
             }
-            var answerPaths = mode.usesConnectionFields() || mode == QuizMode.CATEGORIZE ? List.<String>of()
+            var answerPaths = mode.usesConnectionFields() || mode == QuizMode.CATEGORIZE || mode == QuizMode.ORDERING ? List.<String>of()
                     : paths(answer, original == null ? List.of() : original.answerFields());
-            var hintPaths = paths(hint, List.of());
+            var hintPaths = mode == QuizMode.ORDERING ? List.<String>of() : paths(hint, List.of());
             if (hintPaths.size() > 1) throw new IllegalArgumentException("Choose one value field for the hint.");
             var rules = mode.usesConnectionFields() ? connections.rules() : List.<ConnectionRule>of();
             var limits = new LinkedHashMap<String, Integer>();
-            if (!mode.usesConnectionFields()) for (String field : queryPaths) {
+            if (!mode.usesConnectionFields() && mode != QuizMode.ORDERING) for (String field : queryPaths) {
                 var editor = limitEdits.get(field);
                 if (editor == null || editor.getText().isBlank()) continue;
                 try {
@@ -478,14 +528,14 @@ public final class SavedQuizEditor extends JPanel {
                     rulePaths(rules, ConnectionRule.Kind.RELATION), rulePaths(rules, ConnectionRule.Kind.SHARED_VALUE),
                     hintPaths.isEmpty() ? null : hintPaths.getFirst(), hideQueryLinks.isSelected(),
                     !answerPaths.isEmpty() && hideAnswerLinks.isSelected(), mapSelection,
-                    mode == QuizMode.SIX_DEGREES ? (MoveMode) moves.getSelectedItem() : null, limits, ranking()), original);
+                    mode == QuizMode.SIX_DEGREES ? (MoveMode) moves.getSelectedItem() : null, limits, ranking(),
+                    mode == QuizMode.ORDERING ? ordering() : null), original);
         }
 
         private QuizTopN ranking() {
-            var selected = (RankingField) rankingField.getSelectedItem();
-            if (selected == null || selected.name().isBlank()) return null;
+            if (!limitToTopN.isSelected()) return null;
             try {
-                return new QuizTopN(selected.name(), Integer.parseInt(topN.getText().strip()));
+                return new QuizTopN(rankingSort.sort(), Integer.parseInt(topN.getText().strip()));
             } catch (NumberFormatException invalid) {
                 throw new IllegalArgumentException("Enter a positive Top N.");
             }
@@ -507,7 +557,7 @@ public final class SavedQuizEditor extends JPanel {
         return field;
     }
 
-    private static ViewConfig selection(List<String> paths) {
+    static ViewConfig selection(List<String> paths) {
         var root = ViewConfig.leaf();
         for (String path : paths) {
             var config = root;

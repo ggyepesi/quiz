@@ -18,7 +18,11 @@ public record OrderKey(String fieldPath, OrderValueType valueType) {
     }
 
     public OrderValue extract(Viewable item) {
-        java.util.List<Object> values = EXTRACTOR.alternatives(item, fieldPath);
+        return extract(item, EXTRACTOR);
+    }
+
+    OrderValue extract(Viewable item, ViewableKeyExtractor extractor) {
+        java.util.List<Object> values = extractor.alternatives(item, fieldPath);
         if (values.isEmpty()) {
             return null;
         }

@@ -1,6 +1,7 @@
 package quiz.ordering;
 
 import aux.FlexibleDate;
+import domain.runtime.PopulationRanking;
 
 import java.math.BigDecimal;
 import java.util.Locale;
@@ -35,18 +36,7 @@ public final class OrderValue implements Comparable<OrderValue> {
                 }
                 yield new OrderValue(type, date, date.format());
             }
-            case NUMBER -> {
-                // ONE numeric reading shared with sort/filters: scales "300 million",
-                // takes a range's midpoint, skips a percent. A present-but-unparseable
-                // value throws (the generator counts it invalid); a blank/absent value
-                // returned null above (counted missing). The original text stays the label.
-                java.util.OptionalDouble number =
-                        objectview.field.NumericValues.parse(text);
-                if (number.isEmpty()) {
-                    throw new IllegalArgumentException("Not a number: " + raw);
-                }
-                yield new OrderValue(type, BigDecimal.valueOf(number.getAsDouble()), text);
-            }
+            case NUMBER -> numeric(text);
             // Deterministic case-insensitive ordering, not linguistic
             // collation. A configurable Collator is the future upgrade for
             // locale-sensitive alphabets such as Hungarian.
@@ -61,11 +51,14 @@ public final class OrderValue implements Comparable<OrderValue> {
         if (type == OrderValueType.DATE && raw instanceof FlexibleDate date) {
             return new OrderValue(type, date, date.format());
         }
-        if (type == OrderValueType.NUMBER && raw instanceof Number number) {
-            BigDecimal decimal = new BigDecimal(number.toString());
-            return new OrderValue(type, decimal, number.toString());
-        }
+        if (type == OrderValueType.NUMBER && !raw.toString().isBlank()) return numeric(raw);
         return parse(type, raw.toString());
+    }
+
+    private static OrderValue numeric(Object raw) {
+        BigDecimal value = PopulationRanking.numericValue(raw);
+        if (value == null) throw new IllegalArgumentException("Not a number: " + raw);
+        return new OrderValue(OrderValueType.NUMBER, value, raw.toString().strip());
     }
 
     public OrderValueType type() {

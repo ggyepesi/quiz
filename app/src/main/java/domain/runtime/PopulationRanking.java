@@ -22,7 +22,7 @@ public final class PopulationRanking {
             Function<Viewable, FieldSchema> schemas) {
         var ranked = new ArrayList<Ranked<T>>();
         for (T card : cards) {
-            BigDecimal value = number(FieldAccess.viewValue(card, field, schemas));
+            BigDecimal value = numericValue(FieldAccess.viewValue(card, field, schemas));
             if (value != null) ranked.add(new Ranked<>(card, value));
         }
         ranked.sort(Comparator.comparing(Ranked<T>::value).reversed()
@@ -31,7 +31,7 @@ public final class PopulationRanking {
         return ranked.stream().map(Ranked::card).toList();
     }
 
-    private static BigDecimal number(Object raw) {
+    public static BigDecimal numericValue(Object raw) {
         if (raw == null) return null;
         try {
             if (raw instanceof Number) return new BigDecimal(raw.toString());

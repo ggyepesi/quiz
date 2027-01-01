@@ -21,43 +21,66 @@ public final class OrderingQuizGenerator {
     public static GenerationResult generate(
             Collection<? extends Viewable> source,
             OrderingQuizConfig config) {
-        List<OrderedItem> ordered = new ArrayList<>();
+        var deck = rank(source, List.of(new Term(config.orderKey(), config.direction())), config.equalValuePolicy());
+        var items = deck.items().stream().map(item -> new Item(item.viewable().getIdentifier(),
+                render(item.viewable(), config.promptView()), render(item.viewable(), config.answerView()),
+                item.labels().getFirst())).toList();
+        return new GenerationResult(items, deck.missing(), deck.invalidItems());
+    }
+
+    public record Term(OrderKey key, SortDirection direction, quiz.data.ViewableKeyExtractor extractor) {
+        public Term(OrderKey key, SortDirection direction) {
+            this(key, direction, null);
+        }
+
+        OrderValue value(Viewable item) {
+            return extractor == null ? key.extract(item) : key.extract(item, extractor);
+        }
+    }
+    public record Ranked(Viewable viewable, int rank, List<String> labels) { }
+    public record RankedDeck(List<Ranked> items, int missing, List<InvalidItem> invalidItems) { }
+    private record Candidate(Viewable viewable, List<OrderValue> values) { }
+
+    /** One comparison for both quiz entry points. Equal sort tuples share a rank. */
+    public static RankedDeck rank(Collection<? extends Viewable> source, List<Term> sort,
+                                  EqualValuePolicy equality) {
+        List<Candidate> ordered = new ArrayList<>();
         List<InvalidItem> invalidItems = new ArrayList<>();
         int missing = 0;
         for (Viewable q : source) {
-            OrderValue value;
             try {
-                value = config.orderKey().extract(q);
+                var values = sort.stream().map(term -> term.value(q)).toList();
+                if (values.stream().anyMatch(java.util.Objects::isNull)) missing++;
+                else ordered.add(new Candidate(q, values));
             } catch (IllegalArgumentException e) {
                 invalidItems.add(new InvalidItem(
                         q == null ? null : q.getIdentifier(),
                         q == null ? null : q.getDisplayName(),
                         messageOf(e)));
-                continue;
-            }
-            if (value != null) {
-                ordered.add(new OrderedItem(q, value));
-            } else {
-                missing++;
             }
         }
-        Comparator<OrderedItem> comparator = (a, b) ->
-                config.direction().apply(a.value().compareTo(b.value()));
-        if (config.equalValuePolicy() == EqualValuePolicy.STABLE_BY_ID) {
-            comparator = comparator.thenComparing(OrderedItem::id,
-                    Comparator.nullsLast(String::compareTo));
+        Comparator<Candidate> comparator = (a, b) -> {
+            for (int i = 0; i < sort.size(); i++) {
+                int comparison = sort.get(i).direction().apply(a.values().get(i).compareTo(b.values().get(i)));
+                if (comparison != 0) return comparison;
+            }
+            return 0;
+        };
+        if (equality == EqualValuePolicy.STABLE_BY_ID) {
+            comparator = comparator.thenComparing(item -> item.viewable().getIdentifier(),
+                    Comparator.nullsLast(String::compareTo)).thenComparing(item -> item.viewable().typeName());
         }
         ordered.sort(comparator);
 
-        List<Item> out = new ArrayList<>(ordered.size());
-        for (OrderedItem item : ordered) {
-            out.add(new Item(
-                    item.id(),
-                    render(item.viewable(), config.promptView()),
-                    render(item.viewable(), config.answerView()),
-                    item.value().label()));
+        var ranked = new ArrayList<Ranked>(ordered.size());
+        Candidate previous = null;
+        int rank = 0;
+        for (Candidate item : ordered) {
+            if (previous == null || comparator.compare(previous, item) != 0) rank++;
+            ranked.add(new Ranked(item.viewable(), rank, item.values().stream().map(OrderValue::label).toList()));
+            previous = item;
         }
-        return new GenerationResult(out, missing, invalidItems);
+        return new RankedDeck(List.copyOf(ranked), missing, List.copyOf(invalidItems));
     }
 
     private static List<ViewableView.Field> render(Viewable q, ViewConfig config) {

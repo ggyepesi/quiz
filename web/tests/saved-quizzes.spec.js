@@ -762,7 +762,8 @@ test('Configure saves and reopens Top N independently of question and work-image
         return route.fulfill({ json: url.searchParams.get('path') === 'works'
           ? [{ name: 'image', label: 'Image', kind: 'image', collection: true }]
           : [{ name: 'works', label: 'Works', kind: 'refs', expandable: true, collection: true },
-            { name: 'sitelinkCount', label: 'sitelinkCount', kind: 'text', canRank: true },
+            { name: 'sitelinkCount', label: 'sitelinkCount', kind: 'text',
+              sortFields: [{ field: 'sitelinkCount', label: 'sitelinkCount' }] },
             { name: '@view:display', label: 'Painter name', kind: 'text' }] });
       case '/api/groups': return route.fulfill({ json: null });
       case '/api/dimensions': return route.fulfill({ json: [] });
@@ -772,7 +773,7 @@ test('Configure saves and reopens Top N independently of question and work-image
         expect(original).toEqual(saved);
         expect(quiz.queryFields).toEqual(['works.image']);
         expect(quiz.promptLimits).toEqual({ 'works.image': 1 });
-        expect(quiz.topN).toEqual({ field: 'sitelinkCount', limit: 100 });
+        expect(quiz.topN).toEqual({ sort: [{ field: 'sitelinkCount', direction: 'DESCENDING' }], limit: 100 });
         expect(quiz.size).toBe(5);
         saved = quiz;
         return route.fulfill({ json: { quiz, count: 5 } });
@@ -803,9 +804,15 @@ test('Configure saves and reopens Top N independently of question and work-image
   await expect(limit).toHaveAttribute('placeholder', 'All');
   await expect(limit).toHaveValue('');
   await limit.fill('1');
-  const rankingField = page.getByRole('combobox', { name: 'Top N by field', exact: true });
-  const topN = page.getByLabel('Top N', { exact: true });
-  await rankingField.selectOption('sitelinkCount');
+  const ranking = page.getByRole('region', { name: 'Top N', exact: true });
+  const rankingField = ranking.getByRole('checkbox', { name: 'Sort field sitelinkCount' });
+  const rankingDirection = ranking.getByRole('combobox', { name: 'Direction for sitelinkCount' });
+  const topN = ranking.getByRole('spinbutton', { name: 'Top N', exact: true });
+  const rankingDisclosure = ranking.getByText('Top N sort', { exact: true });
+  await ranking.getByRole('checkbox', { name: 'Limit to Top N' }).check();
+  await rankingDisclosure.click();
+  await rankingField.check();
+  await expect(rankingDirection).toHaveValue('DESCENDING');
   await topN.fill('100');
   await page.getByLabel('Editor password').fill('editor');
   await page.getByRole('button', { name: 'Check and save changes' }).click();
@@ -815,7 +822,9 @@ test('Configure saves and reopens Top N independently of question and work-image
   await expect(works).toBeChecked();
   await query.getByRole('button', { name: 'Expand Works' }).click();
   await expect(limit).toHaveValue('1');
-  await expect(rankingField).toHaveValue('sitelinkCount');
+  await rankingDisclosure.click();
+  await expect(rankingField).toBeChecked();
+  await expect(rankingDirection).toHaveValue('DESCENDING');
   await expect(topN).toHaveValue('100');
   await expect(page.getByLabel('Questions', { exact: true })).toHaveValue('5');
 
@@ -827,12 +836,139 @@ test('Configure saves and reopens Top N independently of question and work-image
   await expect(picker).toHaveValue(saved.name);
   await expect(page.getByLabel('Quiz name')).toHaveValue(saved.name);
   await expect(works).toBeChecked();
-  await expect(rankingField).toHaveValue('sitelinkCount');
+  await rankingDisclosure.click();
+  await expect(rankingField).toBeChecked();
+  await expect(rankingDirection).toHaveValue('DESCENDING');
   await expect(topN).toHaveValue('100');
 
   await page.goto('/configure?domain=Painting&quiz=Gone');
   await expect(page.getByText('The saved quiz “Gone” is not available in Painting.')).toBeVisible();
   await expect(picker).toHaveValue('');
+});
+
+test('Ordering saves six painters per round and accepts either order for tied birth dates', async ({ page }) => {
+  const sort = [{ field: 'dateOfBirth', direction: 'ASCENDING' }];
+  const ordering = { sort, cardsPerRound: 6 };
+  const card = (name, rank, date) => ({ id: name, rank, sortValues: [date],
+    prompts: [{ name: '@view:display', kind: 'text', value: name }] });
+  const round = [
+    card('Painter C', 2, '1564-01-02'), card('Painter A', 1, '1452-04-15'),
+    card('Painter B', 2, '1564-01-02'), card('Painter D', 3, '1571-09-29'),
+    card('Painter E', 4, '1593-07-08'), card('Painter F', 5, '1606-07-15')
+  ];
+  const game = { sort: [{ label: 'Birth date', direction: 'ASCENDING' }], rounds: [round] };
+  let saved;
+  await page.route('**/api/**', route => {
+    switch (new URL(route.request().url()).pathname) {
+      case '/api/quiz-setup': return route.fulfill({ json: {
+        domains: [{ name: 'Painting', types: ['Painting:Painter'] }],
+        formats: [{ mode: 'ORDERING', label: 'Ordering', defaultSize: 10, min: 1 }]
+      } });
+      case '/api/fields': return route.fulfill({ json: [
+        { name: '@view:display', label: 'Painter name', kind: 'text' },
+        { name: 'dateOfBirth', label: 'Birth date', kind: 'text', sortFields: [{ field: 'dateOfBirth', label: 'Birth date' }] },
+        { name: 'sitelinkCount', label: 'Sitelink count', kind: 'text',
+          sortFields: [{ field: 'sitelinkCount', label: 'Sitelink count' }] }
+      ] });
+      case '/api/groups': return route.fulfill({ json: null });
+      case '/api/dimensions': return route.fulfill({ json: [] });
+      case '/api/saved-quizzes':
+        return route.fulfill({ json: saved ? [{ domain: 'Painting', quizzes: [saved] }] : [] });
+      case '/api/quiz-setup/try':
+      case '/api/quiz-setup/save': {
+        const { quiz } = route.request().postDataJSON();
+        expect(quiz.mode).toBe('ORDERING');
+        expect(quiz.ordering).toEqual(ordering);
+        expect(quiz.queryFields).toEqual(['@view:display']);
+        if (route.request().url().endsWith('/try')) {
+          expect(quiz.topN).toBeUndefined();
+          return route.fulfill({ json: { game } });
+        }
+        expect(quiz.topN).toEqual({ sort: [
+          { field: 'sitelinkCount', direction: 'DESCENDING' },
+          { field: 'dateOfBirth', direction: 'DESCENDING' }
+        ], limit: 10 });
+        saved = quiz;
+        return route.fulfill({ json: { quiz, count: 1 } });
+      }
+      case '/api/saved-quizzes/play': return route.fulfill({ json: game });
+      default: return route.fulfill({ status: 404 });
+    }
+  });
+
+  await page.goto('/configure');
+  await page.getByLabel('Quiz name', { exact: true }).fill('Order painters');
+  const ranking = page.getByRole('region', { name: 'Top N', exact: true });
+  const orderingPanel = page.getByRole('region', { name: 'Ordering sort', exact: true });
+  const orderingDisclosure = orderingPanel.getByText('Ordering sort', { exact: true });
+  const rankingDisclosure = ranking.getByText('Top N sort', { exact: true });
+  const sortField = orderingPanel.getByRole('checkbox', { name: 'Sort field Birth date' });
+  const save = page.getByRole('button', { name: 'Check and save quiz', exact: true });
+  await expect(sortField).toBeHidden();
+  await expect(save).toBeDisabled();
+  await expect(save).toHaveAccessibleDescription('Choose valid sort fields under Ordering sort.');
+  await orderingDisclosure.click();
+  await sortField.check();
+  await page.getByLabel('Cards per round', { exact: true }).fill('6');
+  await expect(save).toBeDisabled();
+  await expect(save).toHaveAccessibleDescription('Enter the editor password.');
+  await page.getByRole('button', { name: 'Try quiz' }).click();
+  const trial = page.getByRole('dialog', { name: 'Try quiz' });
+  const rows = trial.getByRole('list', { name: 'Card order' }).getByRole('listitem');
+  await expect(rows).toHaveCount(6);
+  await expect(trial.getByText('Birth date (ascending)')).toBeVisible();
+  await expect(trial.getByText('1564-01-02')).toHaveCount(0);
+  await trial.getByRole('button', { name: 'Move card 2 up' }).click();
+  await expect(rows.nth(1)).toContainText('Painter C');
+  await expect(rows.nth(2)).toContainText('Painter B');
+  await trial.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(trial.getByRole('status')).toHaveText('Correct.');
+  await expect(trial.getByText('1564-01-02')).toHaveCount(2);
+  await trial.getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(trial).toBeHidden();
+  await expect(sortField).toBeChecked();
+
+  await ranking.getByRole('checkbox', { name: 'Limit to Top N' }).check();
+  await expect(save).toHaveAccessibleDescription('Enter a whole number from 1 to 2,147,483,647 for Top N.');
+  await ranking.getByRole('spinbutton', { name: 'Top N', exact: true }).fill('10');
+  await expect(save).toHaveAccessibleDescription('Choose valid sort fields under Top N sort.');
+  await rankingDisclosure.click();
+  await expect(sortField).toBeHidden();
+  await ranking.getByRole('checkbox', { name: 'Sort field Sitelink count' }).check();
+  await ranking.getByRole('checkbox', { name: 'Sort field Birth date' }).check();
+  const birthUp = ranking.getByRole('button', { name: 'Move Birth date up' });
+  const birthDown = ranking.getByRole('button', { name: 'Move Birth date down' });
+  await expect(ranking.getByRole('button', { name: 'Move Sitelink count up' })).toBeDisabled();
+  await expect(birthDown).toBeDisabled();
+  await birthUp.click();
+  await expect(ranking.getByRole('listitem').first()).toContainText('Birth date');
+  await expect(birthUp).toBeDisabled();
+  await birthDown.click();
+  await expect(ranking.getByRole('listitem').first()).toContainText('Sitelink count');
+  await page.getByLabel('Editor password').fill('editor');
+  await expect(save).toBeEnabled();
+  await expect(save).not.toHaveAttribute('aria-describedby');
+  await save.click();
+  await expect.poll(() => saved?.ordering).toEqual(ordering);
+  await page.reload();
+  await page.getByRole('combobox', { name: 'Saved quiz', exact: true }).selectOption('Order painters');
+  await expect(page.getByLabel('Cards per round', { exact: true })).toHaveValue('6');
+  await expect(sortField).toBeHidden();
+  await expect(ranking.getByRole('checkbox', { name: 'Sort field Sitelink count' })).toBeHidden();
+  await orderingDisclosure.click();
+  await expect(sortField).toBeChecked();
+  await expect(orderingPanel.getByRole('combobox', { name: 'Direction for Birth date' })).toHaveValue('ASCENDING');
+  await rankingDisclosure.click();
+  await expect(sortField).toBeHidden();
+  await expect(ranking.getByRole('combobox', { name: 'Direction for Sitelink count' })).toHaveValue('DESCENDING');
+  await expect(ranking.getByRole('listitem').first()).toContainText('Sitelink count');
+  await expect(ranking.getByRole('combobox', { name: 'Direction for Birth date' })).toHaveValue('DESCENDING');
+  await page.goto('/play');
+  await openDomain(page, 'Painting');
+  await page.getByRole('button', { name: 'Play Order painters', exact: true }).click();
+  await expect(page.getByRole('list', { name: 'Card order' }).getByRole('listitem')).toHaveCount(6);
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Correct order shown above.');
 });
 
 test('skipping a failed pairing clue removes only one matching answer', async ({ page }) => {

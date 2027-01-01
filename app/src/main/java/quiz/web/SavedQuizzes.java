@@ -14,12 +14,15 @@ import domain.persistence.ProjectSaveGuard;
 import domain.transform.FacetGroup;
 import objectview.Viewable;
 import objectview.field.FieldPath;
-import objectview.field.FieldRef;
 import quiz.QuizCategories;
 import quiz.QuizInputs;
 import quiz.QuizHints;
 import quiz.data.QuizTopN;
 import quiz.model.QuizMode;
+import quiz.ordering.OrderingSettings;
+import quiz.ordering.QuizSort;
+import quiz.ordering.EqualValuePolicy;
+import quiz.ordering.OrderingQuizGenerator;
 import quiz.graph.ConnectionRule;
 import quiz.graph.SixDegreesPaths;
 import quiz.web.sources.DomainModelSource;
@@ -49,7 +52,8 @@ public final class SavedQuizzes {
                       @JsonInclude(JsonInclude.Include.NON_NULL) QuizMapClue.Selection mapClue,
                       @JsonInclude(JsonInclude.Include.NON_NULL) SixDegreesPaths.MoveMode moveMode,
                       @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, Integer> promptLimits,
-                      @JsonInclude(JsonInclude.Include.NON_NULL) QuizTopN topN) {
+                      @JsonInclude(JsonInclude.Include.NON_NULL) QuizTopN topN,
+                      @JsonInclude(JsonInclude.Include.NON_NULL) OrderingSettings ordering) {
         public Definition {
             name = name == null ? "" : name.strip();
             description = description == null ? "" : description.strip();
@@ -79,6 +83,7 @@ public final class SavedQuizzes {
         static final List<Format> AVAILABLE = List.of(
                 new Format(QuizMode.ABCD, "ABCD", 10, 1, null),
                 new Format(QuizMode.LIST, "List", 10, 1, 50),
+                new Format(QuizMode.ORDERING, "Ordering", 10, 1, null),
                 new Format(QuizMode.PAIRS, "Pairing", 12, 2, 40),
                 new Format(QuizMode.CATEGORIZE, "Categorize", 10, 1, 50),
                 new Format(QuizMode.SIX_DEGREES, "Six Degrees", 10, 1, 50),
@@ -114,8 +119,13 @@ public final class SavedQuizzes {
 
     public List<String> classes(String domain) { return classes.getOrDefault(domain, List.of()); }
 
-    public List<FieldRef> rankingFields(String domain, String type, Viewable sample) {
-        return instances.renderer(new ViewableStore.Address(domain, type)).quizRankFields(sample);
+    public List<QuizSort.Choice> sortFields(String domain, String type, Viewable sample) {
+        return instances.renderer(new ViewableStore.Address(domain, type)).quizSortFields(sample);
+    }
+
+    public OrderingGame playOrdering(String domain, Definition quiz) throws Exception {
+        if (quiz.mode() != QuizMode.ORDERING) throw new IllegalArgumentException("Choose an Ordering quiz.");
+        return (OrderingGame) play(domain, quiz);
     }
 
     public List<QuizMapClue.Offer> mapOffers(String domain, String type, objectview.Viewable sample) throws Exception {
@@ -302,6 +312,14 @@ public final class SavedQuizzes {
         }
 
         boolean usesConnections = quiz.mode().usesConnectionFields();
+        boolean ordering = quiz.mode() == QuizMode.ORDERING;
+        var sort = quiz.ordering();
+        if (ordering) {
+            if (sort == null) throw new IllegalArgumentException("Choose a Sort for Ordering.");
+            if (sort.cardsPerRound() < 2) throw new IllegalArgumentException("Choose at least two cards per round.");
+        } else if (sort != null) {
+            throw new IllegalArgumentException("The sort and cards per round apply to Ordering.");
+        }
         if (quiz.mode() != QuizMode.SIX_DEGREES && quiz.moveMode() != null) {
             throw new IllegalArgumentException("The move selection applies to Six Degrees.");
         }
@@ -343,6 +361,14 @@ public final class SavedQuizzes {
             if (query.stream().anyMatch(card -> connectionPaths.stream().anyMatch(card::startsWith))) {
                 throw new IllegalArgumentException("Keep the connection fields off the cards so they stay hidden until reveal.");
             }
+        } else if (ordering) {
+            if (query.isEmpty()) throw new IllegalArgumentException("Choose at least one card field.");
+            if (!answers.isEmpty() || hint != null || !quiz.promptLimits().isEmpty()) {
+                throw new IllegalArgumentException("Ordering reveals the sort values. Use Card fields to choose the clues.");
+            }
+            if (sort.sort().stream().anyMatch(term -> query.stream().anyMatch(path -> QuizSort.overlaps(term.field(), path)))) {
+                throw new IllegalArgumentException("Keep the sort fields off the cards so their values stay hidden until Check.");
+            }
         } else if (categorize) {
             if (query.isEmpty()) throw new IllegalArgumentException("Choose a query field besides the category field.");
         } else {
@@ -377,6 +403,10 @@ public final class SavedQuizzes {
             if (!known) {
                 throw new IllegalArgumentException("The selected class no longer offers the field “" + field.dotted() + "”.");
             }
+        }
+        if (ordering) {
+            var scope = candidateScope(quiz.topN(), instances.members(address, quiz.group()), sample, renderer);
+            return OrderingGame.generate(renderer, address, sample, scope, quiz, promptPaths);
         }
         if (usesConnections) {
             for (var rule : connections) {
@@ -438,12 +468,11 @@ public final class SavedQuizzes {
             Viewable sample, ViewableJson renderer) {
         if (top == null) return group;
         if (top.limit() < 1) throw new IllegalArgumentException("Enter a positive Top N.");
-        if (renderer.quizRankFields(sample).stream().noneMatch(field -> field.name().equals(top.field()))) {
-            throw new IllegalArgumentException("Choose a single numeric field for Top N.");
-        }
-        var ranked = top.select(group, renderer::schema);
+        var terms = renderer.quizSort(sample, top.sort(), "Top N");
+        var ranked = OrderingQuizGenerator.rank(group, terms, EqualValuePolicy.STABLE_BY_ID)
+                .items().stream().limit(top.limit()).map(OrderingQuizGenerator.Ranked::viewable).toList();
         if (ranked.isEmpty()) {
-            throw new IllegalArgumentException("The selected group has no saved values for “" + top.field() + "”.");
+            throw new IllegalArgumentException("The selected group has no cards with values for all Top N sort fields.");
         }
         return ranked;
     }

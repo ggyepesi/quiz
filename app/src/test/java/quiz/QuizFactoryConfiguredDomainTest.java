@@ -1,5 +1,6 @@
 package quiz;
 
+import aux.FlexibleDate;
 import com.fasterxml.jackson.databind.JsonNode;
 import dataset.DomainStorage;
 import domain.DelegatingDomainModel;
@@ -22,6 +23,7 @@ import objectview.group.ViewableGroup;
 import objectview.media.MediaValueData;
 import objectview.render.GroupView;
 import objectview.render.TextRow;
+import objectview.search.SortConfigEditor;
 import objectview.search.MultiSearchBar;
 import objectview.viewconfig.DomainGroupRoot;
 import objectview.viewconfig.ViewConfig;
@@ -32,6 +34,9 @@ import quiz.data.ViewableKeyExtractor;
 import quiz.data.QuizTopN;
 import quiz.graph.SixDegreesPaths.MoveMode;
 import quiz.model.QuizMode;
+import quiz.ordering.OrderingSettings;
+import quiz.ordering.QuizSort;
+import quiz.ordering.SortDirection;
 import domain.transform.ui.ReflectionDomain;
 import quiz.ui.QuizCardFactory;
 import quiz.ui.QuizCardRole;
@@ -100,9 +105,10 @@ class QuizFactoryConfiguredDomainTest {
         empty.put("nativeName", "Has another clue but no works");
         var domain = ProductCompiler.compile(model, List.of(painter, empty, works.getFirst(), works.getLast()));
         var quizzes = SavedQuizzes.forDomain(storage, "Painting", domain);
+        var ranked = List.of(new QuizSort.Field("sitelinkCount", SortDirection.DESCENDING));
         var original = new SavedQuizzes.Definition("Paintings", "Web description", "Painter", QuizMode.LIST, "",
                 List.of("works.image", "nativeName"), List.of("@view:display"), 10, List.of(), List.of(), null,
-                false, false, null, null, Map.of("works.image", 2), new QuizTopN("sitelinkCount", 8));
+                false, false, null, null, Map.of("works.image", 2), new QuizTopN(ranked, 8), null);
         assertEquals(1, quizzes.save(new SavedQuizzes.SaveRequest("Painting", original, null)).count());
 
         var completed = new CountDownLatch(1);
@@ -114,6 +120,8 @@ class QuizFactoryConfiguredDomainTest {
             assertEquals("2", limit.getText());
             var topN = labelledControl(panel, "Top N", JTextField.class);
             assertEquals("8", topN.getText());
+            assertEquals(SortDirection.DESCENDING, labelledControl(panel, "Direction for sitelinkCount",
+                    JComboBox.class).getSelectedItem());
             var description = descendants(panel, JTextArea.class).findFirst().orElseThrow();
             assertEquals("Web description", description.getText());
             limit.setText("1");
@@ -131,7 +139,7 @@ class QuizFactoryConfiguredDomainTest {
         var reopened = quizzes.definitions("Painting").getFirst();
         assertEquals("Desktop description", reopened.description());
         assertEquals(Map.of("works.image", 1), reopened.promptLimits());
-        assertEquals(new QuizTopN("sitelinkCount", 9), reopened.topN());
+        assertEquals(new QuizTopN(ranked, 9), reopened.topN());
         assertEquals(original.size(), reopened.size());
         assertEquals(original.queryFields(), reopened.queryFields());
         assertEquals(original.answerFields(), reopened.answerFields());
@@ -146,7 +154,7 @@ class QuizFactoryConfiguredDomainTest {
         var quizzes = SavedQuizzes.forDomain(storage, "People", domain);
         var original = new SavedQuizzes.Definition("Occupations", "", "Person", QuizMode.ABCD, "",
                 List.of("occupation"), List.of("@view:display"), 60, List.of(), List.of(), null,
-                false, false, null, null, Map.of(), null);
+                false, false, null, null, Map.of(), null, null);
         assertEquals(4, quizzes.save(new SavedQuizzes.SaveRequest("People", original, null)).count());
 
         var completed = new CountDownLatch(1);
@@ -174,6 +182,64 @@ class QuizFactoryConfiguredDomainTest {
         });
         assertTrue(completed.await(10, TimeUnit.SECONDS));
         assertEquals(75, quizzes.definitions("People").getFirst().size());
+    }
+
+    @Test void quizAppEditsAndSavesTheSortOfAnOrderingQuiz(@TempDir Path directory) throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var model = new GeneratedProjectModelStore()
+                .load(Path.of("../data/wikidata/painting/painting.model.json").toFile());
+        var painters = java.util.stream.IntStream.rangeClosed(1, 6).mapToObj(index -> {
+            var painter = new WikidataDynamicObject("Q" + index, "Painter " + index);
+            painter.type("Painter");
+            painter.put("dateOfBirth", new FlexibleDate(1600 + index / 2));
+            painter.put("sitelinkCount", index);
+            return painter;
+        }).toList();
+        var domain = ProductCompiler.compile(model, painters);
+        var quizzes = SavedQuizzes.forDomain(storage, "Painting", domain);
+        var original = ViewableJson.mapper().readValue("""
+                {"name":"Birth dates","className":"Painter","mode":"ORDERING",
+                 "queryFields":["@view:display"],"size":1,
+                 "ordering":{"sort":[{"field":"dateOfBirth","direction":"ASCENDING"},
+                                     {"field":"sitelinkCount","direction":"DESCENDING"}],"cardsPerRound":6}}
+                """, SavedQuizzes.Definition.class);
+        quizzes.save(new SavedQuizzes.SaveRequest("Painting", original, null));
+
+        var completed = new CountDownLatch(1);
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = QuizFactory.savedQuizEditor(storage, "Painting", domain);
+            labelledControl(panel, "Saved quiz", JComboBox.class).setSelectedIndex(1);
+            assertEquals(6, labelledControl(panel, "Cards per round", JSpinner.class).getValue());
+            assertEquals(1, labelledControl(panel, "Rounds", JSpinner.class).getValue());
+            assertTrue(descendants(panel, SortConfigEditor.class)
+                    .anyMatch(picker -> picker.selectedFieldPaths().contains(FieldPath.parse("dateOfBirth"))));
+            var direction = labelledControl(panel, "Direction for dateOfBirth", JComboBox.class);
+            assertEquals(SortDirection.ASCENDING, direction.getSelectedItem());
+            direction.setSelectedItem(SortDirection.DESCENDING);
+            java.util.function.Function<String, JButton> move = name -> descendants(panel, JButton.class)
+                    .filter(button -> name.equals(button.getAccessibleContext().getAccessibleName()))
+                    .findFirst().orElseThrow();
+            assertFalse(move.apply("Move dateOfBirth up").isEnabled());
+            assertFalse(move.apply("Move sitelinkCount down").isEnabled());
+            move.apply("Move sitelinkCount up").doClick();
+            assertTrue(move.apply("Move sitelinkCount down").isEnabled());
+            move.apply("Move sitelinkCount down").doClick();
+            move.apply("Move dateOfBirth down").doClick();
+            assertTrue(descendants(panel, JButton.class)
+                    .anyMatch(button -> button.isVisible() && "Play saved quiz".equals(button.getText())));
+            var save = descendants(panel, JButton.class)
+                    .filter(button -> "Save quiz".equals(button.getText())).findFirst().orElseThrow();
+            save.addPropertyChangeListener("enabled", event -> {
+                if (Boolean.TRUE.equals(event.getNewValue())) completed.countDown();
+            });
+            save.doClick();
+        });
+        assertTrue(completed.await(10, TimeUnit.SECONDS));
+        var saved = quizzes.definitions("Painting").getFirst();
+        assertEquals(new OrderingSettings(List.of(new QuizSort.Field("sitelinkCount", SortDirection.DESCENDING),
+                new QuizSort.Field("dateOfBirth", SortDirection.DESCENDING)), 6), saved.ordering());
+        assertNull(saved.topN());
+        assertEquals(6, quizzes.playOrdering("Painting", saved).rounds().getFirst().size());
     }
 
     private static <T> T labelledControl(Container panel, String label, Class<T> control) {

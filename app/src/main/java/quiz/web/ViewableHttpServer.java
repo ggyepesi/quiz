@@ -33,7 +33,7 @@ import objectview.Viewable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import quiz.QuizInputs;
-import quiz.data.QuizTopN;
+import quiz.ordering.QuizSort;
 import quiz.graph.ConnectionRule;
 import quiz.ordering.EqualValuePolicy;
 import quiz.ordering.OrderKey;
@@ -605,7 +605,8 @@ public class ViewableHttpServer {
             var renderer = store.renderer(address);
             var connections = path == null || path.isBlank()
                     ? renderer.quizConnectionFields(first) : List.<QuizInputs.ConnectionField>of();
-            boolean topLevel = path == null || path.isBlank();
+            var sortFields = path == null || path.isBlank()
+                    ? renderer.quizSortFields(first) : List.<QuizSort.Choice>of();
             List<Map<String, Object>> out = new ArrayList<>();
             boolean withinCollection = renderer.quizCollectionPath(first, FieldPath.parse(path));
             for (var field : renderer.quizFieldChoices(first, path)) {
@@ -617,7 +618,8 @@ public class ViewableHttpServer {
                                 && ("ref".equals(kind) || "refs".equals(kind)),
                         "connection", ConnectionRule.Kind.RELATION.supports(field),
                         "sharedValueConnection", ConnectionRule.Kind.SHARED_VALUE.supports(field),
-                        "canRank", topLevel && QuizTopN.offers(field),
+                        "sortFields", sortFields.stream().filter(choice ->
+                                field.name().equals(FieldPath.parse(choice.field()).first())).toList(),
                         "nestedConnections", connections.stream().filter(choice -> choice.path().size() > 1
                                 && field.name().equals(choice.path().first()))
                                 .map(choice -> Map.of("name", choice.path().dotted(), "label", choice.label(),

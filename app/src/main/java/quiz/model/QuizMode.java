@@ -6,7 +6,8 @@ public enum QuizMode {
     PAIRS,
     SIX_DEGREES,
     CONNECTIVITY,
-    CATEGORIZE;
+    CATEGORIZE,
+    ORDERING;
 
     public boolean usesConnectionFields() {
         return this == SIX_DEGREES || this == CONNECTIVITY;

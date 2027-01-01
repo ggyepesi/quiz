@@ -2,6 +2,7 @@
   import MultipleChoicePlayer from './MultipleChoicePlayer.svelte';
   import PairingPlayer from './PairingPlayer.svelte';
   import ConnectionPlayer from './ConnectionPlayer.svelte';
+  import OrderingPlayer from './OrderingPlayer.svelte';
   import { connectionFieldChoices, connectionRuleLabels, isConnectivity, usesConnectionFields } from './connectionModes.js';
 
   let { quiz, game, fields = [], nextNode, replay, leave, finish = null } = $props();
@@ -32,6 +33,8 @@
   {#key game}
     {#if quiz.mode === 'PAIRS'}
       <PairingPlayer {game} {replay} {leave} {finish} />
+    {:else if quiz.mode === 'ORDERING'}
+      <OrderingPlayer {game} {replay} {leave} {finish} />
     {:else if usesConnectionFields(quiz.mode)}
       <ConnectionPlayer {game} {replay} {leave} {finish} yesNo={isConnectivity(quiz.mode)}
         moveMode={quiz.moveMode ?? 'FREE'} {nextNode} />
