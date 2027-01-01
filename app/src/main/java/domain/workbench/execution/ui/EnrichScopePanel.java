@@ -27,13 +27,12 @@ import java.util.stream.Collectors;
 /** Selects which prepared field recipes this Enrich run can execute. */
 final class EnrichScopePanel extends JPanel {
     private final SourceExecutionPlan sources;
-    /** Each field Enrich can fill, with how it reads, in the order the chooser offers them. */
+    /** Each field Enrich can fill, with how it reads. */
     private final Map<SourceExecutionPlan.Field, String> descriptions;
     private final Map<SourceExecutionPlan.Field, PhaseExplanation.PhaseExample> relationships;
     private final JRadioButton whole = new JRadioButton("Whole domain", true);
     private final JRadioButton fields = new JRadioButton("Selected fields");
-    private final OrderedChoiceList<SourceExecutionPlan.Field> chosen =
-            new OrderedChoiceList<>("Available fields", "Fields to enrich");
+    private final OrderedChoiceList<SourceExecutionPlan.Field> chosen;
     private final List<Runnable> changeListeners = new ArrayList<>();
     private volatile SourceExecutionPlan selection;
     private volatile List<SourceExecutionPlan.Field> relationshipFields = List.of();
@@ -59,6 +58,11 @@ final class EnrichScopePanel extends JPanel {
         fields.setEnabled(!descriptions.isEmpty());
         whole.addActionListener(event -> updateSelection());
         fields.addActionListener(event -> updateSelection());
+        var fieldOrder = Comparator.comparing((SourceExecutionPlan.Field field) ->
+                model.findClass(field.className()).displayClassName())
+                .thenComparing(SourceExecutionPlan.Field::path)
+                .thenComparing(SourceExecutionPlan.Field::className);
+        chosen = new OrderedChoiceList<>("Available fields", "Fields to enrich", fieldOrder);
         chosen.setName("enrich.fields");
         chosen.describe(this::describe);
         chosen.show(List.of(), List.copyOf(descriptions.keySet()));
@@ -76,7 +80,7 @@ final class EnrichScopePanel extends JPanel {
                 .filter(step -> step.effect().at(SourceEffect.Stage.ENRICH).isPresent())
                 .map(step -> new SourceExecutionPlan.Field(step.target().className(), step.target().fieldPath()))
                 .distinct().toList();
-        record Described(SourceExecutionPlan.Field field, String owner, String text) { }
+        record Described(SourceExecutionPlan.Field field, String text) { }
         return declared.stream().map(field -> {
                     var plan = sources.fieldValues(List.of(field));
                     var clazz = model.findClass(field.className());
@@ -86,10 +90,9 @@ final class EnrichScopePanel extends JPanel {
                             .filter(text -> !text.isBlank()).distinct().collect(Collectors.joining(", "));
                     String text = clazz.displayClassName() + " · " + field.path()
                             + (reads.isEmpty() ? "" : " — reads " + reads);
-                    return new Described(field, clazz.displayClassName(), text);
+                    return new Described(field, text);
                 })
                 .filter(java.util.Objects::nonNull)
-                .sorted(Comparator.comparing(Described::owner).thenComparing(Described::text))
                 .collect(Collectors.toMap(Described::field, Described::text, (a, b) -> a, LinkedHashMap::new));
     }
 

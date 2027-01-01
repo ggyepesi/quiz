@@ -6,7 +6,9 @@ import javax.swing.JComboBox;
 import javax.swing.JList;
 import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
@@ -38,6 +40,7 @@ public final class OrderedChoiceList<T> extends AddRemoveList<T> {
     private final JList<T> availableList;
     private final UnaryOperator<T> newOccurrence;
     private final Function<T, ?> uniqueKey;
+    private final Comparator<? super T> availableOrder;
     private Runnable browse;
     private Runnable onChange = () -> { };
 
@@ -53,20 +56,26 @@ public final class OrderedChoiceList<T> extends AddRemoveList<T> {
 
     /** Keeps the available choices in view and lets Add take several at once. */
     public OrderedChoiceList(String availableLabel, String chosenLabel) {
-        this(false, UnaryOperator.identity(), Function.identity(), availableLabel, 8);
+        this(availableLabel, chosenLabel, null);
+    }
+
+    /** Orders the available choices, including choices returned by Remove. */
+    public OrderedChoiceList(String availableLabel, String chosenLabel, Comparator<? super T> availableOrder) {
+        this(false, UnaryOperator.identity(), Function.identity(), availableLabel, 8, availableOrder);
         chosenListTitle(chosenLabel);
     }
 
     /** Add creates an occurrence. A null key means a choice may be used repeatedly. */
     public OrderedChoiceList(boolean ordered, UnaryOperator<T> newOccurrence, Function<T, ?> uniqueKey) {
-        this(ordered, newOccurrence, uniqueKey, "Available:", 0);
+        this(ordered, newOccurrence, uniqueKey, "Available:", 0, null);
     }
 
     private OrderedChoiceList(boolean ordered, UnaryOperator<T> newOccurrence,
-            Function<T, ?> uniqueKey, String availableLabel, int visibleRows) {
+            Function<T, ?> uniqueKey, String availableLabel, int visibleRows, Comparator<? super T> availableOrder) {
         super(ordered);
         this.newOccurrence = newOccurrence;
         this.uniqueKey = uniqueKey;
+        this.availableOrder = availableOrder;
         if (visibleRows > 0) {
             available = null;
             availableList = new JList<>(options);
@@ -133,11 +142,9 @@ public final class OrderedChoiceList<T> extends AddRemoveList<T> {
         options.removeAllElements();
         if (availableList == null) options.addElement(null);
         if (addable != null) {
-            for (T candidate : addable) {
-                if (candidate != null && !alreadyChosen(candidate)) {
-                    options.addElement(candidate);
-                }
-            }
+            var candidates = addable.stream().filter(Objects::nonNull).filter(candidate -> !alreadyChosen(candidate));
+            if (availableOrder != null) candidates = candidates.sorted(availableOrder);
+            candidates.forEach(options::addElement);
         }
         resetAvailableSelection();
         refreshEnablement();
@@ -235,7 +242,15 @@ public final class OrderedChoiceList<T> extends AddRemoveList<T> {
         if (index < 0) return;
         T removed = chosenModel.remove(index);
         if (browse == null && uniqueKey.apply(removed) != null && !alreadyChosen(removed)) {
-            options.addElement(removed);
+            if (availableOrder == null) {
+                options.addElement(removed);
+            } else {
+                int position = 0;
+                while (position < options.getSize() && availableOrder.compare(options.getElementAt(position), removed) <= 0) {
+                    position++;
+                }
+                options.insertElementAt(removed, position);
+            }
             if (availableList != null && availableList.isSelectionEmpty()) resetAvailableSelection();
         }
         refreshEnablement();

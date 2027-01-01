@@ -78,6 +78,8 @@ class EnrichScopeTest {
             assertFalse(action.plan().executable());
 
             var available = availableFields(editor);
+            var initialOrder = java.util.stream.IntStream.range(0, available.getModel().getSize())
+                    .mapToObj(available.getModel()::getElementAt).toList();
             layout(scope);
             assertEquals(available.getModel().getElementAt(0), available.getSelectedValue());
             assertTrue(available.getLastVisibleIndex() >= 5, "Show at least six choices before scrolling");
@@ -101,6 +103,9 @@ class EnrichScopeTest {
             button(editor, "Remove").doClick();
             assertEquals(0, fields.getModel().getSize());
             assertFalse(action.plan().executable());
+            assertEquals(initialOrder, java.util.stream.IntStream.range(0, available.getModel().getSize())
+                    .mapToObj(available.getModel()::getElementAt).toList(),
+                    "Removing a field returns it to its original place in the available list");
         });
     }
 
@@ -233,11 +238,15 @@ class EnrichScopeTest {
                     .findFirst().orElseThrow().doClick();
             var available = availableFields(picker);
             var wanted = new ArrayList<Integer>();
+            var names = new ArrayList<String>();
             for (int i = 0; i < available.getModel().getSize(); i++) {
-                if (available.getModel().getElementAt(i) instanceof SourceExecutionPlan.Field field
-                        && "Country".equals(field.className())
+                var field = (SourceExecutionPlan.Field) available.getModel().getElementAt(i);
+                names.add(model.findClass(field.className()).displayClassName() + "\u0000" + field.path());
+                if ("Country".equals(field.className())
                         && Set.of("currencies", "languages").contains(field.path())) wanted.add(i);
             }
+            assertEquals(names.stream().sorted().toList(), names,
+                    "All available fields share one class and field ordering, including statement maps");
             assertEquals(2, wanted.size());
             available.setSelectedIndices(wanted.stream().mapToInt(Integer::intValue).toArray());
             button(picker, "Add").doClick();
