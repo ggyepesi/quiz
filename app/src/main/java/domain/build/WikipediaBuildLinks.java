@@ -7,6 +7,7 @@ import domain.config.GeneratedProjectModel;
 import domain.config.OwnedFieldSources;
 import domain.compile.transform.ModelInverts;
 import domain.compile.transform.PoolCopy;
+import domain.compile.transform.QualifierLoader;
 import domain.datasource.api.SourceBindingSlot;
 import domain.curation.Correction;
 import domain.curation.CorrectionPolicy;
@@ -25,7 +26,11 @@ import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaSentenceLinks;
 import domain.enrichment.WikimediaEntityLookup;
 import domain.enrichment.WikipediaLinkedReferenceResolver;
+import domain.enrichment.WikipediaLinkedReferenceResolver.Link;
+import domain.enrichment.WikipediaLinkedReferenceResolver.Match;
+import domain.enrichment.WikipediaLinkedReferenceResolver.Resolution;
 import domain.provenance.WikipediaCorrespondence;
+import domain.provenance.WikidataStatementSource;
 import domain.runtime.BuiltGroupMembership;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
@@ -42,9 +47,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.BiPredicate;
+import java.util.regex.Pattern;
 
 /** Applies explicitly configured Wikipedia links to a staged pool. */
 public final class WikipediaBuildLinks {
@@ -84,8 +92,12 @@ public final class WikipediaBuildLinks {
         }
     }
     private static final ObjectMapper ROW_JSON = new ObjectMapper();
+    private static final Pattern NON_ARTICLE_TITLE = Pattern.compile(
+            "(?i)^:?(?:wikt|wiktionary|file|category|help|special):");
 
-    private record OwnerEvidence(WikidataDynamicObject owner, Evidence evidence, boolean replace) { }
+    private record OwnerEvidence(WikidataDynamicObject owner, Evidence evidence,
+                                 List<Link> links, boolean replace) { }
+    private record PreferredRow(Resolution links, InfoboxStatementLinks.RowMatches names) { }
     private record Addition(WikidataDynamicObject owner, String sourceClass, String field, Viewable member) {}
     private record Replacement(WikidataDynamicObject owner, String sourceClass, String field, List<Viewable> members,
                                String row, String article, List<String> setAside, String previousSource,
@@ -183,6 +195,7 @@ public final class WikipediaBuildLinks {
             }
             var groupTemplate = groups.template(target.className(), path);
             var statementLinks = InfoboxStatementLinks.of(model, field, binding);
+            boolean preferred = WikipediaDatasourceProvider.prefersInfoboxStatementMap(binding);
             boolean fillsMissing = WikipediaDatasourceProvider.fillsMissingInfoboxStatement(binding);
             boolean retainedPublished = WikipediaDatasourceProvider.addsPublishedInfoboxLinks(binding);
             var targetClass = statementLinks != null ? statementLinks.objectClass(model)
@@ -196,6 +209,11 @@ public final class WikipediaBuildLinks {
                 throw new IllegalArgumentException("Article sentence links require an owner QID, a section and a sentence prefix.");
             }
             String authoritative = WikipediaDatasourceProvider.authoritativeInfoboxOwnerQid(binding);
+            if (preferred) WikipediaDatasourceProvider.infoboxOwnersForReview(binding).stream()
+                    .filter(qid -> pool.stream().anyMatch(owner -> qid.equals(owner.qid())
+                            && FieldSourceTargeting.applies(model, owner, model.findClass(target.className()), target)))
+                    .forEach(qid -> log.accept(target.className() + " " + qid + "." + path
+                            + " is reserved for review. The Wikipedia row does not replace its links."));
             if (!authoritative.isEmpty() && pool.stream().filter(owner ->
                     authoritative.equals(owner.qid()) && applies(model, owner, binding)).count() != 1) {
                 return incomplete(target.className() + " " + authoritative + "." + path
@@ -207,7 +225,7 @@ public final class WikipediaBuildLinks {
                 if (!applies(model, owner, binding) || generated(model, owner, binding)
                         || retainedPublished && !owner.directClassNames().contains(target.className())
                         || sentence != null && !sentence.ownerQid().equals(owner.qid())) continue;
-                boolean replace = !authoritative.isEmpty() && authoritative.equals(owner.qid());
+                boolean replace = preferred || !authoritative.isEmpty() && authoritative.equals(owner.qid());
                 Evidence evidence;
                 if (sentence != null) {
                     var article = owner.wikipediaArticle();
@@ -231,18 +249,20 @@ public final class WikipediaBuildLinks {
                     var infobox = owner.infoboxParameters();
                     var row = key == null || infobox == null ? null : infobox.renderedFragment(key);
                     evidence = row == null ? null : Evidence.infobox(infobox.document(), key, row);
-                    if (evidence != null) {
-                        evidence = new Evidence(evidence.document(), evidence.location(),
-                                WikipediaDatasourceProvider.infoboxBuildLinks(binding, evidence.links()),
-                                evidence.rowDigest(), evidence.text());
-                    }
                 }
-                if (evidence == null || !replace && evidence.links().isEmpty()) {
-                    if (replace) return incomplete(owner, path, key, "the row is missing");
+                var candidateLinks = evidence == null ? List.<Link>of()
+                        : WikipediaLinkedReferenceResolver.fragmentLinks(
+                                WikipediaDatasourceProvider.infoboxBuildLinks(binding, evidence.links())).stream()
+                        .filter(link -> !preferred || isArticleName(link))
+                        .toList();
+                if (evidence == null || !replace && candidateLinks.isEmpty()) {
+                    if (preferred) log.accept(owner.getDisplayName() + "." + path
+                            + ": no Wikipedia row. Kept Wikidata relationships.");
+                    else if (replace) return incomplete(owner, path, key, "the row is missing");
                     withoutEvidence++;
                     continue;
                 }
-                rows.add(new OwnerEvidence(owner, evidence, replace));
+                rows.add(new OwnerEvidence(owner, evidence, candidateLinks, replace));
             }
             if (rows.isEmpty()) continue;
             var bound = field.linkPopulationBound();
@@ -251,10 +271,32 @@ public final class WikipediaBuildLinks {
                 return new Result(ProjectBuild.State.INCOMPLETE, target.className() + "." + path
                         + " needs a published population for its links to " + field.entityClassName() + ".");
             }
-            var resolvedTitles = publication == null && !fillsMissing ? Map.<String, String>of()
+            var resolvedTitles = publication == null && !fillsMissing && !preferred ? Map.<String, String>of()
                     : lookup.qidsByWikipediaTitles(rows.stream()
-                            .flatMap(row -> row.evidence().links().stream())
-                            .map(WikipediaArticle.ArticleLink::targetTitle).distinct().toList()).execute(context);
+                            .flatMap(row -> row.links().stream())
+                            .filter(link -> !preferred || resolver.retainedQid(link) == null)
+                            .map(Link::targetTitle).distinct().toList()).execute(context);
+            BiPredicate<Link, Viewable> compatible = (link, member) ->
+                    member instanceof WikidataDynamicObject candidate
+                            && FieldSourceTargeting.applies(model, candidate, targetClass, null);
+            var preferredRows = new LinkedHashMap<OwnerEvidence, PreferredRow>();
+            Map<String, WikidataApiClient.ApiStatement> excluded = Map.of();
+            if (preferred) {
+                for (var row : rows) {
+                    var resolution = resolver.resolveOccurrences(row.links(), resolvedTitles, compatible);
+                    var evidence = row.evidence();
+                    var names = statementLinks.matchRow(evidence.text(), evidence.links(),
+                            resolution.matches(), currentValues(row.owner(), path));
+                    preferredRows.put(row, new PreferredRow(resolution, names));
+                }
+                var candidates = preferredRows.values().stream()
+                        .filter(row -> row.links().unresolvedLinks().isEmpty() && row.links().ambiguities().isEmpty()
+                                && row.names().unresolvedText().isEmpty())
+                        .flatMap(row -> row.names().matches().stream())
+                        .map(match -> match.candidate().getIdentifier()).toList();
+                excluded = QualifierLoader.excludedValueTypes(WikidataAccess.api(context),
+                        statementLinks.statement().statementSource().excludedTypeQids(), candidates, sink);
+            }
             for (var row : rows) {
                 context.cancellation().throwIfCancelled();
                 var owner = row.owner();
@@ -264,10 +306,11 @@ public final class WikipediaBuildLinks {
                                 && (c.type() == null || c.type().equals(owner.identityTypeName())
                                     || owner.directClassNames().contains(c.type())))
                         .toList();
+                if (preferred && !ownerEdits.isEmpty()) continue;
                 if (fillsMissing) {
                     if (!ownerEdits.isEmpty() || fallbacks.stream().anyMatch(fallback ->
                             fallback.owner() == owner && fallback.field().equals(path))) continue;
-                    var ids = evidence.links().stream()
+                    var ids = row.links().stream()
                             .map(link -> resolvedTitles.getOrDefault(link.targetTitle(), ""))
                             .distinct().toList();
                     if (ids.size() == 1 && WikidataIds.isQid(ids.getFirst())) {
@@ -279,15 +322,12 @@ public final class WikipediaBuildLinks {
                     }
                     continue;
                 }
-                var links = WikipediaLinkedReferenceResolver.fragmentLinks(evidence.links());
-                java.util.function.BiPredicate<WikipediaLinkedReferenceResolver.Link, Viewable> compatible =
-                        (link, member) -> member instanceof WikidataDynamicObject candidate
-                                && FieldSourceTargeting.applies(model, candidate, targetClass, null);
                 var resolution = publication != null
                         ? WikipediaLinkedReferenceResolver.resolvePublished(
-                                links, resolvedTitles, reference, publication.qids())
-                        : statementLinks == null ? resolver.resolveDetailed(links, lookup, context, compatible)
-                        : resolver.resolveOccurrences(links, lookup, context, compatible);
+                                row.links(), resolvedTitles, reference, publication.qids())
+                        : preferred ? preferredRows.get(row).links()
+                        : statementLinks == null ? resolver.resolveDetailed(row.links(), lookup, context, compatible)
+                        : resolver.resolveOccurrences(row.links(), lookup, context, compatible);
                 unresolved += resolution.unresolvedLinks().size();
                 if (retainedPublished && !resolution.unresolvedLinks().isEmpty()) {
                     var names = resolution.unresolvedLinks().stream()
@@ -306,12 +346,27 @@ public final class WikipediaBuildLinks {
                                 .stream().map(WikipediaLinkedReferenceResolver.Link::targetTitle).toList());
                         resolution.ambiguities().forEach(ambiguity ->
                                 unresolvedTitles.add(ambiguity.link().targetTitle()));
-                        return incomplete(owner, path, key, "no unique loaded compatible target for "
-                                + String.join(", ", unresolvedTitles));
+                        String issue = "no unique loaded compatible target for " + String.join(", ", unresolvedTitles);
+                        if (!preferred) return incomplete(owner, path, key, issue);
+                        fallbackForReview(log, owner, path, evidence, issue);
+                        continue;
                     }
-                    List<Viewable> exact = resolution.matches().stream()
-                            .map(WikipediaLinkedReferenceResolver.Match::candidate).toList();
-                    if (exact.isEmpty()) return incomplete(owner, path, key, "the row has no member links");
+                    var matching = resolution.matches();
+                    if (preferred) {
+                        var matchedRow = preferredRows.get(row).names();
+                        if (!matchedRow.unresolvedText().isEmpty()) {
+                            fallbackForReview(log, owner, path, evidence, "unresolved row text “"
+                                    + matchedRow.unresolvedText() + "”");
+                            continue;
+                        }
+                        matching = eligibleMatches(matchedRow.matches(), excluded, owner, path, log);
+                    }
+                    List<Viewable> exact = matching.stream().map(Match::candidate).distinct().toList();
+                    if (exact.isEmpty()) {
+                        if (!preferred) return incomplete(owner, path, key, "the row has no member links");
+                        fallbackForReview(log, owner, path, evidence, "the row names no resolved items");
+                        continue;
+                    }
                     if (replacements.stream().anyMatch(replacement ->
                             replacement.owner() == owner && replacement.field().equals(path))) {
                         return incomplete(owner, path, key, "more than one row is configured to replace this list");
@@ -329,7 +384,7 @@ public final class WikipediaBuildLinks {
                             + owner.qid() + "#" + statementLinks.statement().statementSource().propertyPid();
                     replacements.add(new Replacement(owner, target.className(), path, exact,
                             evidence.location(), evidence.article(), setAside, previousSource, statementLinks,
-                            statementLinks == null ? List.of() : statementLinks.qualify(evidence.text(), resolution.matches())));
+                            statementLinks == null ? List.of() : statementLinks.qualify(evidence.text(), matching)));
                     continue;
                 }
                 for (var match : resolution.matches()) {
@@ -374,7 +429,7 @@ public final class WikipediaBuildLinks {
         }
         // Nothing is installed until the batch has passed the conflict checks.
         var qualifierIds = replacements.stream().flatMap(replacement -> replacement.qualified().stream())
-                .map(InfoboxStatementLinks.Qualified::qualifierId).distinct().toList();
+                .map(InfoboxStatementLinks.Qualified::qualifierId).filter(WikidataIds::isQid).distinct().toList();
         var qualifiers = qualifierIds.isEmpty() ? Map.<String, WikidataApiClient.ApiEntity>of()
                 : WikidataAccess.api(context).getEntities(qualifierIds, List.of(), sink.batchSink());
         var qualifierLabels = new LinkedHashMap<String, String>();
@@ -428,6 +483,37 @@ public final class WikipediaBuildLinks {
                 + (replacements.isEmpty() ? "" : "; replaced " + replacements.size() + " owner list(s)")
                 + "; " + withoutEvidence + " without the configured row or sentence; " + unresolved
                 + " links with no eligible target", changed);
+    }
+
+    private static void fallbackForReview(Consumer<String> log, WikidataDynamicObject owner, String path,
+                                          Evidence evidence, String issue) {
+        log.accept(owner.getDisplayName() + "." + path + " needs review: " + issue + " in "
+                + evidence.article() + ". Kept Wikidata relationships.");
+    }
+
+    private static boolean isArticleName(Link link) {
+        return !NON_ARTICLE_TITLE.matcher(link.targetTitle()).find()
+                && link.text().codePoints().anyMatch(Character::isLetter);
+    }
+
+    private static List<Match> eligibleMatches(List<Match> matches,
+            Map<String, WikidataApiClient.ApiStatement> excluded, WikidataDynamicObject owner, String path,
+            Consumer<String> log) {
+        var eligible = new ArrayList<Match>();
+        var noted = new HashSet<String>();
+        for (var match : matches) {
+            var id = match.candidate().getIdentifier();
+            var excludedType = excluded.get(id);
+            if (excludedType == null) {
+                eligible.add(match);
+            } else if (noted.add(id)) {
+                log.accept(owner.getDisplayName() + "." + path + ": excluded " + match.candidate().getDisplayName()
+                        + " (" + id + ") from the Wikipedia row because of its Wikidata type "
+                        + excludedType.value() + " · "
+                        + WikidataStatementSource.statementUrl(excludedType.id()));
+            }
+        }
+        return eligible;
     }
 
     private static int applyFallbacks(GeneratedProjectModel model, List<WikidataDynamicObject> pool,
@@ -505,6 +591,7 @@ public final class WikipediaBuildLinks {
             SourceBinding binding) {
         String scope = WikipediaDatasourceProvider.infoboxOwnerScope(binding);
         return (scope.isEmpty() || scope.equals(owner.qid()))
+                && !WikipediaDatasourceProvider.infoboxOwnersForReview(binding).contains(owner.qid())
                 && FieldSourceTargeting.applies(model, owner, model.findClass(binding.target().className()),
                         binding.target())
                 && (!WikipediaDatasourceProvider.fillsMissingInfoboxStatement(binding)

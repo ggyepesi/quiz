@@ -1294,14 +1294,12 @@
           "operationId" : "infobox-row-links",
           "parameters" : {
             "@class" : "java.util.ImmutableCollections$MapN",
-            "applyDuringBuild" : "true",
-            "authoritativeOwnerQid" : "Q954",
-            "excludedArticleTitles" : "ISO 4217",
-            "onlyNamedOwner" : "true",
+            "excludedArticleTitles" : "ISO 4217; De facto; De jure; European Netherlands; Caribbean Netherlands; Curaçao; Sint Maarten; Aruba",
+            "ownersForReview" : "Q792",
+            "preferInfoboxStatementMap" : "true",
             "property" : "Rendered.Currency",
             "statementQualifierField" : "status",
-            "statementQualifierHeadings" : "De jure:=Q132555; De facto:=Q712144",
-            "statementQualifierValue" : "Q132555"
+            "statementQualifierHeadings" : "De jure:=Q132555; De facto:=Q712144"
           }
         }
       } ] ],
@@ -3421,14 +3419,12 @@
           "operationId" : "infobox-row-links",
           "parameters" : {
             "@class" : "java.util.ImmutableCollections$MapN",
-            "applyDuringBuild" : "true",
-            "authoritativeOwnerQid" : "Q954",
-            "excludedArticleTitles" : "ISO 4217",
-            "onlyNamedOwner" : "true",
+            "excludedArticleTitles" : "ISO 4217; De facto; De jure; European Netherlands; Caribbean Netherlands; Curaçao; Sint Maarten; Aruba",
+            "ownersForReview" : "Q792",
+            "preferInfoboxStatementMap" : "true",
             "property" : "Rendered.Currency",
             "statementQualifierField" : "status",
-            "statementQualifierHeadings" : "De jure:=Q132555; De facto:=Q712144",
-            "statementQualifierValue" : "Q132555"
+            "statementQualifierHeadings" : "De jure:=Q132555; De facto:=Q712144"
           }
         }
       } ] ],

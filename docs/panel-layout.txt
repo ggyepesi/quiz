@@ -1504,6 +1504,37 @@ subjects from Person
   button: Re-fetch on next enrich
   button: Apply field source
 
+== Countries - Currency infobox precedence ==
+  box: Field settings
+  label: Wikipedia evidence:
+  box: Configured evidence recipes
+    list
+    label: Add:
+    combo: 9 item(s)
+    button: Add  (disabled)
+    button: Remove
+    button: Up  (disabled)
+    button: Down  (disabled)
+  label: Reads
+  label: Infobox value key:
+  text: [Rendered.Currency]
+  label: Ignore article links during Build:
+  text: [ISO 4217; De facto; De jure; European Netherlands; Caribbean Netherlands; Curaçao; Sint Maarten; Aruba]
+  label: Runs during
+  check: Prefer infobox with Wikidata fallback
+  label: May change
+  label: Applies to
+  label: Qualifier field on the relationship
+  text: [status]
+  label: Default qualifier value
+  text: []
+  label: Qualifier values by heading
+  text: [De jure:=Q132555; De facto:=Q712144]
+  label: Owner QIDs to leave for review:
+  text: [Q792]
+  button: Examples…
+  button: Apply field source
+
 == Country - Open map field on demand ==
   box: Field settings
   box: Field definition

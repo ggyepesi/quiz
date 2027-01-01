@@ -6,6 +6,7 @@ import domain.compile.transform.ModelStatementReifications;
 import domain.compile.transform.ModelStatementReifications.Reification;
 import domain.compile.transform.ReferencedClassMembers;
 import domain.compile.transform.ReferentClassStamp;
+import domain.compile.transform.StatementMapValues;
 import domain.config.ConstructInventory;
 import domain.config.DomainReference;
 import domain.config.GeneratedProjectModel;
@@ -27,6 +28,7 @@ import work.QueryContext;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -68,14 +70,20 @@ public final class StatementMapRefresh {
         if (!source.excludedTypeQids().isEmpty()) {
             reads.add("Wikidata instance of (P31) on the referenced values");
         }
-        selection.wikipediaLinks().forEach(binding -> reads.add(
-                "Configured Wikipedia row " + WikipediaDatasourceProvider.infoboxRowLinks(binding)));
+        selection.wikipediaLinks().forEach(binding -> {
+            String row = WikipediaDatasourceProvider.infoboxRowLinks(binding);
+            if (WikipediaDatasourceProvider.prefersInfoboxStatementMap(binding)) {
+                reads.addFirst("Prefer Wikipedia " + row + " for the list. Use Wikidata for missing or unresolved rows and retain its statement evidence.");
+            } else reads.add("Configured Wikipedia row " + row);
+        });
         var maps = selection.recipe().maps();
         var subject = maps.subject();
         var refs = new ArrayList<PhaseExplanation.ModelReference>();
         refs.add(PhaseExplanation.ModelReference.field(subject.className(), subject.fieldName()));
         var consequences = new ArrayList<String>();
         consequences.add("Replace " + subject.className() + "." + subject.fieldName());
+        selection.wikipediaLinks().stream().flatMap(binding -> WikipediaDatasourceProvider.infoboxOwnersForReview(binding).stream())
+                .forEach(qid -> consequences.add("Keep the saved relationships for " + qid + " for review"));
         if (!source.excludedTypeQids().isEmpty()) {
             consequences.add("Exclude values with Wikidata type " + String.join(", ", source.excludedTypeQids()));
         }
@@ -146,13 +154,21 @@ public final class StatementMapRefresh {
 
         var obsolete = Collections.newSetFromMap(new IdentityHashMap<WikidataDynamicObject, Boolean>());
         var graph = WikidataObjectGraph.reachable(pool);
+        var savedMaps = new ArrayList<SavedMap>();
         for (var selection : selections) {
             var recipe = selection.recipe();
             var maps = recipe.maps();
             var subject = maps.subject();
             String detailsClass = recipe.load().statementType();
+            var preferred = selection.wikipediaLinks().stream()
+                    .filter(WikipediaDatasourceProvider::prefersInfoboxStatementMap).findFirst();
             for (var record : graph) {
                 if (record.directClassNames().contains(detailsClass)) obsolete.add(record);
+                if (preferred.isPresent() && isOwner(model, record, subject)) {
+                    var entries = relationships(record, subject.fieldName());
+                    boolean held = WikipediaDatasourceProvider.infoboxOwnersForReview(preferred.get()).contains(record.qid());
+                    if (held || !entries.isEmpty()) savedMaps.add(new SavedMap(record, maps, entries, held));
+                }
                 clear(model, record, subject);
                 maps.localObjectMap().ifPresent(end -> clear(model, record, end));
             }
@@ -180,6 +196,7 @@ public final class StatementMapRefresh {
             if (result.state() != ProjectBuild.State.CURRENT) throw new IOException(result.summary());
             log.message(result.summary());
         }
+        restoreSavedEvidence(pool, savedMaps, log);
         var targets = recipes.stream().flatMap(recipe -> recipe.maps().localObjectMap().stream())
                 .map(StatementMapFields.End::className).collect(Collectors.toSet());
         var admitted = new LinkedHashMap<String, Set<String>>();
@@ -205,8 +222,71 @@ public final class StatementMapRefresh {
     }
 
     private static void clear(GeneratedProjectModel model, WikidataDynamicObject record, StatementMapFields.End end) {
-        if (record.directClassNames().stream().anyMatch(type -> model.isSameOrSubclass(type, end.className()))) {
-            record.remove(end.fieldName());
+        if (isOwner(model, record, end)) record.remove(end.fieldName());
+    }
+
+    private static boolean isOwner(GeneratedProjectModel model, WikidataDynamicObject record, StatementMapFields.End end) {
+        return record.directClassNames().stream().anyMatch(type -> model.isSameOrSubclass(type, end.className()));
+    }
+
+    private record Relationship(WikidataDynamicObject target, WikidataDynamicObject details) { }
+
+    private record SavedMap(WikidataDynamicObject owner, StatementMapFields maps,
+                            Map<String, Relationship> entries, boolean held) { }
+
+    private static Map<String, Relationship> relationships(WikidataDynamicObject owner, String field) {
+        var result = new LinkedHashMap<String, Relationship>();
+        if (owner.get(field) instanceof Map<?, ?> entries) {
+            entries.forEach((key, value) -> {
+                if (key instanceof WikidataDynamicObject target && value instanceof WikidataDynamicObject details) {
+                    result.put(target.getIdentifier(), new Relationship(target, details));
+                }
+            });
         }
+        return result;
+    }
+
+    private static void restoreSavedEvidence(List<WikidataDynamicObject> pool, List<SavedMap> savedMaps, GenerationLog log) {
+        var superseded = Collections.newSetFromMap(new IdentityHashMap<WikidataDynamicObject, Boolean>());
+        var held = Collections.newSetFromMap(new IdentityHashMap<WikidataDynamicObject, Boolean>());
+        for (var saved : savedMaps) {
+            var current = relationships(saved.owner(), saved.maps().subject().fieldName());
+            if (saved.held()) current.values().forEach(link -> held.add(link.details()));
+        }
+        if (!held.isEmpty()) StatementMapValues.unlink(pool, held);
+        superseded.addAll(held);
+        for (var saved : savedMaps) {
+            if (saved.held()) {
+                saved.entries().values().forEach(link -> restore(pool, saved, link.target(), link.details()));
+                log.message("Kept saved relationships for " + saved.owner().getDisplayName() + "."
+                        + saved.maps().subject().fieldName() + " for review.");
+                continue;
+            }
+            relationships(saved.owner(), saved.maps().subject().fieldName()).forEach((id, fresh) -> {
+                var previous = saved.entries().get(id);
+                if (previous == null || fresh.details() == previous.details()) return;
+                mergeDetails(previous.details(), fresh.details());
+                restore(pool, saved, fresh.target(), previous.details());
+                superseded.add(fresh.details());
+            });
+        }
+        pool.removeIf(superseded::contains);
+    }
+
+    private static void restore(List<WikidataDynamicObject> pool, SavedMap saved, WikidataDynamicObject target,
+                                WikidataDynamicObject details) {
+        pool.add(details);
+        StatementMapValues.put(saved.maps(), saved.owner(), target, details);
+    }
+
+    private static void mergeDetails(WikidataDynamicObject saved, WikidataDynamicObject refreshed) {
+        refreshed.dynamicFields().forEach((field, value) -> {
+            if (value instanceof Collection<?> values) saved.mergeCollection(field, values);
+            else if (saved.get(field) == null) saved.put(field, value);
+        });
+        saved.addPopulationSources(refreshed.populationSources());
+        saved.addQualifierSources(refreshed.qualifierSources());
+        saved.mergeCitedText(refreshed.citedText());
+        refreshed.wikidataStatementSources().forEach(saved::addWikidataStatementSource);
     }
 }

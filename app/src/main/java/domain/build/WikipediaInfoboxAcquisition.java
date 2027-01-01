@@ -261,6 +261,7 @@ public final class WikipediaInfoboxAcquisition {
         return FieldSourceTargeting.applies(
                 model, object, declaration.owner(), declaration.target())
                 && (declaration.ownerQid().isEmpty() || declaration.ownerQid().equals(object.qid()))
+                && !declaration.ownersForReview().contains(object.qid())
                 && !answered(object, declaration)
                 && (!declaration.fillField()
                     || object.get(declaration.field().name()) == null);
@@ -417,7 +418,8 @@ public final class WikipediaInfoboxAcquisition {
             }
             result.add(new Declaration(owner, field, parameter, step.target(),
                     specification == null || specification.fillField(), image,
-                    WikipediaDatasourceProvider.infoboxOwnerScope(step.binding())));
+                    WikipediaDatasourceProvider.infoboxOwnerScope(step.binding()),
+                    WikipediaDatasourceProvider.infoboxOwnersForReview(step.binding())));
         }
         return List.copyOf(result);
     }
@@ -463,10 +465,11 @@ public final class WikipediaInfoboxAcquisition {
     }
     private record Declaration(
             GeneratedClassModel owner, GeneratedFieldModel field, String parameter,
-            SourceBindingTarget target, boolean fillField, InfoboxImageSpec image, String ownerQid) {
+            SourceBindingTarget target, boolean fillField, InfoboxImageSpec image, String ownerQid,
+            List<String> ownersForReview) {
         private Declaration(GeneratedClassModel owner, GeneratedFieldModel field,
                 String parameter) {
-            this(owner, field, parameter, null, true, null, "");
+            this(owner, field, parameter, null, true, null, "", List.of());
         }
 
         private boolean rendered() {

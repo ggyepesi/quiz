@@ -109,7 +109,15 @@ public final class WikipediaLinkedReferenceResolver {
     /** Keep every occurrence when different parts of a source list can qualify the same item differently. */
     public Resolution resolveOccurrences(List<Link> links, WikimediaEntityLookup lookup, QueryContext context,
             java.util.function.BiPredicate<Link, Viewable> admissible) throws Exception {
-        var each = resolveEachDetailed(links, lookup, context, admissible);
+        return occurrences(resolveEachDetailed(links, lookup, context, admissible));
+    }
+
+    public Resolution resolveOccurrences(List<Link> links, Map<String, String> resolvedTitles,
+            BiPredicate<Link, Viewable> admissible) {
+        return occurrences(resolveKnownLinks(links, resolvedTitles, admissible));
+    }
+
+    private static Resolution occurrences(LinkResolution each) {
         var matches = each.matches().entrySet().stream()
                 .map(entry -> new Match(entry.getValue(), entry.getKey())).toList();
         return new Resolution(matches, each.resolvedLinks(), each.unresolvedLinks(), each.ambiguities());

@@ -338,6 +338,12 @@ class PanelLayoutIsCheckedInTest {
             assertTrue(reader.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
             describe(actual, "Countries - Region territorialStatus", reader);
 
+            var currencies = countries.findClass("Country").fields().stream()
+                    .filter(candidate -> candidate.name().equals("currencies")).findFirst().orElseThrow();
+            reader.edit(currencies);
+            assertTrue(reader.selectConfigurationDetail(FieldConfigurationProjection.EVIDENCE));
+            describe(actual, "Countries - Currency infobox precedence", reader);
+
             var openMapField = countries.findClass("Country").fields().stream()
                     .filter(candidate -> candidate.name().equals("openMap")).findFirst().orElseThrow();
             reader.edit(openMapField);

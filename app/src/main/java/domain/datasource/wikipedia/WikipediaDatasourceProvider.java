@@ -51,6 +51,8 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static final String ADD_PUBLISHED_INFOBOX_LINKS = "addPublishedLinksFromRetainedRow";
     public static final String FILL_MISSING_INFOBOX_STATEMENT = "fillMissingStatement";
     public static final String AUTHORITATIVE_INFOBOX_OWNER_QID = "authoritativeOwnerQid";
+    public static final String PREFER_INFOBOX_STATEMENT_MAP = "preferInfoboxStatementMap";
+    public static final String INFOBOX_OWNERS_FOR_REVIEW = "ownersForReview";
     public static final String INFOBOX_STATEMENT_QUALIFIER_FIELD = "statementQualifierField";
     public static final String INFOBOX_STATEMENT_QUALIFIER_VALUE = "statementQualifierValue";
     public static final String INFOBOX_STATEMENT_QUALIFIER_HEADINGS = "statementQualifierHeadings";
@@ -239,6 +241,8 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             return DatasourceOperation.super.configurationElements(binding).stream()
                     .filter(element -> !ADD_PUBLISHED_INFOBOX_LINKS.equals(element.key())
                             || addsPublishedInfoboxLinks(binding))
+                    .filter(element -> !PREFER_INFOBOX_STATEMENT_MAP.equals(element.key())
+                            && !INFOBOX_OWNERS_FOR_REVIEW.equals(element.key()) || prefersInfoboxStatementMap(binding))
                     .map(element -> !MEMBERSHIP_CLAIM_KIND.equals(element.key()) ? element
                             : new ConfigurationElement(element.key(), "Membership claim: "
                                     + (infoboxMembershipClaimKind(binding) == Kind.GROUP_LIST
@@ -249,6 +253,11 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
          *  adds its exact links, and for a named owner replaces that owner's list. */
         @Override public SourceEffect effect(SourceBinding binding) {
             String key = infoboxRowLinks(binding);
+            if (prefersInfoboxStatementMap(binding)) {
+                return SourceEffect.of("English Wikipedia infobox row " + key + " preferred over Wikidata statements",
+                        List.of(SourceEffect.Stage.BUILD, SourceEffect.Stage.ENRICH),
+                        SourceEffect.change(SourceEffect.Kind.RETAIN), SourceEffect.change(SourceEffect.Kind.REPLACE));
+            }
             if (addsPublishedInfoboxLinks(binding)) {
                 var add = SourceEffect.change(SourceEffect.Kind.ADD);
                 return new SourceEffect("Retained English Wikipedia infobox row " + key,
@@ -291,6 +300,9 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             if (fillsMissingInfoboxStatement(binding)) {
                 return "Fill missing relationship from " + key + " during Build";
             }
+            if (prefersInfoboxStatementMap(binding)) {
+                return "Prefer " + key + " with Wikidata fallback";
+            }
             String owner = authoritativeInfoboxOwnerQid(binding);
             return "Infobox row links" + (key == null ? " — incomplete" : " — " + key)
                     + membershipClaimDescription(binding)
@@ -328,6 +340,13 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                             false, "", List.of(),
                             "For this owner only, the row's resolved links replace the list. "
                                     + "Stop Build if the row cannot be resolved completely."),
+                    new ParameterDescriptor(PREFER_INFOBOX_STATEMENT_MAP,
+                            "Prefer infobox with Wikidata fallback", ParameterDescriptor.Kind.BOOLEAN,
+                            false, "false", List.of(),
+                            "A resolved row supplies the relationship list. Keep the Wikidata list if the row is absent or unresolved."),
+                    new ParameterDescriptor(INFOBOX_OWNERS_FOR_REVIEW, "Owner QIDs to leave for review",
+                            ParameterDescriptor.Kind.TEXT, false, "", List.of(),
+                            "Space-separated owner QIDs. Enrich keeps their saved relationships."),
                     new ParameterDescriptor(INFOBOX_STATEMENT_QUALIFIER_FIELD,
                             "Qualifier field on the relationship", ParameterDescriptor.Kind.TEXT,
                             false, "", List.of(), "Set this qualifier on each relationship created from the row."),
@@ -367,7 +386,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                             "input", infoboxOwnerScope(binding).isEmpty()
                                     ? "Versioned rendered infobox row on each reachable entity"
                                     : "Versioned rendered infobox row on " + infoboxOwnerScope(binding),
-                            "operation", addsPublishedInfoboxLinks(binding)
+                            "operation", addsPublishedInfoboxLinks(binding) || prefersInfoboxStatementMap(binding)
                                     ? "Resolve retained article titles to Wikidata IDs"
                                     : "Retain its linked Wikipedia article targets",
                             "output", applyInfoboxLinksDuringBuild(binding) || addsPublishedInfoboxLinks(binding)
@@ -1025,6 +1044,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static boolean applyInfoboxLinksDuringBuild(SourceBinding binding) {
         return infoboxRowLinkOperation(binding)
                 && (fillsMissingInfoboxStatement(binding)
+                    || prefersInfoboxStatementMap(binding)
                     || Boolean.parseBoolean(binding.recipe().parameter(APPLY_INFOBOX_LINKS_DURING_BUILD)));
     }
 
@@ -1089,6 +1109,17 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static String authoritativeInfoboxOwnerQid(SourceBinding binding) {
         return infoboxRowLinkOperation(binding)
                 ? binding.recipe().parameter(AUTHORITATIVE_INFOBOX_OWNER_QID).trim() : "";
+    }
+
+    public static boolean prefersInfoboxStatementMap(SourceBinding binding) {
+        return infoboxRowLinkOperation(binding)
+                && Boolean.parseBoolean(binding.recipe().parameter(PREFER_INFOBOX_STATEMENT_MAP));
+    }
+
+    public static List<String> infoboxOwnersForReview(SourceBinding binding) {
+        if (!prefersInfoboxStatementMap(binding)) return List.of();
+        return Arrays.stream(binding.recipe().parameter(INFOBOX_OWNERS_FOR_REVIEW).split("[\\s,;]+"))
+                .filter(id -> !id.isBlank()).distinct().toList();
     }
 
     public static String infoboxOwnerScope(SourceBinding binding) {

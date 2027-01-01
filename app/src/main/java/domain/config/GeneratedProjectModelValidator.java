@@ -1244,6 +1244,7 @@ public final class GeneratedProjectModelValidator {
                 boolean statementMap = field.cardinality() == FieldCardinality.MAP
                         && field.mapping().productionKind() == FieldProductionKind.STATEMENT_SUBJECT_MAP
                         && infobox && (WikipediaDatasourceProvider.fillsMissingInfoboxStatement(binding)
+                            || WikipediaDatasourceProvider.prefersInfoboxStatementMap(binding)
                             || !WikipediaDatasourceProvider.authoritativeInfoboxOwnerQid(binding).isBlank());
                 if (field.type() != FieldType.ENTITY
                         || (field.cardinality() != FieldCardinality.COLLECTION && !statementMap)

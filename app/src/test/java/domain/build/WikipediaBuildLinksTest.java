@@ -3,6 +3,8 @@ package domain.build;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dataset.DomainStorage;
+import domain.compile.transform.StatementMapValues;
+import domain.config.StatementMapFields;
 import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.DomainCatalog;
 import domain.config.BuildOperation;
@@ -34,6 +36,7 @@ import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.enrichment.WikimediaEntityLookup;
 import domain.membership.CorroboratedMembership;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.BuiltGroupMembership;
 import objectview.Viewable;
 import objectview.field.FieldPath;
 import objectview.field.FieldSet;
@@ -69,6 +72,7 @@ import wikidata.api.FakeWikidataApiClient;
 import wikidata.api.WikidataApiClient.BatchLog;
 import wikidata.query.core.Datasource;
 import wikidata.query.core.WikidataAccess;
+import wikipedia.WikipediaHtmlFragmentParser;
 import work.QueryContext;
 
 import java.net.URI;
@@ -468,6 +472,130 @@ class WikipediaBuildLinksTest {
         assertEquals("Q47190", forint.getIdentifier());
         assertTrue(log.stream().anyMatch(line -> line.contains("set aside renminbi")
                 && line.contains("https://www.wikidata.org/wiki/Q954#P38")));
+    }
+
+    @Test void aPartlyResolvedInfoboxKeepsTheWholeWikidataMap() throws Exception {
+        var fixture = new CurrencyRow("Q1030", "Namibia");
+        var namibianDollar = fixture.currency("Q202462", "Namibian dollar");
+        var rand = fixture.currency("Q181907", "South African rand");
+        var details = fixture.wikidataLink(rand);
+        fixture.wikidataLink(namibianDollar);
+
+        var log = fixture.apply("<a title='Namibian dollar'>Namibian dollar</a><br>Rand[note 1]",
+                Map.of("Namibian dollar", namibianDollar.qid()));
+        assertEquals(Set.of(namibianDollar, rand), fixture.currencies().keySet());
+        assertSame(details, fixture.currencies().get(rand));
+        assertSame(details, assertInstanceOf(Map.class, rand.get("currencyOfCountries")).get(fixture.owner));
+        assertTrue(log.stream().anyMatch(line -> line.contains("unresolved row text “Rand”")
+                && line.contains("Kept Wikidata relationships")), log::toString);
+    }
+
+    @Test void aDictionaryLinkDoesNotBlockAResolvedInfobox() throws Exception {
+        var fixture = new CurrencyRow("Q794", "Iran");
+        var rial = fixture.currency("Q188608", "Iranian rial");
+        var details = fixture.wikidataLink(rial);
+
+        var log = fixture.apply("""
+                <a title='Iranian rial'>Iranian rial</a>
+                (<a title='wikt:ریال'>ریال</a>) (<a title='ISO 4217'>IRR</a>)
+                """, Map.of("Iranian rial", rial.qid()));
+        assertEquals(Set.of(rial), fixture.currencies().keySet());
+        assertSame(details, fixture.currencies().get(rial));
+        assertTrue(details.populationSources().stream().anyMatch(source -> source.url().endsWith("/123")));
+        assertFalse(log.stream().anyMatch(line -> line.contains("needs review")), log::toString);
+    }
+
+    @Test void anInfoboxCannotRestoreAnExcludedCurrencyThatStillHasACard() throws Exception {
+        var fixture = new CurrencyRow("Q954", "Zimbabwe");
+        var dollar = fixture.currency("Q4917", "United States dollar");
+        var old = fixture.currency("Q182803", "Zimbabwean dollar");
+        var details = fixture.wikidataLink(dollar);
+        fixture.api.statement(old.qid(), "P31", old.qid() + "$type", "Q28783456", Map.of());
+
+        var log = fixture.apply("""
+                <a title='United States dollar'>United States dollar</a>
+                <br><a title='Zimbabwean dollar'>Zimbabwean dollar</a>
+                """, Map.of("United States dollar", dollar.qid(), "Zimbabwean dollar", old.qid()));
+        assertEquals(Set.of(dollar), fixture.currencies().keySet());
+        assertSame(details, fixture.currencies().get(dollar));
+        assertNull(old.get("currencyOfCountries"));
+        assertTrue(log.stream().anyMatch(line -> line.contains("Q182803")
+                && line.contains("Q28783456") && line.contains("https://www.wikidata.org/")), log::toString);
+    }
+
+    @Test void repeatedPlainTextNamesKeepTheirSeparateStatusesAndSources() throws Exception {
+        var fixture = new CurrencyRow("Q954", "Zimbabwe");
+        var gold = fixture.currency("Q125352135", "Zimbabwe Gold");
+        var details = fixture.wikidataLink(gold);
+
+        fixture.apply("De jure: Zimbabwe Gold<br>De facto: Zimbabwe Gold", Map.of());
+        assertSame(details, fixture.currencies().get(gold));
+        assertEquals(Set.of("de jure", "de facto"), currencyStatuses(details));
+        for (String status : List.of("de jure", "de facto")) {
+            assertTrue(details.citedText("status").stream().anyMatch(source -> source.value().equals(status)
+                    && source.url().equals("https://en.wikipedia.org/wiki/Special:PermanentLink/123")),
+                    () -> details.citedText("status").toString());
+        }
+    }
+
+    private final class CurrencyRow {
+        final FakeWikidataApiClient api = new FakeWikidataApiClient()
+                .entity("Q132555", "de jure").entity("Q712144", "de facto");
+        final GeneratedProjectModel model;
+        final WikidataDynamicObject owner;
+        final List<WikidataDynamicObject> pool = new ArrayList<>();
+        final StatementMapFields maps;
+
+        CurrencyRow(String qid, String name) throws Exception {
+            model = new GeneratedProjectModelStore()
+                    .load(new java.io.File("../data/wikidata/countries/countries.model.json"));
+            maps = StatementMapFields.resolve(model, model.findClass("CurrencyDetails"));
+            owner = entity(qid, name, "Country");
+            pool.add(owner);
+        }
+
+        WikidataDynamicObject currency(String qid, String name) {
+            var value = entity(qid, name, "Currency");
+            pool.add(value);
+            return value;
+        }
+
+        WikidataDynamicObject wikidataLink(WikidataDynamicObject currency) {
+            var details = entity(owner.qid() + "$" + currency.qid(), currency.getDisplayName(), "CurrencyDetails");
+            StatementMapValues.put(maps, owner, currency, details);
+            pool.add(details);
+            return details;
+        }
+
+        Map<?, ?> currencies() {
+            return assertInstanceOf(Map.class, owner.get("currencies"));
+        }
+
+        List<String> apply(String html, Map<String, String> titles) throws Exception {
+            var row = WikipediaHtmlFragmentParser.parse(html).value();
+            owner.infoboxEvidence(InfoboxParameters.fromEnglishWikipediaStructured(
+                    "Infobox country", Map.of(), Map.of("Currency", row), owner.getDisplayName(), "123"), true, true);
+            var resolver = new WikimediaEntityLookup(uri -> {
+                var query = uri.getQuery();
+                String requested = query.substring(query.indexOf("&titles=") + "&titles=".length());
+                assertEquals(titles.keySet(), Set.of(requested.split("\\|")), uri::toString);
+                return new ObjectMapper().writeValueAsString(Map.of("query", Map.of("pages",
+                        titles.entrySet().stream().map(entry -> Map.of("title", entry.getKey(),
+                                "pageprops", Map.of("wikibase_item", entry.getValue()))).toList())));
+            });
+            var bindings = WikipediaBuildLinks.configured(model).stream()
+                    .filter(binding -> WikipediaDatasourceProvider.prefersInfoboxStatementMap(binding)).toList();
+            assertEquals(1, bindings.size());
+            var log = new ArrayList<String>();
+            try (var sparql = new FakeWikidataSparqlClient()) {
+                var context = WikidataAccess.of(sparql, api).bind().with(WikimediaEntityLookup.class, resolver);
+                var curation = new ManualCuration(root.resolve("preferred.curation.json").toFile());
+                var result = WikipediaBuildLinks.apply(model, bindings, pool, curation,
+                        context, log::add, ignored -> { }, new BuiltGroupMembership(model, log::add));
+                assertEquals(ProjectBuild.State.CURRENT, result.state(), result::summary);
+            }
+            return log;
+        }
     }
 
     private static Set<String> currencyStatuses(Viewable details) {

@@ -299,7 +299,9 @@ public class QualifierLoader {
                             .filter(s -> condition == null || condition.matches(s.qualifiers()))
                             .filter(s -> allowed == null || allowed.contains(s.value())).toList());
                 }
-                excludedValues = excludedValues(excludedTypes, statements.values(), g);
+                var candidateValues = statements.values().stream().flatMap(List::stream)
+                        .map(ApiStatement::value).toList();
+                excludedValues = excludedValueTypes(api(), excludedTypes, candidateValues, g);
             } catch (Exception e) {
                 if (Thread.currentThread().isInterrupted()) {
                     Thread.currentThread().interrupt();
@@ -385,16 +387,16 @@ public class QualifierLoader {
         return created;
     }
 
-    private Map<String, ApiStatement> excludedValues(List<String> excludedTypes,
-            Collection<List<ApiStatement>> statements, GenerationLog log) throws Exception {
+    /** The configured value type exclusion applies regardless of which source supplies the candidate. */
+    public static Map<String, ApiStatement> excludedValueTypes(WikidataApiClient api,
+            List<String> excludedTypes, Collection<String> candidates, GenerationLog log) throws Exception {
         if (excludedTypes.isEmpty()) return Map.of();
-        List<String> targets = statements.stream().flatMap(List::stream).map(ApiStatement::value)
-                .filter(WikidataIds::isQid).distinct().toList();
+        List<String> targets = candidates.stream().filter(WikidataIds::isQid).distinct().toList();
         if (targets.isEmpty()) return Map.of();
 
         try (GenerationLog.Group lookup = log.group("Read Wikidata value types for " + targets.size() + " items")) {
-            api().facts().recordDemand("statement value type filter", targets, List.of("P31"));
-            var types = api().getStatements(targets, "P31", List.of(), lookup.batchSink(),
+            api.facts().recordDemand("statement value type filter", targets, List.of("P31"));
+            var types = api.getStatements(targets, "P31", List.of(), lookup.batchSink(),
                     WikidataApiClient.StatementDetail.RANKED);
             Map<String, ApiStatement> excluded = new LinkedHashMap<>();
             types.forEach((qid, claims) -> claims.stream()

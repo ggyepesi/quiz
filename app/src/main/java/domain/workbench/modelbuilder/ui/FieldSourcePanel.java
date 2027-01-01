@@ -132,6 +132,8 @@ public class FieldSourcePanel extends JPanel {
             "Add missing links to published cards from retained rows");
     private final JCheckBox fillMissingInfoboxStatement = new JCheckBox(
             "Fill a missing relationship during Build");
+    private final JCheckBox preferInfoboxStatementMap = new JCheckBox("Prefer infobox with Wikidata fallback");
+    private final JTextField infoboxOwnersForReview = new JTextField(24);
     private final JTextField authoritativeInfoboxOwner = new JTextField(12);
     private final JTextField infoboxStatementQualifierField = new JTextField(16);
     private final JTextField infoboxStatementQualifierValue = new JTextField(12);
@@ -236,6 +238,8 @@ public class FieldSourcePanel extends JPanel {
     private FormRow infoboxBuildRow;
     private FormRow infoboxPublishedLinksRow;
     private FormRow infoboxFillMissingRow;
+    private FormRow preferInfoboxStatementMapRow;
+    private FormRow infoboxOwnersForReviewRow;
     private FormRow authoritativeInfoboxOwnerRow;
     private FormRow infoboxStatementQualifierFieldRow;
     private FormRow infoboxStatementQualifierValueRow;
@@ -1961,6 +1965,9 @@ public class FieldSourcePanel extends JPanel {
                 binding.recipe().parameter(WikipediaDatasourceProvider.APPLY_INFOBOX_LINKS_DURING_BUILD)));
         addPublishedInfoboxLinks.setSelected(WikipediaDatasourceProvider.addsPublishedInfoboxLinks(binding));
         fillMissingInfoboxStatement.setSelected(WikipediaDatasourceProvider.fillsMissingInfoboxStatement(binding));
+        preferInfoboxStatementMap.setSelected(WikipediaDatasourceProvider.prefersInfoboxStatementMap(binding));
+        infoboxOwnersForReview.setText(infoboxRecipe
+                ? binding.recipe().parameter(WikipediaDatasourceProvider.INFOBOX_OWNERS_FOR_REVIEW) : "");
         authoritativeInfoboxOwner.setText(domain.datasource.wikipedia.WikipediaDatasourceProvider
                 .authoritativeInfoboxOwnerQid(binding));
         infoboxStatementQualifierField.setText(WikipediaDatasourceProvider.infoboxRowLinkOperation(binding)
@@ -2223,36 +2230,40 @@ public class FieldSourcePanel extends JPanel {
         boolean textField = definition != null
                 && definition.type() == FieldType.TEXT
                 && definition.cardinality() == FieldCardinality.SINGLE;
+        boolean statementMap = field != null && field.mapping().productionKind() == FieldProductionKind.STATEMENT_SUBJECT_MAP;
         CandidateEvidenceChoice selected = candidateEvidenceChoice(
                 candidateEvidenceRecipes.selected());
-        candidateEvidenceRecipes.allowAdding(referenceCollection || textField);
-        candidateEvidenceRecipes.setToolTipText(referenceCollection || textField
+        candidateEvidenceRecipes.allowAdding(referenceCollection || textField || statementMap);
+        candidateEvidenceRecipes.setToolTipText(referenceCollection || textField || statementMap
                 ? "Every configured recipe is visible here. Add chooses a recipe kind; "
                         + "selecting a row edits that recipe. Results require review unless "
                         + "the recipe explicitly adds exact links."
                 : selected != CandidateEvidenceChoice.NONE
                         ? "A configured recipe no longer fits this field shape. Remove it "
                                 + "or restore the required field shape."
-                        : "Available for a reference list or one Text value.");
+                        : "Available for a reference list, statement map or one Text value.");
         boolean infobox = selected == CandidateEvidenceChoice.INFOBOX_ROW_LINKS;
+        boolean preferred = infobox && statementMap && preferInfoboxStatementMap.isSelected();
         boolean passageInstances = selected
                 == CandidateEvidenceChoice.ARTICLE_PASSAGE_INSTANCES;
         boolean articlePassages = selected == CandidateEvidenceChoice.ARTICLE_PASSAGES;
         applicable(infoboxEvidenceKeyRow, infobox);
-        applicable(infoboxGroupListRow, infobox);
-        applicable(infoboxBuildRow, infobox);
+        applicable(infoboxGroupListRow, infobox && (!preferred || infoboxGroupList.isSelected()));
+        applicable(infoboxBuildRow, infobox && (!preferred || applyInfoboxLinksDuringBuild.isSelected()));
         applicable(infoboxPublishedLinksRow, infobox && (addPublishedInfoboxLinks.isSelected()
                 || referenceCollection && domain.config.DomainReference.of(definition.entityClassName()).isPresent()));
-        applicable(authoritativeInfoboxOwnerRow, infobox);
+        applicable(authoritativeInfoboxOwnerRow, infobox && (!preferred || !authoritativeInfoboxOwner.getText().isBlank()));
         boolean statementLinks = infobox && field != null
-                && field.mapping().productionKind() == FieldProductionKind.INVERT;
+                && (field.mapping().productionKind() == FieldProductionKind.INVERT || statementMap);
         applicable(infoboxStatementQualifierFieldRow, statementLinks);
         applicable(infoboxStatementQualifierValueRow, statementLinks);
         applicable(infoboxStatementQualifierHeadingsRow, statementLinks);
-        applicable(infoboxFillMissingRow, statementLinks);
-        applicable(infoboxOnlyNamedOwnerRow, infobox);
+        applicable(infoboxFillMissingRow, statementLinks && (!preferred || fillMissingInfoboxStatement.isSelected()));
+        applicable(preferInfoboxStatementMapRow, infobox && statementMap);
+        applicable(infoboxOwnersForReviewRow, preferred);
+        applicable(infoboxOnlyNamedOwnerRow, infobox && (!preferred || infoboxOnlyNamedOwner.isSelected()));
         applicable(infoboxExcludedTitlesRow, infobox);
-        applyInfoboxLinksDuringBuild.setEnabled(referenceCollection);
+        applyInfoboxLinksDuringBuild.setEnabled(referenceCollection || statementMap && !preferInfoboxStatementMap.isSelected());
         boolean table = selected == CandidateEvidenceChoice.TABLE_COLUMN_LINKS
                 || selected == CandidateEvidenceChoice.TABLE_ROW_INSTANCES;
         boolean tableRows = selected == CandidateEvidenceChoice.TABLE_ROW_INSTANCES;
@@ -2404,6 +2415,12 @@ public class FieldSourcePanel extends JPanel {
         }
         if (fillMissingInfoboxStatement.isSelected()) {
             parameters.put(WikipediaDatasourceProvider.FILL_MISSING_INFOBOX_STATEMENT, "true");
+        }
+        if (preferInfoboxStatementMap.isSelected()) {
+            parameters.put(WikipediaDatasourceProvider.PREFER_INFOBOX_STATEMENT_MAP, "true");
+            if (!infoboxOwnersForReview.getText().isBlank()) {
+                parameters.put(WikipediaDatasourceProvider.INFOBOX_OWNERS_FOR_REVIEW, infoboxOwnersForReview.getText().strip());
+            }
         }
         if (!authoritativeInfoboxOwner.getText().isBlank()) {
             parameters.put(domain.datasource.wikipedia.WikipediaDatasourceProvider
@@ -2859,6 +2876,12 @@ public class FieldSourcePanel extends JPanel {
         fillMissingInfoboxStatement.setToolTipText("When the relationship list is empty, load the one "
                 + "linked item if needed and create the same relationship used by the reciprocal fields.");
         infoboxFillMissingRow = FormRow.add(form, c, y++, "", fillMissingInfoboxStatement);
+        preferInfoboxStatementMap.setToolTipText("Use a resolved Wikipedia row for the full list and keep Wikidata as fallback.");
+        preferInfoboxStatementMap.addActionListener(event -> {
+            if (preferInfoboxStatementMap.isSelected()) applyInfoboxLinksDuringBuild.setSelected(false);
+            refreshCandidateEvidenceApplicability();
+        });
+        preferInfoboxStatementMapRow = FormRow.add(form, c, y++, "", preferInfoboxStatementMap);
         GridBagUtils.wideRow(form, y++, evidenceChangesHeading);
         tableRowTargetClassRow = FormRow.add(form, c, y++,
                 "Row instance class:", tableRowTargetClassBox);
@@ -2896,6 +2919,8 @@ public class FieldSourcePanel extends JPanel {
                 "Qualifier values by heading", infoboxStatementQualifierHeadings);
         infoboxOnlyNamedOwnerRow = FormRow.add(form, c, y++,
                 "Owner scope:", infoboxOnlyNamedOwner);
+        infoboxOwnersForReview.setToolTipText("Enter owner QIDs separated by spaces. Enrich keeps their saved links for review.");
+        infoboxOwnersForReviewRow = FormRow.add(form, c, y++, "Owner QIDs to leave for review:", infoboxOwnersForReview);
         evidenceOwnerQidRow = FormRow.add(form, c, y++, "Owner QID:", evidenceOwnerQidField);
         evidenceHeadingRows.put(evidenceReadsHeading, List.of(infoboxEvidenceKeyRow, infoboxExcludedTitlesRow,
                 infoboxGroupListRow,
@@ -2903,7 +2928,7 @@ public class FieldSourcePanel extends JPanel {
                 tableEvidenceSectionRow, tableEvidenceNameRow, tableEvidenceColumnRow,
                 tableContextColumnRow, passageBlockKindRow, textPassageSourcesRow));
         evidenceHeadingRows.put(evidenceActivitiesHeading,
-                List.of(infoboxBuildRow, infoboxPublishedLinksRow, infoboxFillMissingRow));
+                List.of(infoboxBuildRow, infoboxPublishedLinksRow, infoboxFillMissingRow, preferInfoboxStatementMapRow));
         evidenceHeadingRows.put(evidenceChangesHeading, List.of(tableRowTargetClassRow,
                 tableRowDetailsFieldRow, tableRowSourceFieldRow, tableRowReferencesFieldRow,
                 passageTextFieldRow, passageSourceFieldRow, textPassageTextFieldRow,
@@ -2911,7 +2936,7 @@ public class FieldSourcePanel extends JPanel {
                 textPassageSourceFieldRow, textPassageTitleFieldRow, textPassagePartFieldRow,
                 textPassageNamedFieldRow));
         evidenceHeadingRows.put(evidenceScopeHeading, List.of(authoritativeInfoboxOwnerRow, infoboxOnlyNamedOwnerRow,
-                evidenceOwnerQidRow));
+                infoboxOwnersForReviewRow, evidenceOwnerQidRow));
         assignRows(detailForRow, evidenceStart, y, FieldConfigurationProjection.EVIDENCE);
         int primaryContinuation = y;
         qualifierDateModeBox.setToolTipText("YEAR keeps the legacy year-only "
