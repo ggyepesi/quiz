@@ -93,8 +93,13 @@ destination. **Show link rules** shows the **Entry link rule** and **Profile lin
 Discovery will use, so you can inspect or edit them. A rule that would match more than 50
 entries is not offered; click an entry inside a smaller part of the page.
 
-Choose **Save page map…** to name the two reviewed link rules and save them in the current
-project. To reuse them, enter another **List URL**, select the name under **Saved page map**,
+Choose **Add page map…** to name the two reviewed link rules and add them to the open
+model's **Page maps**. **Save domain** or **Save model** writes them to the model file.
+A name or a pair of rules that another page map already has is refused. When the reviewed rules
+already belong to a page map, Discovery names it and disables **Add page map…**. If the model file
+contains duplicate maps, it still opens. Fix the problem shown under **Page maps** before saving.
+In the configuration outline, **Page maps** lists each map; **Edit page map…** changes its
+name or either rule, and **Remove page map** removes it. To reuse a page map, enter another **List URL**, select the name under **Saved page map**,
 and choose **Preview page map…**. The preview highlights the matches and selects the first
 entry for **Review sample profile**. After reviewing its Wikipedia link, choose **Use page map**.
 You can then run **Preview groups from a linked list** with the group criteria for this run.

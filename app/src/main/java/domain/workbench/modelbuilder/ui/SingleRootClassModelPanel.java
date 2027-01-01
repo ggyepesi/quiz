@@ -4,6 +4,7 @@ import domain.datasource.schema.FieldType;
 
 import domain.compile.codegen.GeneratedViewableSourceGenerator;
 import domain.config.*;
+import domain.workbench.ui.ProjectManagement;
 import objectview.Viewable;
 import objectview.utils.swing.GridBagUtils;
 import process.swing.Dialogs;
@@ -26,6 +27,7 @@ public class SingleRootClassModelPanel extends JPanel {
     public enum ConfigurationSection {
         VOCABULARIES("Vocabularies / populations"),
         TEXT_SOURCES("Text sources"),
+        PAGE_MAPS("Page maps"),
         DATASOURCE_CLASSES("Datasource classes"),
         GROUP_TEMPLATES("Group templates"),
         MAP_TEMPLATES("Map templates"),
@@ -193,6 +195,8 @@ public class SingleRootClassModelPanel extends JPanel {
                 || value == ConfigurationSection.VOCABULARIES
                 || value instanceof domain.config.TextSource
                 || value == ConfigurationSection.TEXT_SOURCES
+                || value instanceof PageMap
+                || value == ConfigurationSection.PAGE_MAPS
                 || value == ConfigurationSection.DATASOURCE_CLASSES
                 || value instanceof DatasourceClass
                 || value instanceof DatasourceClass.Method
@@ -258,6 +262,8 @@ public class SingleRootClassModelPanel extends JPanel {
                 domain.config.TextSource text = projectModel.findTextSourceById(selTextSourceId);
                 if (text != null) selectTextSource(text);
                 else selectSection(ConfigurationSection.TEXT_SOURCES);
+            } else if (selected instanceof PageMap map) {
+                selectPageMap(map);
             } else if (selGroupTemplateId != null) {
                 var template = projectModel.findGroupTemplate(selGroupTemplateId);
                 if (template != null) selectGroupTemplate(template);
@@ -374,6 +380,12 @@ public class SingleRootClassModelPanel extends JPanel {
         if (node != null) selectNode(node);
     }
 
+    private void selectPageMap(PageMap map) {
+        var node = map == null ? null : findNodeForUserObject(rootTreeNode, map);
+        if (node == null) selectSection(ConfigurationSection.PAGE_MAPS);
+        else selectNode(node);
+    }
+
     private void selectGroupTemplate(GroupTemplate template) {
         var node = findNodeForUserObject(rootTreeNode, template);
         if (node != null) selectNode(node);
@@ -399,6 +411,7 @@ public class SingleRootClassModelPanel extends JPanel {
             case GeneratedFieldModel field -> selectField(field);
             case Selection selection -> selectSelection(selection);
             case domain.config.TextSource text -> selectTextSource(text);
+            case PageMap map -> selectPageMap(map);
             case GroupTemplate template -> selectGroupTemplate(template);
             case DatasourceClass declaration -> selectDatasourceNode(declaration);
             case DatasourceClass.Method method -> selectDatasourceNode(method);
@@ -428,6 +441,7 @@ public class SingleRootClassModelPanel extends JPanel {
         boolean textSource = selected instanceof domain.config.TextSource;
         boolean textSourceContext = textSource
                 || selected == ConfigurationSection.TEXT_SOURCES;
+        boolean pageMap = selected instanceof PageMap;
         boolean template = selected instanceof GroupTemplate;
         boolean templatesContext = template || selected == ConfigurationSection.GROUP_TEMPLATES;
         boolean mapTemplate = selected instanceof GroupedMapTemplate;
@@ -440,6 +454,7 @@ public class SingleRootClassModelPanel extends JPanel {
         renameClassButton.setText(vocabulary ? "Rename vocabulary"
                 : population ? "Rename population"
                 : textSource ? "Rename text source"
+                : pageMap ? "Edit page map…"
                 : template ? "Edit group template…"
                 : mapTemplate ? "Edit map template…"
                 : mapUse ? "Edit map template use…"
@@ -451,7 +466,7 @@ public class SingleRootClassModelPanel extends JPanel {
                 : mapsContext ? "Add map template…"
                 : datasourceContext ? "Add datasource class…" : "Add class");
         removeButton.setText(population ? "Remove population"
-                : textSource ? "Remove text source" : template ? "Remove group template" : "Remove");
+                : textSource ? "Remove text source" : pageMap ? "Remove page map" : template ? "Remove group template" : "Remove");
 
         // An imported class is owned by the model it comes from and is not edited
         // here. Removing it is still this project's decision: dropping an import ends
@@ -471,7 +486,7 @@ public class SingleRootClassModelPanel extends JPanel {
         }
 
         renameClassButton.setEnabled(
-                editingEnabled && (classContext || selectionContext || textSource || template || mapTemplate || mapUse || datasource)
+                editingEnabled && (classContext || selectionContext || textSource || pageMap || template || mapTemplate || mapUse || datasource)
                         && !imported && !derivedOwner);
         addClassButton.setEnabled(editingEnabled);
         addPopulationButton.setVisible(vocabularyContext || population);
@@ -490,7 +505,7 @@ public class SingleRootClassModelPanel extends JPanel {
                 && owningClass.classKind() == ClassKind.STATEMENT);
         addRelationshipFieldsButton.setEnabled(editingEnabled);
         removeButton.setEnabled(editingEnabled
-                && (classContext || selectionContext || textSource || template || mapTemplate || mapUse)
+                && (classContext || selectionContext || textSource || pageMap || template || mapTemplate || mapUse)
                 && !derivedOwner
                 && !(imported && (selected instanceof GeneratedFieldModel
                         || selected instanceof domain.config.Selection || textSource)));
@@ -590,6 +605,8 @@ public class SingleRootClassModelPanel extends JPanel {
             else editMembershipField(owningClassOf(field), field);
         } else if (selectedUserObject() instanceof domain.config.TextSource text) {
             renameTextSource(text);
+        } else if (selectedUserObject() instanceof PageMap map) {
+            editPageMap(map);
         } else if (selectedUserObject() instanceof GroupTemplate template) {
             editGroupTemplate(template);
         } else if (selectedUserObject() instanceof DatasourceClass declaration) {
@@ -806,6 +823,13 @@ public class SingleRootClassModelPanel extends JPanel {
         }
         projectNode.add(textsNode);
 
+        // Page maps are added from Discovery, so the section appears once there is one.
+        if (!projectModel.pageMaps().isEmpty()) {
+            var pageMapsNode = new DefaultMutableTreeNode(ConfigurationSection.PAGE_MAPS);
+            projectModel.pageMaps().forEach(map -> pageMapsNode.add(new DefaultMutableTreeNode(map)));
+            projectNode.add(pageMapsNode);
+        }
+
         var templates = new DefaultMutableTreeNode(ConfigurationSection.GROUP_TEMPLATES);
         projectModel.groupTemplates().forEach(template -> templates.add(new DefaultMutableTreeNode(template)));
         projectNode.add(templates);
@@ -1000,6 +1024,38 @@ public class SingleRootClassModelPanel extends JPanel {
         }
     }
 
+    /** Edits a page map's name and both link rules; a name or rules another page map has are refused. */
+    private void editPageMap(PageMap original) {
+        var name = new JTextField(original.name(), 28);
+        var entry = new JTextField(original.rules().entryLinks(), 28);
+        var profile = new JTextField(original.rules().profileLinks(), 28);
+        entry.setToolTipText("CSS rule for the entry links on the list page.");
+        profile.setToolTipText("CSS rule for the Wikipedia article link on each entry profile.");
+        var form = new JPanel(new GridBagLayout());
+        var constraints = new GridBagConstraints();
+        GridBagUtils.labeledRow(form, constraints, 0, "Page map name", name);
+        GridBagUtils.labeledRow(form, constraints, 1, "Entry link rule", entry);
+        GridBagUtils.labeledRow(form, constraints, 2, "Profile link rule", profile);
+        while (Dialogs.choose(this, "Edit page map", form, new String[]{"Apply", "Cancel"}, 1) == 0) {
+            try {
+                var edited = new PageMap(name.getText(),
+                        new domain.datasource.text.PageLinkMap.Rules(entry.getText().strip(), profile.getText().strip()));
+                if (edited.equals(original)) return;
+                applyPageMapEdit(original, edited);
+                return;
+            } catch (IllegalArgumentException invalid) {
+                Dialogs.showMessage(this, invalid.getMessage(), "Cannot apply page map", JOptionPane.WARNING_MESSAGE);
+            }
+        }
+    }
+
+    void applyPageMapEdit(PageMap original, PageMap edited) {
+        projectModel.replacePageMap(original, edited);
+        refresh();
+        selectPageMap(edited);
+        modelChanged.run();
+    }
+
     private void editGroupTemplate(GroupTemplate original) {
         var template = GroupTemplateEditor.edit(this, projectModel, original, sourceInstances.get());
         if (template == null) return;
@@ -1127,6 +1183,15 @@ public class SingleRootClassModelPanel extends JPanel {
 
     private void removeSelected() {
         Object selected = selectedUserObject();
+
+        if (selected instanceof PageMap map) {
+            var saveAction = ProjectManagement.saveAction(projectModel.projectKind());
+            if (Dialogs.choose(this, "Remove page map", Dialogs.wrapped("Remove page map " + map.name()
+                    + "? Discovery no longer offers it. " + saveAction + " writes the change."),
+                    new String[]{"Remove page map", "Cancel"}, 1) != 0) return;
+            removePageMap(map);
+            return;
+        }
 
         if (selected instanceof GroupedMapTemplate template) {
             if (projectModel.groupedMapUses().stream().anyMatch(use -> use.templateProject().equals(projectModel.name())
@@ -1268,6 +1333,14 @@ public class SingleRootClassModelPanel extends JPanel {
         refresh();
         selectClass(owner);
         modelChanged.run();
+    }
+
+    /** The mutation behind the confirmed Remove command for a page map. */
+    boolean removePageMap(PageMap map) {
+        if (map == null || !projectModel.removePageMap(map)) return false;
+        refresh();
+        modelChanged.run();
+        return true;
     }
 
     /** The mutation behind the confirmed Remove command for a text source. */
@@ -1452,6 +1525,8 @@ public class SingleRootClassModelPanel extends JPanel {
                         : "   Datasource class" + (declaration.isImported() ? " (read-only)" : "")));
                 setForeground(sel ? getTextSelectionColor()
                         : new Color(60, 90, 120));
+            } else if (uo instanceof PageMap map) {
+                setText(map.name() + "   Page map");
             } else if (uo instanceof domain.config.TextSource text) {
                 setText("¶ " + text.name() + "   [" + text.description() + "]"
                         + (text.isImported() ? "   imported from " + text.importedFrom() : ""));

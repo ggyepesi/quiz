@@ -74,6 +74,8 @@ public final class GeneratedProjectModelValidator {
             }
         }
         validateTextSources(project, problems);
+        String pageMapProblem = project.pageMapProblem();
+        if (!pageMapProblem.isEmpty()) problems.add(Problem.error("Page maps", pageMapProblem));
         validateGroupTemplates(project, problems);
         validateGroupedMaps(project, problems);
         validateTransformations(project, problems);

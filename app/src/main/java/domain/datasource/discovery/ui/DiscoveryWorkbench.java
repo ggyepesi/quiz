@@ -302,11 +302,16 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         linkedListGroups.refreshProject();
     }
 
+    /** Show the project's current declarations, such as page maps edited in Configuration. */
+    public void declarationsChanged() {
+        linkedListGroups.refreshProject();
+    }
+
     public void publicationProjectEdits(java.util.function.BooleanSupplier mayWrite,
             java.util.function.Consumer<domain.config.TextSource> sourceSaved, Runnable linksAccepted,
-            BiConsumer<String, List<domain.curation.ReviewedAdmission>> generateMembers) {
+            Runnable pageMapAdded, BiConsumer<String, List<domain.curation.ReviewedAdmission>> generateMembers) {
         wikipediaMembership.projectEdits(mayWrite, linksAccepted, generateMembers);
-        linkedListGroups.projectEdits(mayWrite, linksAccepted, generateMembers);
+        linkedListGroups.projectEdits(mayWrite, linksAccepted, pageMapAdded, generateMembers);
         publications.projectEdits(mayWrite, sourceSaved, linksAccepted,
                 saving -> selection.setRunning(publications, saving), generateMembers);
     }

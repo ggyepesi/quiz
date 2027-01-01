@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.schema.FieldType;
+import domain.datasource.text.PageLinkMap;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -43,6 +44,9 @@ public class GeneratedProjectModel {
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
     private final List<TextSource> textSources = new ArrayList<>();
+    // Named link rules for linked lists, offered by Discovery. Absent when none is declared.
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private final List<PageMap> pageMaps = new ArrayList<>();
     @JsonIgnore
     private final List<DatasourceClass> datasourceClasses = new ArrayList<>();
     @JsonIgnore
@@ -424,6 +428,69 @@ public class GeneratedProjectModel {
                 + text.importedFrom() + " and cannot be " + verb + " here; change it in that model.");
     }
 
+    /** The page maps this project declares, in the order they were added. */
+    public List<PageMap> pageMaps() { return List.copyOf(pageMaps); }
+
+    public PageMap findPageMapByRules(PageLinkMap.Rules rules) {
+        return pageMaps.stream().filter(map -> map.rules().equals(rules)).findFirst().orElse(null);
+    }
+
+    /** Adds a page map; a name or a pair of rules another page map already has is refused. */
+    public void addPageMap(PageMap map) {
+        requireUniquePageMap(map, pageMaps);
+        pageMaps.add(map);
+    }
+
+    /** Replaces the selected entry, even when a file contains entries with identical names or rules. */
+    public void replacePageMap(PageMap original, PageMap replacement) {
+        int index = pageMapIndex(original);
+        if (index < 0) throw new IllegalArgumentException("The selected page map is no longer in this project.");
+        var others = new ArrayList<>(pageMaps);
+        others.remove(index);
+        requireUniquePageMap(replacement, others);
+        pageMaps.set(index, replacement);
+    }
+
+    public boolean removePageMap(PageMap map) {
+        int index = pageMapIndex(map);
+        if (index < 0) return false;
+        pageMaps.remove(index);
+        return true;
+    }
+
+    private int pageMapIndex(PageMap map) {
+        for (int i = 0; i < pageMaps.size(); i++) {
+            if (pageMaps.get(i) == map) return i;
+        }
+        return -1;
+    }
+
+    public String pageMapProblem() {
+        for (int i = 0; i < pageMaps.size(); i++) {
+            String problem = pageMapConflict(pageMaps.get(i), pageMaps.subList(0, i));
+            if (!problem.isEmpty()) return problem;
+        }
+        return "";
+    }
+
+    private static void requireUniquePageMap(PageMap map, List<PageMap> existing) {
+        String problem = pageMapConflict(map, existing);
+        if (!problem.isEmpty()) throw new IllegalArgumentException(problem);
+    }
+
+    private static String pageMapConflict(PageMap map, List<PageMap> existing) {
+        if (map == null) return "Page maps must name their link rules.";
+        for (PageMap other : existing) {
+            if (other.name().equalsIgnoreCase(map.name())) {
+                return "A page map named “" + map.name() + "” already exists.";
+            }
+            if (other.rules().equals(map.rules())) {
+                return "Page map “" + other.name() + "” already has these link rules.";
+            }
+        }
+        return "";
+    }
+
     /** Replaces the same-named text source; an import may refresh only a text source
      *  owned by the same model. The replacement keeps its own identity, because recipes
      *  name a text source by declaration id alone. */
@@ -751,6 +818,8 @@ public class GeneratedProjectModel {
         this.selections.addAll(other.selections);
         this.textSources.clear();
         this.textSources.addAll(other.textSources);
+        this.pageMaps.clear();
+        this.pageMaps.addAll(other.pageMaps);
         this.datasourceClasses.clear();
         this.datasourceClasses.addAll(other.datasourceClasses);
         this.systemDatasourceClasses = other.systemDatasourceClasses;
@@ -1347,6 +1416,7 @@ public class GeneratedProjectModel {
         for (TextSource source : textSources) {
             if (source != null) c.textSources.add(source.copy());
         }
+        c.pageMaps.addAll(pageMaps);
         c.datasourceClasses.addAll(datasourceClasses);
         c.systemDatasourceClasses = systemDatasourceClasses;
         c.groupTemplates.addAll(groupTemplates);

@@ -955,6 +955,24 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                     + text.importedFrom() + " — owned and edited there.");
             textSourceEditor.edit(projectModel, text);
             layout.show(cardPanel, "text-source");
+        } else if (selected instanceof domain.config.PageMap
+                || selected == SingleRootClassModelPanel.ConfigurationSection.PAGE_MAPS) {
+            effectiveClassPanel.clear();
+            kindHeader.setVisible(false);
+            showImportedNotice(null);
+            previewGroups.setVisible(false);
+            String description = selected instanceof domain.config.PageMap map
+                    ? map.name() + "\n\nEntry link rule: " + map.rules().entryLinks()
+                            + "\nProfile link rule: " + map.rules().profileLinks()
+                            + "\n\nLinked-list Discovery offers this page map for any List URL."
+                            + " Use Edit page map… to change its name or rules."
+                    : "Page maps are added from linked-list Discovery with Add page map….";
+            String problem = projectModel.pageMapProblem();
+            if (!problem.isEmpty()) {
+                description += "\n\n" + problem + " Use Edit page map… or Remove page map to resolve it before saving.";
+            }
+            groupTemplateSummary.setText(description);
+            layout.show(cardPanel, "group-template");
         } else if (selected instanceof DatasourceClass || selected instanceof DatasourceClass.Method
                 || selected == SingleRootClassModelPanel.ConfigurationSection.DATASOURCE_CLASSES) {
             effectiveClassPanel.clear();
@@ -1136,6 +1154,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         if (value instanceof GroupTemplate template) {
             return projectModel.groupTemplates().contains(template);
         }
+        if (value instanceof domain.config.PageMap map) return projectModel.pageMaps().stream().anyMatch(entry -> entry == map);
         if (value instanceof DatasourceClass declaration) return projectModel.datasourceClasses().contains(declaration);
         if (value instanceof DatasourceClass.Method method) return projectModel.datasourceClasses().contains(method.owner());
         if (value instanceof GroupedMapTemplate template) return projectModel.groupedMapTemplates().contains(template);

@@ -219,6 +219,16 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
     public void selectConstruct(Object construct) { constructs.selectConstruct(construct); }
 
     /** Show a declaration created by another component over this same working model. */
+    /** Shows declarations another work area added, keeping the open editor and its unapplied edits. */
+    public void refreshOutline() {
+        restoringSelection = true;
+        try {
+            constructs.refresh();
+        } finally {
+            restoringSelection = false;
+        }
+    }
+
     public void showNewConstruct(Object construct) {
         constructs.refresh();
         constructs.selectConstruct(construct);

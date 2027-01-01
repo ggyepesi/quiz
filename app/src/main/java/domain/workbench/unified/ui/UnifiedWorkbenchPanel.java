@@ -62,6 +62,7 @@ import domain.workbench.execution.ui.QueryObjectResultPanel;
 import domain.workbench.execution.ui.RunInspectorFrame;
 import domain.workbench.execution.ui.SwingQuerySession;
 import domain.workbench.modelbuilder.ui.GraphRunWorkflow;
+import domain.workbench.ui.ProjectManagement;
 import domain.workbench.ui.WorkbenchActionResultNavigator;
 import domain.workbench.ui.WorkbenchResultViews;
 import objectview.utils.swing.WrapLayout;
@@ -94,7 +95,6 @@ import java.awt.Cursor;
 import java.awt.event.ActionEvent;
 import javax.swing.JRootPane;
 import java.awt.FlowLayout;
-import java.util.Locale;
 import java.util.List;
 import java.io.File;
 import java.util.Map;
@@ -235,7 +235,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 "Open a model-backed project to edit field configuration");
         queries.logs().saveContext(project.projectName(),
                 project.modelFile().getAbsoluteFile().getParentFile().toPath());
-        saveVerb = "Save " + project.projectKind().name().toLowerCase(Locale.ROOT);
+        saveVerb = ProjectManagement.saveAction(project.projectKind());
         save = new JButton(saveVerb + "…");
         save.addActionListener(event -> confirmSave());
         planText.setName("field.acquisition.plan");
@@ -460,7 +460,12 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     showNewConstruct(source);
                     declarationChanged();
                     updateSave();
-                }, this::curationChanged, (type, admissions) ->
+                }, this::curationChanged, () -> {
+                    project.recordModelChange("Page maps");
+                    configuration.refreshOutline();
+                    declarationChanged();
+                    updateSave();
+                }, (type, admissions) ->
                         startGeneration("generating reviewed " + type + " cards", () -> {
                             if (!canGenerateClass()) return null;
                             var model = project.projectModel();
@@ -1702,6 +1707,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         compilePlan();
         fieldSelected(selectedField);
         refreshPreview();
+        discovery.declarationsChanged();
     }
 
     private void classApplied(GeneratedClassModel clazz, boolean graphChanged) {

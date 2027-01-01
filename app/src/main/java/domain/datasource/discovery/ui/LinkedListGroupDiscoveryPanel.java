@@ -1,6 +1,8 @@
 package domain.datasource.discovery.ui;
 
 import domain.DomainModel;
+import domain.config.GeneratedProjectModel;
+import domain.config.PageMap;
 import domain.curation.Curatable;
 import domain.curation.ReviewedAdmission;
 import domain.datasource.text.LinkedListGroupDiscovery;
@@ -9,8 +11,6 @@ import domain.datasource.text.LinkedListGroupDiscovery.Member;
 import domain.datasource.text.LinkedListGroupDiscovery.Review;
 import domain.datasource.text.PageLinkMap;
 import domain.datasource.text.PageLinks;
-import domain.datasource.text.PageMapStore;
-import domain.datasource.text.PageMapStore.SavedMap;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery;
 import domain.enrichment.CitedMembership;
 import domain.enrichment.EnrichmentProposal;
@@ -21,6 +21,7 @@ import domain.transform.ui.BoundedInstanceSelection;
 import domain.transform.ui.ProjectBacking;
 import domain.workbench.execution.ui.SwingQuerySession;
 import domain.workbench.ui.PageMapPicker;
+import domain.workbench.ui.ProjectManagement;
 import domain.workbench.ui.SimpleDocumentListener;
 import domain.workbench.ui.WorkbenchResultViews;
 import objectview.Viewable;
@@ -79,8 +80,8 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
     private final JTextField before = new JTextField(21);
     private final JTextField after = new JTextField(15);
     private final JButton mapLinks = new JButton("Map page links…");
-    private final JComboBox<SavedMap> savedMaps = new JComboBox<>();
-    private final JButton saveMap = new JButton("Save page map…");
+    private final JComboBox<PageMap> savedMaps = new JComboBox<>();
+    private final JButton saveMap = new JButton("Add page map…");
     private final JButton preview = new JButton(TITLE);
     private final JButton cancel = new JButton("Cancel");
     private final JComboBox<GroupReviewDestination> template = new JComboBox<>();
@@ -94,10 +95,16 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
     private DiscoveryResultListener listener = DiscoveryResultListener.NONE;
     private BooleanSupplier mayWrite = () -> false;
     private Runnable linksAccepted = () -> { };
+    /** Tells the host the open model changed; null where no host saves the model, so nothing can be added. */
+    private Runnable pageMapAdded;
     private BiConsumer<String, List<ReviewedAdmission>> generate;
     private File snapshot;
-    private PageMapStore mapStore;
+    /** The open project model whose page maps are offered; null when no project is open. */
+    private GeneratedProjectModel mapModel;
+    private PageMap displayedMap;
     private PageLinkMap reviewedMap;
+    private String statusMessage = "";
+    private String displayedStatus = "";
     private Candidate selectedGroup;
     /** Whether the runner's current work belongs to the page map (list page or sample profile), not the group preview. */
     private boolean mapping;
@@ -211,10 +218,11 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
 
     void setResultListener(DiscoveryResultListener listener) { this.listener = listener; }
 
-    void projectEdits(BooleanSupplier mayWrite, Runnable linksAccepted,
+    void projectEdits(BooleanSupplier mayWrite, Runnable linksAccepted, Runnable pageMapAdded,
             BiConsumer<String, List<ReviewedAdmission>> generate) {
         this.mayWrite = mayWrite;
         this.linksAccepted = linksAccepted;
+        this.pageMapAdded = pageMapAdded;
         this.generate = generate;
         refreshProject();
     }
@@ -226,14 +234,15 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
             snapshot = file;
             clearResults();
         }
-        var store = backing == null || backing.saveGuard() == null ? null
-                : new PageMapStore(backing.saveGuard().storage(), backing.projectName());
-        if (!Objects.equals(mapStore == null ? null : mapStore.file(), store == null ? null : store.file())) {
-            reviewedMap = null;
-            reloadSavedMaps(store, null);
-        } else {
-            reloadSavedMaps(store, selectedMap());
+        var model = backing == null ? null : backing.projectModel();
+        var maps = model == null ? List.<PageMap>of() : model.pageMaps();
+        var selected = model == mapModel ? restoreSelectedMap(maps) : null;
+        if (model != mapModel) {
+            displayedMap = null;
+            clearMapRules();
         }
+        mapModel = model;
+        showSavedMaps(maps, selected);
         var previous = (GroupReviewDestination) template.getSelectedItem();
         var destinations = GroupReviewDestination.available(domain.get());
         template.setModel(new DefaultComboBoxModel<>(destinations.toArray(GroupReviewDestination[]::new)));
@@ -242,20 +251,25 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
         updateReviewActions();
     }
 
-    private SavedMap selectedMap() { return (SavedMap) savedMaps.getSelectedItem(); }
+    private PageMap selectedMap() { return (PageMap) savedMaps.getSelectedItem(); }
 
-    private void reloadSavedMaps(PageMapStore store, SavedMap selected) {
-        mapStore = store;
-        try {
-            showSavedMaps(store == null ? List.of() : store.read(), selected);
-        } catch (Exception failure) {
-            showSavedMaps(List.of(), null);
-            setStatus("Could not read saved page maps. " + failure.getMessage());
-        }
+    private PageMap restoreSelectedMap(List<PageMap> maps) {
+        var selected = selectedMap();
+        if (selected == null || maps.stream().anyMatch(map -> map == selected)) return selected;
+
+        // A rename or rule edit replaces the selected record. A map that was already offered
+        // is a different entry, even if a duplicate name or rule pair survived removal.
+        var previousChoices = savedMaps.getModel();
+        var previous = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<PageMap, Boolean>());
+        for (int i = 0; i < previousChoices.getSize(); i++) previous.add(previousChoices.getElementAt(i));
+        var replacements = maps.stream().filter(map -> !previous.contains(map))
+                .filter(map -> map.rules().equals(selected.rules()) || map.name().equalsIgnoreCase(selected.name()))
+                .toList();
+        return replacements.size() == 1 ? replacements.getFirst() : null;
     }
 
-    private void showSavedMaps(List<SavedMap> maps, SavedMap selected) {
-        var choices = new DefaultComboBoxModel<SavedMap>();
+    private void showSavedMaps(List<PageMap> maps, PageMap selected) {
+        var choices = new DefaultComboBoxModel<PageMap>();
         choices.addElement(null);
         maps.forEach(choices::addElement);
         choices.setSelectedItem(selected != null && maps.contains(selected) ? selected : null);
@@ -268,8 +282,18 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
         if (saved != null) {
             entrySelector.setText(saved.rules().entryLinks());
             articleSelector.setText(saved.rules().profileLinks());
+        } else if (displayedMap != null) {
+            clearMapRules();
+            setStatus("Use Map page links… to choose the entry link rule and the profile link rule.");
         }
+        displayedMap = saved;
         updateMapActions();
+    }
+
+    private void clearMapRules() {
+        reviewedMap = null;
+        entrySelector.setText("");
+        articleSelector.setText("");
     }
 
     private boolean matchesReviewedMap() {
@@ -288,29 +312,43 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
         savedMaps.setEnabled(!active && savedMaps.getItemCount() > 1);
         entrySelector.setEditable(!active && selected == null);
         articleSelector.setEditable(!active && selected == null);
-        saveMap.setEnabled(!active && mapStore != null && matchesReviewedMap());
+        saveMap.setEnabled(!active && canAddPageMap());
+        refreshStatus();
+    }
+
+    private boolean canAddPageMap() {
+        return mapModel != null && pageMapAdded != null && selectedMap() == null && matchesReviewedMap()
+                && existingMapForReview() == null;
+    }
+
+    private PageMap existingMapForReview() {
+        return mapModel != null && matchesReviewedMap() ? mapModel.findPageMapByRules(reviewedMap.rules()) : null;
     }
 
     private void savePageMap() {
-        if (closed || mapStore == null || !matchesReviewedMap() || !scope.canRun()) return;
-        var store = mapStore;
+        if (closed || !canAddPageMap() || !scope.canRun()) return;
+        var model = mapModel;
         var rules = reviewedMap.rules();
+        var saveAction = ProjectManagement.saveAction(model.projectKind());
         var form = new JPanel(new BorderLayout(4, 6));
         var name = new JTextField(22);
         var row = new JPanel();
-        input(row, "Page map name", name, "A name for these rules in this project's Discovery panel.");
+        input(row, "Page map name", name, "A name for these link rules in the project's Page maps.");
         form.add(row, BorderLayout.NORTH);
-        form.add(Dialogs.wrapped("Save the two reviewed link rules to " + store.file().toAbsolutePath()),
-                BorderLayout.CENTER);
-        while (Dialogs.choose(this, "Save page map", form, new String[]{"Save page map", "Cancel"}, 1) == 0) {
+        form.add(Dialogs.wrapped("Add the two reviewed link rules to the Page maps of " + model.name()
+                + ". " + saveAction + " writes them to the model file."), BorderLayout.CENTER);
+        while (Dialogs.choose(this, "Add page map", form, new String[]{"Add page map", "Cancel"}, 1) == 0) {
+            if (model != mapModel) return;
             try {
-                var saved = new SavedMap(name.getText(), rules);
-                var maps = store.save(saved);
-                showSavedMaps(maps, saved);
-                setStatus("Saved page map “" + saved.name() + "”.");
+                var added = new PageMap(name.getText(), rules);
+                model.addPageMap(added);
+                showSavedMaps(model.pageMaps(), added);
+                setStatus("Added page map “" + added.name() + "” to " + model.name()
+                        + ". " + saveAction + " writes it to the model file.");
+                pageMapAdded.run();
                 return;
-            } catch (Exception failure) {
-                Dialogs.showMessage(this, failure.getMessage(), "Could not save page map", JOptionPane.ERROR_MESSAGE);
+            } catch (IllegalArgumentException refused) {
+                Dialogs.showMessage(this, refused.getMessage(), "Could not add page map", JOptionPane.WARNING_MESSAGE);
             }
         }
     }
@@ -319,7 +357,7 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
         if (closed || !scope.canRun()) return;
         var url = listUrl.getText().strip();
         var selected = selectedMap();
-        var file = mapStore == null ? null : mapStore.file();
+        var model = mapModel;
         try {
             var read = PageLinks.read(url);
             mapping = true;
@@ -327,7 +365,7 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
             queries.runner().runOnCompletion(read, page -> SwingUtilities.invokeLater(() -> {
                 if (closed) return;
                 if (!listUrl.getText().strip().equals(url) || !Objects.equals(selected, selectedMap())
-                        || !Objects.equals(file, mapStore == null ? null : mapStore.file())) {
+                        || model != mapModel) {
                     setStatus("The page map inputs changed while the page was loading. Open the preview again.");
                     return;
                 }
@@ -392,7 +430,20 @@ final class LinkedListGroupDiscoveryPanel extends JPanel implements AutoCloseabl
         }, () -> { if (!closed) setStatus("Linked list preview cancelled."); });
     }
 
-    private void setStatus(String text) { WikidataLinks.setLinkedText(status, text); }
+    private void setStatus(String text) {
+        statusMessage = text;
+        refreshStatus();
+    }
+
+    private void refreshStatus() {
+        var existing = selectedMap() == null && pageMapAdded != null ? existingMapForReview() : null;
+        String text = existing == null ? statusMessage
+                : "These link rules are already saved as page map “" + existing.name() + "”.\n" + statusMessage;
+        if (!text.equals(displayedStatus)) {
+            displayedStatus = text;
+            WikidataLinks.setLinkedText(status, text);
+        }
+    }
 
     void showResults(LinkedListGroupDiscovery.Result result) {
         var candidates = new LinkedHashMap<Viewable, Candidate>();

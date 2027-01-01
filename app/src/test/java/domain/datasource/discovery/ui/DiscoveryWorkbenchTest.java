@@ -1,21 +1,28 @@
 package domain.datasource.discovery.ui;
 
+import dataset.DomainStorage;
 import domain.DomainModel;
+import domain.config.GeneratedProjectModel;
+import domain.config.PageMap;
 import domain.datasource.evidence.EvidenceFragment;
 import domain.datasource.evidence.SourceDocument;
 import domain.datasource.text.LinkedListGroupDiscovery;
+import domain.datasource.text.PageLinkMap;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipDiscovery.Settings;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion;
 import domain.datasource.wikipedia.discovery.WikipediaMembershipSuggestion.Suggestion;
 import domain.transform.DynamicViewable;
+import domain.transform.app.DomainCatalog;
 import domain.transform.app.DomainSaver;
 import domain.transform.discovery.WikidataStatementDiscoveryQuery;
 import domain.transform.ui.TransformController;
+import domain.transform.ui.ProjectBacking;
 import domain.workbench.execution.ui.SwingQuerySession;
 import objectview.Viewable;
 import objectview.field.LinkedTextSequence;
 import objectview.render.GroupTreeView;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import domain.runtime.WikidataDynamicObject;
 import wikidata.WikidataSparqlClient;
 import wikidata.query.core.WikidataAccess;
@@ -25,6 +32,7 @@ import work.LogStatus;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JEditorPane;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
 import javax.swing.JTree;
@@ -39,6 +47,7 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -374,6 +383,91 @@ class DiscoveryWorkbenchTest {
                 assertEquals(List.of("https://en.wikipedia.org/w/index.php?oldid=23"),
                         ((LinkedTextSequence) evidence.getFirst()).urls());
                 assertEquals(List.of("https://example.test/list"), ((LinkedTextSequence) card.get("Source list")).urls());
+            }
+        });
+    }
+
+    @Test void removingTheSelectedMapClearsItsRulesWhileDiscoveryIsOpen(@TempDir Path temp) throws Exception {
+        var model = new GeneratedProjectModel();
+        model.name("Page map review");
+        var saved = new PageMap("Artists", new PageLinkMap.Rules(".entry a[href]", ".profile a[href]"));
+        model.addPageMap(saved);
+        var opened = DomainCatalog.newWorkingProject(model, DomainStorage.in(temp.toFile()));
+        var working = opened.capability(ProjectBacking.class).projectModel();
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = workbench(opened, null)) {
+                workbench.declarationsChanged();
+                var panel = field(workbench, "linkedListGroups", LinkedListGroupDiscoveryPanel.class);
+                var maps = field(panel, "savedMaps", JComboBox.class);
+                var url = field(panel, "listUrl", JTextField.class);
+                var entry = field(panel, "entrySelector", JTextField.class);
+                var profile = field(panel, "articleSelector", JTextField.class);
+                var preview = field(panel, "preview", JButton.class);
+                var status = field(panel, "status", JEditorPane.class);
+                url.setText("https://example.test/entries");
+                maps.setSelectedItem(saved);
+                assertEquals(saved.rules().entryLinks(), entry.getText());
+                assertEquals(saved.rules().profileLinks(), profile.getText());
+                preview.doClick(0);
+                assertTrue(status.getText().contains("review the matched entries"));
+
+                assertTrue(working.removePageMap(saved));
+                workbench.declarationsChanged();
+
+                assertNull(maps.getSelectedItem());
+                assertEquals("", entry.getText());
+                assertEquals("", profile.getText());
+                assertEquals("https://example.test/entries", url.getText());
+                preview.doClick(0);
+                assertTrue(status.getText().contains("Use Map page links"));
+                assertFalse(field(panel, "queries", SwingQuerySession.class).runner().isRunning());
+            }
+        });
+    }
+
+    @Test void aRenameKeepsTheReviewedMapSelectedAndOnlyNewRulesCanBeAdded(@TempDir Path temp) throws Exception {
+        var model = new GeneratedProjectModel();
+        model.name("Page map reuse");
+        var saved = new PageMap("Artists", new PageLinkMap.Rules(".entry a[href]", ".profile a[href]"));
+        model.addPageMap(saved);
+        var opened = DomainCatalog.newWorkingProject(model, DomainStorage.in(temp.toFile()));
+        var working = opened.capability(ProjectBacking.class).projectModel();
+        String url = "https://example.test/entries";
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = workbench(opened, null)) {
+                workbench.publicationProjectEdits(() -> true, ignored -> {}, () -> {}, () -> {}, (type, admissions) -> {});
+                var panel = field(workbench, "linkedListGroups", LinkedListGroupDiscoveryPanel.class);
+                var maps = field(panel, "savedMaps", JComboBox.class);
+                var entry = field(panel, "entrySelector", JTextField.class);
+                var add = field(panel, "saveMap", JButton.class);
+                var status = field(panel, "status", JEditorPane.class);
+                field(panel, "listUrl", JTextField.class).setText(url);
+                maps.setSelectedItem(saved);
+                var reviewed = new PageLinkMap(url, saved.rules());
+                invoke(panel, "usePageMap", new Class<?>[]{PageLinkMap.class}, reviewed);
+                assertFalse(add.isEnabled());
+
+                var renamed = saved.withName("Artist lists");
+                working.replacePageMap(saved, renamed);
+                workbench.declarationsChanged();
+                assertSame(renamed, maps.getSelectedItem());
+                assertEquals(renamed.rules().entryLinks(), entry.getText());
+                assertSame(reviewed, field(panel, "reviewedMap", PageLinkMap.class));
+
+                maps.setSelectedItem(null);
+                assertEquals("", entry.getText());
+                invoke(panel, "usePageMap", new Class<?>[]{PageLinkMap.class}, new PageLinkMap(url, saved.rules()));
+                assertFalse(add.isEnabled(), "Reviewing identical rules as a new map must not enable Add.");
+                assertTrue(status.getText().contains("These link rules are already saved as page map"));
+                assertTrue(status.getText().contains("Artist lists"));
+
+                var differentRules = new PageLinkMap(url, ".other-entry a[href]", saved.rules().profileLinks());
+                invoke(panel, "usePageMap", new Class<?>[]{PageLinkMap.class}, differentRules);
+                assertTrue(add.isEnabled());
+                assertFalse(status.getText().contains("already saved"));
+                workbench.declarationsChanged();
+                assertEquals(differentRules.entryLinks(), entry.getText());
+                assertTrue(add.isEnabled(), "Refreshing the outline must preserve a reviewed new map.");
             }
         });
     }

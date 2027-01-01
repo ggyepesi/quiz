@@ -1,11 +1,13 @@
 package domain.workbench.ui;
 
-import dataset.DomainStorage;
 import domain.datasource.text.LinkedListGroupDiscovery;
 import domain.datasource.text.PageLinkMap;
 import domain.datasource.text.PageLinks;
 import domain.datasource.text.PageLinksTest;
-import domain.datasource.text.PageMapStore;
+import domain.build.DomainSave;
+import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
+import domain.config.PageMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -85,7 +87,6 @@ public class PageMapPickerTest {
     }
 
     @Test void reusingSavedRulesShowsTheNewEntriesAndProfileBeforeAccepting(@TempDir Path temp) throws Exception {
-        var storage = DomainStorage.in(temp.toFile());
         var originalList = PageLinksTest.exampleList();
         var originalProfile = PageLinksTest.exampleProfile();
         var original = new AtomicReference<PageLinkMap>();
@@ -98,14 +99,31 @@ public class PageMapPickerTest {
             click(findPicker(picker), "Wikipedia");
             button(picker, "Use page map").doClick();
         });
-        var saved = new PageMapStore.SavedMap("Profiles with Wikipedia links", original.get().rules());
-        var store = new PageMapStore(storage, "Painting");
-        store.save(saved);
-        assertThrows(IllegalArgumentException.class, () -> store.save(
-                new PageMapStore.SavedMap("profiles with wikipedia links", saved.rules())));
-        assertTrue(new PageMapStore(storage, "Another project").read().isEmpty());
-        var reloaded = new PageMapStore(storage, "Painting").read().getFirst();
+        var saved = new PageMap("Profiles with Wikipedia links", original.get().rules());
+        var model = new GeneratedProjectModel();
+        model.name("Painting");
+        model.addPageMap(saved);
+        assertThrows(IllegalArgumentException.class, () -> model.addPageMap(
+                new PageMap("profiles with wikipedia links", new PageLinkMap.Rules("a[href]", "a[href]"))));
+        var sameRules = assertThrows(IllegalArgumentException.class, () -> model.addPageMap(
+                new PageMap("Another name", saved.rules())));
+        assertEquals("Page map “Profiles with Wikipedia links” already has these link rules.", sameRules.getMessage());
+        var file = temp.resolve("models").resolve("Painting.model.json").toFile();
+        new GeneratedProjectModelStore().save(model, file);
+        var reloaded = new GeneratedProjectModelStore().load(file).pageMaps().getFirst();
         assertEquals(saved, reloaded);
+        var other = new PageMap("Other list", new PageLinkMap.Rules("li > a[href]", "a.wiki[href]"));
+        model.addPageMap(other);
+        assertThrows(IllegalArgumentException.class, () -> model.replacePageMap(other,
+                other.withRules(saved.rules())), "Editing a map may not copy another map's rules.");
+        var renamed = other.withName("Renamed list");
+        model.replacePageMap(other, renamed);
+        assertEquals(List.of(saved.name(), "Renamed list"), model.pageMaps().stream().map(PageMap::name).toList());
+        assertTrue(model.removePageMap(renamed));
+        var withoutMaps = model.copy();
+        withoutMaps.removePageMap(saved);
+        assertEquals(DomainSave.signature(withoutMaps), DomainSave.signature(model),
+                "A page map is Discovery configuration and leaves the instances current.");
 
         var list = PageLinksTest.anotherList();
         var profile = PageLinksTest.anotherProfile();

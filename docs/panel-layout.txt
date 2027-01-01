@@ -907,7 +907,7 @@ subjects from Person
   label: Saved page map
   combo: 0 item(s)  (disabled)
   button: Map page links…
-  button: Save page map…  (disabled)
+  button: Add page map…  (disabled)
   check: Show link rules
   label: Introduction link after phrase
   text: []

@@ -2720,6 +2720,13 @@
     }
   } ] ],
   "selections" : [ "java.util.ArrayList", [ ] ],
+  "pageMaps" : [ "java.util.ArrayList", [ {
+    "name" : "WikiArt artist lists",
+    "rules" : {
+      "entryLinks" : "div.artist-name > a[href]",
+      "profileLinks" : "a.truncate[href]"
+    }
+  } ] ],
   "groupTemplates" : [ "java.util.ArrayList", [ {
     "id" : "decl:34ac18d9-a977-45b2-899b-d731db15db02",
     "name" : "Movements",

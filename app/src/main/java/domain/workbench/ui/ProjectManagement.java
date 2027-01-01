@@ -1,6 +1,7 @@
 package domain.workbench.ui;
 
 import dataset.DomainStorage;
+import domain.config.GeneratedProjectModel.ProjectKind;
 import domain.persistence.ProjectSaveGuard;
 import process.swing.Dialogs;
 
@@ -18,12 +19,17 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /** Project-level operations over the same store and save lock in both workbenches. */
 public final class ProjectManagement {
     private ProjectManagement() { }
+
+    public static String saveAction(ProjectKind kind) {
+        return "Save " + kind.toString().toLowerCase(Locale.ROOT);
+    }
 
     public static String askNewName(Component owner, String kind, String oldName) {
         Object proposed = JOptionPane.showInputDialog(Dialogs.owner(owner), "New name for “" + oldName + "”",

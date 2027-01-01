@@ -103,14 +103,15 @@ public final class DomainSave {
      * Configuration that never changes what generation produces, so editing it must not
      * report the instances stale. A graph's configuration decides which entities its
      * result accepts; that reaches generation only through an applied result's pending
-     * identities, which a build tracks on its own. The build says how the project is run.
+     * identities, which a build tracks on its own. The build says how the project is run. Page maps are Discovery's link rules.
      * Before these were left out, editing a graph reported every instance stale, and a
      * build would have regenerated the whole project from Wikidata to answer it.
      */
     private static final java.util.Set<String> OUTSIDE_GENERATION =
             java.util.Set.of("graphSource", "importedGraphInputs", "transformationSource", "buildOperations",
                     "excludeFromQuiz", "groupMembersOnly", "publishInstances", "populationInputIds",
-                    "collectionChart", "groupedMapTemplates", "groupedMapUses", "datasourceClasses", "recordAsCard");
+                    "collectionChart", "groupedMapTemplates", "groupedMapUses", "datasourceClasses", "recordAsCard",
+                    "pageMaps");
 
     /**
      * Values used while mapping raw snapshot data, but not while acquiring or storing it.

@@ -1,6 +1,9 @@
 package domain.workbench.modelbuilder.ui;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import domain.config.ClassConfigurationProjection;
 import domain.config.FieldCardinality;
 import domain.datasource.schema.FieldType;
@@ -8,13 +11,16 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
+import domain.config.PageMap;
 import domain.config.VocabularySelection;
 import domain.config.PopulationSelection;
 import domain.config.StatementClassSource;
+import domain.datasource.text.PageLinkMap;
 
 import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -26,6 +32,45 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SingleRootClassModelPanelTest {
+
+    @Test void theEditorRepairsTheSelectedRowEvenWhenPageMapsAreIdentical(@TempDir Path temp) throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var file = temp.resolve("maps.model.json").toFile();
+        var authored = new GeneratedProjectModel();
+        authored.addPageMap(new PageMap("Artists", new PageLinkMap.Rules(".entry a[href]", ".profile a[href]")));
+        store.save(authored, file);
+        var json = new ObjectMapper();
+        var tree = json.readTree(file);
+        var maps = (ArrayNode) tree.path("pageMaps").path(1);
+        maps.add(maps.get(0).deepCopy());
+        maps.add(maps.get(0).deepCopy());
+        json.writeValue(file, tree);
+
+        var opened = store.load(file);
+        var first = opened.pageMaps().getFirst();
+        var second = opened.pageMaps().get(1);
+        var third = opened.pageMaps().getLast();
+        var repaired = new PageMap("Writers", new PageLinkMap.Rules(".author a[href]", ".source a[href]"));
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new SingleRootClassModelPanel(opened);
+            panel.selectConstruct(third);
+            panel.refresh();
+            assertSame(third, panel.selectedUserObject());
+            assertTrue(button(panel, "Edit page map…").isEnabled());
+            panel.applyPageMapEdit(third, repaired);
+            assertSame(first, opened.pageMaps().getFirst());
+            assertSame(second, opened.pageMaps().get(1));
+            assertSame(repaired, panel.selectedUserObject());
+
+            panel.selectConstruct(second);
+            assertTrue(button(panel, "Remove page map").isEnabled());
+            assertTrue(panel.removePageMap((PageMap) panel.selectedUserObject()));
+            assertSame(first, opened.pageMaps().getFirst());
+            assertEquals(List.of(first, repaired), opened.pageMaps());
+        });
+        store.save(opened, file);
+        assertEquals(List.of(first, repaired), store.load(file).pageMaps());
+    }
 
     @Test void mammalDiscovererDeclaresItsEditableMammalLinksInTheClassTree() throws Exception {
         var project = new GeneratedProjectModelStore().load(new File(
