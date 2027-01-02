@@ -15,6 +15,7 @@ import domain.config.GeneratedProjectModelStore;
 import domain.curation.Correction;
 import domain.curation.CorrectionPolicy;
 import domain.curation.ManualCuration;
+import domain.curation.ValueSource;
 import domain.datasource.schema.FieldType;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
@@ -32,6 +33,49 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class SavedRelationshipInversesTest {
     @TempDir Path root;
+
+    @Test void curatedSingleForeignReferenceReopensWithItsLabelAndSource() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var cities = new GeneratedProjectModel();
+        cities.name("Cities");
+        cities.rootClass().className("City");
+        cities.rootClass().addField("water", FieldType.ENTITY, FieldCardinality.SINGLE)
+                .entityClassName("Waters:Water");
+        var waters = new GeneratedProjectModel();
+        waters.name("Waters");
+        waters.rootClass().className("Water");
+        DomainReference.resolve(cities, name -> waters);
+
+        var store = new GeneratedProjectModelStore();
+        var citiesModel = storage.modelFile("Cities");
+        var citiesSnapshot = storage.snapshotFile("Cities");
+        var watersModel = storage.modelFile("Waters");
+        var watersSnapshot = storage.snapshotFile("Waters");
+        store.save(cities, citiesModel);
+        store.save(waters, watersModel);
+        var snapshots = new WikidataDynamicObjectJsonStore();
+        snapshots.save(List.of(item("Q1", "City")), citiesSnapshot);
+        var water = item("Q2", "Water");
+        water.name("River source");
+        snapshots.save(List.of(water), watersSnapshot);
+
+        var source = new ValueSource("Wikidata", "Q1", "P206", "https://www.wikidata.org/wiki/Q1#P206");
+        var curation = ManualCuration.forSnapshot(citiesSnapshot);
+        curation.put("City", "Q1", "water", Map.of("id", "Q2", "label", "River source"),
+                Correction.MANUAL, Correction.REFERENCE, CorrectionPolicy.REPLACE, source, "Waters:Water");
+        curation.save();
+
+        var reopened = DomainCatalog.openProject(citiesSnapshot, citiesModel, storage);
+        var city = (WikidataDynamicObject) reopened.instancesOf("City").getFirst();
+        var link = (WikidataDynamicObject) city.get("water");
+        var savedWaters = DomainCatalog.openProject(watersSnapshot, watersModel, storage);
+        var cards = new LinkedDomains.CardIndex(savedWaters, savedWaters.memberRoots());
+        assertEquals(new DomainReference("Waters", "Water"), link.domainReference());
+        assertEquals("River source", link.getDisplayName());
+        assertEquals(savedWaters.instancesOf("Water").getFirst(), cards.find("Water", link.qid()).orElseThrow());
+        assertEquals(1, reopened.memberRoots().size());
+        assertEquals(source.recordUrl(), ManualCuration.forSnapshot(citiesSnapshot).corrections().getFirst().source().recordUrl());
+    }
 
     @Test void aSavedReferenceAndItsSubclassOpenTheActualForeignCard() throws Exception {
         var storage = DomainStorage.in(root.toFile());

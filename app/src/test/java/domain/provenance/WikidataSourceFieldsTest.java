@@ -4,6 +4,7 @@ import dataset.DomainStorage;
 import domain.build.GenerationPipeline;
 import domain.config.DomainReference;
 import domain.config.GeneratedProjectModelStore;
+import domain.datasource.api.acquisition.PopulationSource;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.transform.app.DomainCatalog;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -236,6 +238,53 @@ class WikidataSourceFieldsTest {
             assertEquals(previewClaim.getDisplayName(), savedClaim.getDisplayName());
             assertEquals(previewRoute.getDisplayName(), savedRoute.getDisplayName());
             assertEquals(previewRoute.hoverText(), savedRoute.hoverText());
+        }
+    }
+
+    @Test void reopenedPeaksShowBothCountryCitationsAsClickableSources(@TempDir File directory) throws Exception {
+        record PeakEvidence(String id, String name, List<String> countries) { }
+        var examples = List.of(
+                new PeakEvidence("Q912579", "Korab", List.of("Q221", "Q222")),
+                new PeakEvidence("Q2114101", "Mawson Peak", List.of("Q408", "Q131198")));
+        String wikidata = "https://www.wikidata.org/wiki/";
+        var records = new ArrayList<WikidataDynamicObject>();
+        for (var example : examples) {
+            var peak = new WikidataDynamicObject(example.id(), example.name());
+            peak.type("Peak");
+            peak.addPopulationSources(example.countries().stream()
+                    .map(country -> new PopulationSource("wikidata", country, "P610", wikidata + country + "#P610"))
+                    .toList());
+            peak.addPopulationSources(List.of(new PopulationSource("wikidata", example.id(),
+                    "Instance of (P31)", wikidata + example.id() + "#P31")));
+            records.add(peak);
+        }
+
+        var storage = DomainStorage.in(new File("../data/wikidata"));
+        var modelFile = storage.modelFile("Geography");
+        var model = new GeneratedProjectModelStore().load(modelFile);
+        var snapshot = new File(directory, "geography.snapshot.json");
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(records, snapshot, model);
+        var reopened = DomainCatalog.openProject(snapshot, modelFile, storage);
+        for (var example : examples) {
+            var card = reopened.instancesOf("Peak").stream()
+                    .filter(peak -> peak.getIdentifier().equals(example.id())).findFirst().orElseThrow();
+            var fields = FieldSet.of(card);
+            Object sources = fields.read(InstanceSources.FIELD);
+            assertSame(sources, fields.read(InstanceSources.FIELD));
+
+            javax.swing.SwingUtilities.invokeAndWait(() -> {
+                var context = new objectview.render.RenderContext();
+                context.setCollectionExpanded(sources, true);
+                var rendered = new objectview.render.Card(card, null, context, false);
+                var links = new ArrayList<String>();
+                collectLinks(rendered, links);
+                for (String country : example.countries()) {
+                    assertEquals(1, java.util.Collections.frequency(links, wikidata + country + "#P610"),
+                            example.name() + " should display one highest-point citation for " + country);
+                }
+                assertTrue(links.contains(wikidata + example.id()));
+                assertTrue(links.contains(wikidata + example.id() + "#P31"));
+            });
         }
     }
 

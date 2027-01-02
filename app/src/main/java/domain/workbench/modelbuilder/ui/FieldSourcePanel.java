@@ -4084,6 +4084,8 @@ public class FieldSourcePanel extends JPanel {
             case CHILD_OBJECTS -> "<html><b>Related objects</b> — full "
                     + "<b>sub-objects</b> with their own fields, fetched as a "
                     + "separate per-parent query (<b>needs depth ≥ 1</b>).<br>"
+                    + "A single outgoing property without a configured ranking keeps a target "
+                    + "only when the best-ranked statements agree on one.<br>"
                     + "<i>Example:</i> a constellation's stars, each carrying its "
                     + "own apparent magnitude.</html>";
             case OWNED_COMPONENT -> "<html><b>Owned component</b> — create one "
@@ -4341,6 +4343,7 @@ public class FieldSourcePanel extends JPanel {
                     new objectview.viewconfig.ViewConfigEditor(
                             unionSourcesConfig(field.mapping().unionSourcePaths()), true,
                             graph.shapeSample(owner.className()));
+            picker.setPathsThroughReferences(true);
             picker.setSchemas(
                     value -> graph.fieldSchema(value.typeName(), java.util.Set.of()),
                     type -> graph.fieldSchema(type, java.util.Set.of()));

@@ -295,10 +295,14 @@ public final class Corrections {
     private static Object coerceCorrection(Correction correction, Viewable target, Object sample) {
         if (Correction.REFERENCE_COLLECTION.equals(correction.valueKind())) {
             var pool = REFERENCE_POOL.get();
-            var schema = pool.schemas().apply(target.typeName());
-            var field = schema == null ? null : schema.field(correction.field());
-            var foreign = field == null ? null : DomainReference.of(field.targetType()).orElse(null);
-            return resolveReferenceCollection(correction, pool.index(), foreign);
+            return resolveReferenceCollection(correction, pool.index(), foreignTarget(pool, target, correction));
+        }
+        if (Correction.REFERENCE.equals(correction.valueKind())) {
+            var pool = REFERENCE_POOL.get();
+            var foreign = foreignTarget(pool, target, correction);
+            String id = correction.referenceIdentifier();
+            String label = correction.value() instanceof Map<?, ?> identity ? referenceLabel(identity) : "";
+            return resolveReference(pool.index(), foreign, correction.referenceType(), id, label);
         }
         if (Correction.DATE.equals(correction.valueKind()) && correction.value() instanceof String date) {
             return aux.FlexibleDate.parse(date);
@@ -312,9 +316,6 @@ public final class Corrections {
             return urls.stream().map(String.class::cast)
                     .map(url -> new objectview.media.MediaValueData(mediaLabel(url), url, isSvg(url)))
                     .toList();
-        }
-        if (correction.value() instanceof String qid && Correction.REFERENCE.equals(correction.valueKind())) {
-            return referent(correction.referenceType(), qid);
         }
         if (correction.value() instanceof String url
                 && (Correction.MEDIA.equals(correction.valueKind())
@@ -333,10 +334,16 @@ public final class Corrections {
         return coerce(correction.value(), sample);
     }
 
+    private static DomainReference foreignTarget(ReferencePool pool, Viewable target, Correction correction) {
+        var schema = pool.schemas().apply(target.typeName());
+        var field = schema == null ? null : schema.field(correction.field());
+        return field == null ? null : DomainReference.of(field.targetType()).orElse(null);
+    }
+
     private static List<Viewable> resolveReferenceCollection(Correction correction, TypedInstanceIndex<Viewable> index,
                                                               DomainReference foreign) {
         if (correction.value() instanceof String id) {
-            var value = collectionReferent(index, foreign, correction.referenceType(), id, "");
+            var value = resolveReference(index, foreign, correction.referenceType(), id, "");
             return value == null ? List.of() : List.of(value);
         }
         List<Viewable> values = new ArrayList<>();
@@ -345,8 +352,7 @@ public final class Corrections {
                 if (ref instanceof Map<?, ?> identity
                         && identity.get("type") instanceof String type
                         && identity.get("id") instanceof String id) {
-                    String label = identity.get("label") instanceof String text ? text : "";
-                    var value = collectionReferent(index, foreign, type, id, label);
+                    var value = resolveReference(index, foreign, type, id, referenceLabel(identity));
                     if (value != null) values.add(value);
                 }
             }
@@ -354,24 +360,19 @@ public final class Corrections {
         return values;
     }
 
-    private static Viewable collectionReferent(TypedInstanceIndex<Viewable> index,
+    private static String referenceLabel(Map<?, ?> identity) {
+        return identity.get("label") instanceof String text ? text : "";
+    }
+
+    private static Viewable resolveReference(TypedInstanceIndex<Viewable> index,
             DomainReference foreign, String type, String id, String label) {
+        if (id.isBlank()) return null;
         var existing = index.get(type, id);
         // An external correction adds an address of the declared type, never a member to this pool.
         if (existing != null || foreign == null || !foreign.qualifiedName().equals(type)) return existing;
         var link = WikidataDynamicObject.domainReference(id, label, foreign);
         index.add(link);
         return link;
-    }
-
-    /**
-     * The pooled instance of exactly {@code type} and {@code qid}, or null when that
-     * instance is not loaded. It never attaches an incompatible same-identifier object
-     * and never invents a member.
-     */
-    private static Viewable referent(String type, String qid) {
-        ReferencePool pool = REFERENCE_POOL.get();
-        return pool == null ? null : pool.index().get(type, qid);
     }
 
     private record ReferencePool(TypedInstanceIndex<Viewable> index, Function<String, FieldSchema> schemas) { }

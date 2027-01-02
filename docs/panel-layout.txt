@@ -91,7 +91,7 @@
   box: Admit only
     list
     label: Add:
-    combo: 9 item(s)
+    combo: 11 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -99,7 +99,7 @@
   box: Additional population sources
     list
     label: Add:
-    combo: 9 item(s)
+    combo: 11 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -939,6 +939,43 @@ subjects from Person
   button: Cancel  (disabled)
   button: Query logs
 
+== Discovery - Find gaps ==
+  button: Select instances
+  label: 0 selected cards
+  label: Evidence
+  combo: 2 item(s)
+  button: Find gaps  (disabled)
+  button: Cancel  (disabled)
+  button: Query logs
+
+== Discovery - Find gaps from Wikidata statements ==
+  button: Select instances
+  label: 0 selected cards
+  label: Evidence
+  combo: 2 item(s)
+  button: Find gaps  (disabled)
+  button: Cancel  (disabled)
+  button: Query logs
+  label: Wikidata property
+  text: []
+  button: Find property…  (disabled)
+  label: Target class
+  combo: 0 item(s)
+  label: Field to compare
+  combo: 1 item(s)  (disabled)
+
+== Discovery - Web page sources ==
+  label: Saved sources
+  list
+  button: Add source…  (disabled)
+  button: Edit source…  (disabled)
+  button: Remove source…  (disabled)
+  textarea
+  button: Preview source  (disabled)
+  button: Cancel  (disabled)
+  button: Query logs
+  textarea
+
 == Discovery - Map page links ==
   label: Matching links
   combo: 0 item(s)  (disabled)
@@ -1256,6 +1293,10 @@ subjects from Person
     button: Wikidata.quantityWithUnit(Item item, Property property)
     label: static
     button: Wikidata.dateWithFallback(Item item, Property property, Property fallbackProperty)
+    label: static
+    button: Wikidata.statementMembership(Property property, …)
+    label: static
+    button: Wikidata.currentReferenceMembers(Text ownerClass, Text field)
 
 == Datasources - Wikidata.propertyValue declaration ==
   button: ⇱ To window
@@ -1317,7 +1358,7 @@ subjects from Person
   box: Admit only
     list
     label: Add:
-    combo: 9 item(s)
+    combo: 11 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -1325,11 +1366,16 @@ subjects from Person
   box: Additional population sources
     list
     label: Add:
-    combo: 9 item(s)
+    combo: 11 item(s)
     button: Add  (disabled)
-    button: Remove  (disabled)
+    button: Remove
     button: Up  (disabled)
     button: Down  (disabled)
+  label: Starting class *:
+  text: [MountainRange]
+  label: Reference field *:
+  text: [highestPeak]
+  label: Starting class: A local class acquired before this population. Reference field: A related-objects field on the starting class whose target is this class.
   label: Current source: Load Natural Earth peak population
 
 == Wikipedia method - River.headwaterLocation ==
@@ -1903,7 +1949,7 @@ subjects from Person
   box: Admit only
     list
     label: Add:
-    combo: 9 item(s)
+    combo: 11 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -1911,7 +1957,7 @@ subjects from Person
   box: Additional population sources
     list
     label: Add:
-    combo: 9 item(s)
+    combo: 11 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -2384,7 +2430,7 @@ subjects from Person
   box: Admit only
     list
     label: Add:
-    combo: 9 item(s)
+    combo: 11 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -2392,7 +2438,7 @@ subjects from Person
   box: Additional population sources
     list
     label: Add:
-    combo: 9 item(s)
+    combo: 11 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -2937,7 +2983,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   box: Admit only
     list
     label: Add:
-    combo: 9 item(s)
+    combo: 11 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -2945,7 +2991,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   box: Additional population sources
     list
     label: Add:
-    combo: 9 item(s)
+    combo: 11 item(s)
     button: Add  (disabled)
     button: Remove
     button: Up  (disabled)

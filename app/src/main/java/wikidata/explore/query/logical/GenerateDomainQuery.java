@@ -1,5 +1,7 @@
 package wikidata.explore.query.logical;
 
+import domain.curation.ReviewedAdmission;
+import domain.datasource.wikidata.CurrentReferencePopulation;
 import wikidata.WikidataIds;
 
 import objectview.Viewable;
@@ -181,11 +183,21 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                     if (!explicitPopulation()) materializedInputs.refreshRunSelections(project);
                     var catalogueRecords = new ArrayList<WikidataDynamicObject>();
                     var reviewedAdmissions = compiledRun.request().capturedReviewedAdmissions();
-                    for (GeneratedClassModel cls : project.classes()) {
+                    var localReviews = explicitPopulation() || reviewedAdmissions.isPresent()
+                            ? List.<ReviewedAdmission>of()
+                            : PopulationSourceExecution.reviewedAdmissions(project, domainStorage);
+                    var classes = explicitPopulation() ? project.classes()
+                            : CurrentReferencePopulation.productionOrder(project, project.classes());
+                    var currentMembers = new CurrentReferencePopulation.Input(
+                            project, shared.values());
+                    for (GeneratedClassModel cls : classes) {
                         List<String> supplemental = compiledRun.request()
                                 .supplementalPopulation(cls.className());
                         if (explicitPopulation() && supplemental.isEmpty()) continue;
                         var reviewed = reviewedAdmissions.map(inputs -> inputs.getOrDefault(cls.className(), List.of()));
+                        var localReview = cls.isImported() ? List.<ReviewedAdmission>of()
+                                : localReviews.stream().filter(input ->
+                                        input.member().declaration().equals(cls.declarationId())).toList();
                         PopulationSourceExecution.Resolution populationInput;
                         PopulationSourceExecution.Admission admission;
                         try {
@@ -208,14 +220,16 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                         if (populationInput.ranked()) {
                             var rankedMembers = Set.copyOf(populationInput.qids());
                             supplemental = supplemental.stream().filter(id -> !rankedMembers.contains(id)).toList();
-                        } else if (reviewed.isPresent() && !reviewed.get().isEmpty()) {
-                            supplemental = Stream.concat(supplemental.stream(), reviewed.get().stream())
+                        } else {
+                            var ids = reviewed.orElseGet(() -> localReview.stream().map(input -> input.member().id()).toList());
+                            supplemental = Stream.concat(supplemental.stream(), ids.stream())
                                     .distinct().toList();
                         }
                         var additional = explicitPopulation() ? PopulationSourceExecution.AdditionalPopulation.empty()
                                 : PopulationSourceExecution.additionalPopulation(
                                         cls, sourcePlan, () -> pipeline.plan(project.copyWithRoot(cls)),
-                                        context, genLog);
+                                        context.with(CurrentReferencePopulation.Input.class,
+                                                currentMembers), genLog);
                         var additionalPlans = additional.plans();
                         if (!populationInput.available() && supplemental.isEmpty()
                                 && additionalPlans.isEmpty() && additional.records().isEmpty()) {
@@ -297,6 +311,16 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                                 classesRun + " root class query(ies) completed");
                     }
                     PopulationSourceExecution.includeRecords(shared, catalogueRecords);
+                    if (!explicitPopulation() && reviewedAdmissions.isEmpty()) {
+                        for (var cls : classes) {
+                            var reviews = localReviews.stream().filter(input ->
+                                    input.member().declaration().equals(cls.declarationId())).toList();
+                            if (reviews.isEmpty()) continue;
+                            PopulationSourceExecution.retainSources(shared.values().stream()
+                                            .filter(member -> member.directClassNames().contains(cls.className())).toList(),
+                                    PopulationSourceExecution.reviewedSources(reviews));
+                        }
+                    }
 
                     completePhase(domain.build.GenerateDomainPipeline.DISCOVER,
                             classesRun + " root class query(ies) completed");

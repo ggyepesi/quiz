@@ -428,6 +428,8 @@ class GenerationWorkflowsTest {
             @Override public GenerationRun execute(work.QueryContext context) {
                 assertEquals(snapshot, context.require(DomainStorage.class).snapshotFile(model.name()).toPath(),
                         "Class preview reads the project it will save");
+                assertEquals(List.of("Q4"), context.require(domain.build.GenerationPipeline.SavedClassMembers.class)
+                        .instances().stream().map(WikidataDynamicObject::getIdentifier).toList());
                 return staged;
             }
             @Override public int rowCount(GenerationRun run) { return run.size(); }

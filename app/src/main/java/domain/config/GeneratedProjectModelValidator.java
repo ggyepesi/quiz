@@ -76,6 +76,8 @@ public final class GeneratedProjectModelValidator {
         validateTextSources(project, problems);
         String pageMapProblem = project.pageMapProblem();
         if (!pageMapProblem.isEmpty()) problems.add(Problem.error("Page maps", pageMapProblem));
+        String webPageSourceProblem = project.webPageSourceProblem();
+        if (!webPageSourceProblem.isEmpty()) problems.add(Problem.error("Web page sources", webPageSourceProblem));
         validateGroupTemplates(project, problems);
         validateGroupedMaps(project, problems);
         validateTransformations(project, problems);
@@ -313,6 +315,9 @@ public final class GeneratedProjectModelValidator {
             var operation = ModelSourceExecutionPlan.resolve(project, binding, Datasources.standard());
             if (!ClassPopulationOperation.suppliesAdditionalCandidates(operation)) {
                 throw new IllegalArgumentException("Choose a datasource that supplies additional candidate identities.");
+            }
+            if (operation instanceof domain.datasource.wikidata.CurrentReferencePopulation) {
+                domain.datasource.wikidata.CurrentReferencePopulation.productionOrder(project, List.of(clazz));
             }
             if (operation instanceof AcquiringClassPopulationOperation acquiring) {
                 acquiring.acquisition(recipe);

@@ -17,6 +17,7 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.ImportedPopulationInputs;
 import domain.config.MembershipPattern;
+import domain.datasource.wikidata.CurrentReferencePopulation;
 import domain.compile.rule.RuleNode;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataObjectRegistry;
@@ -159,9 +160,7 @@ public final class PopulationSourceExecution {
                 throw new IllegalArgumentException("Project storage is required to read reviewed admissions for "
                         + clazz.className() + ".");
             }
-            var reviewed = ManualCuration.forSnapshot(storage.snapshotFile(project.name()))
-                    .reviewedAdmissions().stream()
-                    .filter(input -> input.member().declaration().equals(clazz.declarationId())).toList();
+            var reviewed = reviewedAdmissions(project, clazz, storage);
             var identities = reviewed.stream().map(input -> input.member().id()).distinct().toList();
             return acquire(context, log, identities, reviewed);
         }
@@ -176,14 +175,36 @@ public final class PopulationSourceExecution {
             }
             var population = acquirePopulation(step, context, log);
             var citations = new LinkedHashMap<>(population.sources());
-            for (var input : reviewed) {
-                if (!input.citedOutsideTheModel()) continue;
-                citations.merge(EntityRef.wikidata(input.member().id()), List.of(input.citation()), (first, second) ->
-                        java.util.stream.Stream.concat(first.stream(), second.stream()).distinct().toList());
-            }
+            reviewedSources(reviewed).forEach((member, sources) -> citations.merge(member, sources,
+                    (first, second) -> java.util.stream.Stream.concat(first.stream(), second.stream()).distinct().toList()));
             return new Resolution(Kind.LOCAL_ACQUIRED, qidsOf(population), List.of(), step, "",
                     recordsOf(population, step.target().className()), Map.copyOf(citations));
         }
+    }
+
+    public static List<ReviewedAdmission> reviewedAdmissions(GeneratedProjectModel project,
+            GeneratedClassModel clazz, DomainStorage storage) throws java.io.IOException {
+        if (clazz.isImported()) return List.of();
+        return reviewedAdmissions(project, storage).stream()
+                .filter(input -> input.member().declaration().equals(clazz.declarationId())).toList();
+    }
+
+    public static List<ReviewedAdmission> reviewedAdmissions(GeneratedProjectModel project,
+            DomainStorage storage) throws java.io.IOException {
+        if (storage == null) return List.of();
+        return ManualCuration.forSnapshot(storage.snapshotFile(project.name()))
+                .reviewedAdmissions();
+    }
+
+    public static Map<EntityRef, List<PopulationSource>> reviewedSources(List<ReviewedAdmission> admissions) {
+        var sources = new LinkedHashMap<EntityRef, List<PopulationSource>>();
+        for (var admission : admissions) {
+            if (admission.citedOutsideTheModel()) {
+                sources.computeIfAbsent(EntityRef.wikidata(admission.member().id()), unused -> new ArrayList<>())
+                        .add(admission.citation());
+            }
+        }
+        return sources;
     }
 
     private static AcquiredPopulation acquirePopulation(SourceExecutionPlan.Step step, work.QueryContext context,
@@ -338,16 +359,22 @@ public final class PopulationSourceExecution {
     public static AdditionalPopulation additionalPopulation(GeneratedClassModel clazz, SourceExecutionPlan plan,
             Supplier<RuleNode> compileRoot, work.QueryContext context, domain.runtime.GenerationLog log)
             throws Exception {
-        if (clazz.isImported() || plan == null) return AdditionalPopulation.empty();
-        var steps = plan.steps(SourceBindingTarget.additionalClassPopulation(clazz.className()));
-        if (steps.isEmpty()) return AdditionalPopulation.empty();
+        return additionalPopulation(clazz, plan, compileRoot, context, log, List.of());
+    }
+
+    static AdditionalPopulation additionalPopulation(GeneratedClassModel clazz, SourceExecutionPlan plan,
+            Supplier<RuleNode> compileRoot, work.QueryContext context, domain.runtime.GenerationLog log,
+            List<ReviewedAdmission> reviewed) throws Exception {
+        if (clazz.isImported()) return AdditionalPopulation.empty();
+        var steps = plan == null ? List.<SourceExecutionPlan.Step>of()
+                : plan.steps(SourceBindingTarget.additionalClassPopulation(clazz.className()));
         var cache = context == null ? null : context.optional(BuildCandidates.class);
         var members = new LinkedHashSet<String>();
         var records = new ArrayList<WikidataDynamicObject>();
         var sources = new LinkedHashMap<EntityRef, LinkedHashSet<PopulationSource>>();
         var mapping = clazz.instanceMapping();
         for (var step : steps) {
-            var population = cache == null
+            var population = cache == null || step.operation() instanceof CurrentReferencePopulation
                     ? acquirePopulation(step, context, log) : cache.population(step, context, log);
             records.addAll(recordsOf(population, clazz.className()));
             for (var member : population.members()) {
@@ -357,11 +384,12 @@ public final class PopulationSourceExecution {
                         .addAll(population.sources().getOrDefault(member, List.of()));
             }
         }
-        var qids = List.copyOf(members);
+        var reviewedIds = reviewed.stream().map(input -> input.member().id()).distinct().toList();
+        members.removeAll(reviewedIds);
+        reviewedSources(reviewed).forEach((member, evidence) ->
+                sources.computeIfAbsent(member, unused -> new LinkedHashSet<>()).addAll(evidence));
         var result = new ArrayList<RuleNode>();
-        final int batchSize = 250;
-        for (int first = 0; first < qids.size(); first += batchSize) {
-            var candidates = qids.subList(first, Math.min(first + batchSize, qids.size()));
+        candidateBatches(List.copyOf(members), candidates -> {
             var root = compileRoot.get();
             clearSourceRelation(root);
             root.propertyPid("");
@@ -369,10 +397,18 @@ public final class PopulationSourceExecution {
             candidates.forEach(root::addIncludedQid);
             root.limit(Integer.MAX_VALUE);
             result.add(root);
-        }
+        });
+        candidateBatches(reviewedIds, candidates -> result.add(applyExact(compileRoot.get(), candidates)));
         var citations = new LinkedHashMap<EntityRef, List<PopulationSource>>();
         sources.forEach((member, sourceRecords) -> citations.put(member, List.copyOf(sourceRecords)));
         return new AdditionalPopulation(List.copyOf(result), Map.copyOf(citations), List.copyOf(records));
+    }
+
+    private static void candidateBatches(List<String> qids, java.util.function.Consumer<List<String>> batch) {
+        final int batchSize = 250;
+        for (int first = 0; first < qids.size(); first += batchSize) {
+            batch.accept(qids.subList(first, Math.min(first + batchSize, qids.size())));
+        }
     }
 
     /** Keeps one set of additional candidates across the Generate passes of a single Build. */
@@ -499,21 +535,7 @@ public final class PopulationSourceExecution {
             if (!WikidataIds.isPid(pid)) {
                 throw new IllegalArgumentException("Invalid Wikidata population property: " + pid);
             }
-            root.propertyPid(pid);
-            root.direction(selection.fromValues()
-                    ? RuleDirection.ROOT_TO_ITEM : RuleDirection.ITEM_TO_ROOT);
-            if (!selection.values().isEmpty()) {
-                root.sourceQid(selection.values().getFirst().id());
-                selection.values().stream().skip(1)
-                        .map(domain.datasource.EntityRef::id).forEach(root::addAdditionalSourceQid);
-            }
-            root.membershipIncludesDescendants(selection.includeDescendants());
-            domain.datasource.api.acquisition.RelationCondition condition =
-                    selection.relationCondition();
-            root.membershipQualifierCondition(condition == null ? null
-                    : new wikidata.QualifierCondition(condition.relationId(),
-                            condition.values().stream()
-                                    .map(EntityRef::id).toList(), condition.absent()));
+            root.relationMembership(selection);
             // includedQids remain: with a relation they are an independent restriction
             // over the selected population, not the population recipe itself.
         } else {

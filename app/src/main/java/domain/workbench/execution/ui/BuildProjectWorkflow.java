@@ -6,6 +6,7 @@ import domain.build.BuildSources;
 import domain.build.ConfigurationPaths;
 import domain.build.GenerateDomainPipeline;
 import domain.build.ProjectBuild;
+import domain.build.RelationChoices;
 import domain.curation.ManualCuration;
 import domain.transform.GroupSource;
 import domain.membership.CorroboratedMembership.Identity;
@@ -75,6 +76,8 @@ public final class BuildProjectWorkflow {
     static final String DECISION = "Build decision";
 
     // The build report's cards show exactly these fields (#363).
+    private static final String RELATION_CHOICE = "Related object choice";
+
     static {
         var stepFields = List.of(RecordTypes.text("Done"), RecordTypes.text("State before"),
                 RecordTypes.text("Because"), RecordTypes.text("Detail"));
@@ -98,6 +101,9 @@ public final class BuildProjectWorkflow {
         objectview.field.RecordTypes.declare("Membership source",
                 objectview.field.RecordTypes.text("Members named"),
                 objectview.field.RecordTypes.value("Citations"));
+        objectview.field.RecordTypes.declare(RELATION_CHOICE,
+                objectview.field.RecordTypes.text("Decision"), objectview.field.RecordTypes.text("Question"),
+                objectview.field.RecordTypes.value("Candidates"));
         objectview.field.RecordTypes.declare("Membership assessment",
                 objectview.field.RecordTypes.text("Decision"), objectview.field.RecordTypes.text("Question"),
                 objectview.field.RecordTypes.text("Members"),
@@ -544,6 +550,37 @@ public final class BuildProjectWorkflow {
         return (declared == null ? value.type() : declared.className()) + " " + value.id();
     }
 
+    private static DynamicViewable relationChoiceCard(int index, RelationChoices.Choice choice) {
+        var card = card(choice.owner().qid() + ":" + choice.field().name() + ":" + index,
+                choice.owner().getDisplayName(), RELATION_CHOICE);
+        card.put("Decision", "Awaiting choice");
+        card.put("Question", relationQuestion(choice));
+        var parts = new ArrayList<objectview.field.LinkedTextSequence.Part>();
+        for (var candidate : choice.candidates()) {
+            if (!parts.isEmpty()) parts.add(objectview.field.LinkedTextSequence.text("\n"));
+            var statement = candidate.statement();
+            parts.add(objectview.field.LinkedTextSequence.link(candidateName(statement)
+                    + " · " + statement.rank() + " statement", statement.statementUrl()));
+            if (!candidate.choosable()) {
+                parts.add(objectview.field.LinkedTextSequence.text(" — not loaded as " + choice.targetClass()));
+            }
+        }
+        card.put("Candidates", objectview.field.LinkedTextSequence.of(
+                parts.toArray(objectview.field.LinkedTextSequence.Part[]::new)));
+        return card;
+    }
+
+    private static String relationQuestion(RelationChoices.Choice choice) {
+        return "Which " + choice.targetClass() + " is " + choice.owner().getDisplayName() + "'s "
+                + choice.field().name() + "? Its best-ranked " + choice.property() + " statements name "
+                + choice.candidates().size() + " targets, so the field is empty until one is chosen.";
+    }
+
+    private static String candidateName(domain.provenance.WikidataStatementSource statement) {
+        String label = statement.objectLabel();
+        return label == null || label.isBlank() ? statement.object() : label + " (" + statement.object() + ")";
+    }
+
     private static DynamicViewable card(String id, String title, String type) {
         var card = new DynamicViewable(id, title);
         card.type(type);
@@ -701,18 +738,21 @@ public final class BuildProjectWorkflow {
 
     private static JComponent membershipView(GeneratedProjectModel model, DomainStorage storage,
             ProjectSaveGuard guard, Runnable curationWritten, SavedFieldView savedFieldView) {
-        var panel = new MembershipReview(model, storage, guard, curationWritten, savedFieldView, () -> true);
+        var panel = new MembershipReview(model, storage, guard, curationWritten, correction -> { },
+                savedFieldView, () -> true);
         panel.refresh();
         return panel;
     }
 
     /** Browse retained membership while keeping the project's other views available. */
     public static JDialog showMembershipReview(Component owner, GeneratedProjectModel model, DomainStorage storage,
-            ProjectSaveGuard guard, Runnable curationWritten, SavedFieldView savedFieldView,
-            BooleanSupplier canDecide) {
+            ProjectSaveGuard guard, Runnable curationWritten,
+            java.util.function.Consumer<domain.curation.Correction> correctionSaved,
+            SavedFieldView savedFieldView, BooleanSupplier canDecide) {
         var dialog = Dialogs.workbenchToolWindow(SwingUtilities.getWindowAncestor(owner),
                 "Membership review — " + model.name());
-        var panel = new MembershipReview(model, storage, guard, curationWritten, savedFieldView, canDecide);
+        var panel = new MembershipReview(model, storage, guard, curationWritten, correctionSaved,
+                savedFieldView, canDecide);
         dialog.setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         dialog.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosed(java.awt.event.WindowEvent event) { panel.clearReview(); }
@@ -730,18 +770,21 @@ public final class BuildProjectWorkflow {
         private final DomainStorage storage;
         private final ProjectSaveGuard guard;
         private final Runnable curationWritten;
+        private final java.util.function.Consumer<domain.curation.Correction> correctionSaved;
         private final SavedFieldView savedFieldView;
         private final BooleanSupplier canDecide;
         private SearchableView view;
         private SwingWorker<ProjectBuild.MembershipReview, Void> inspection;
 
         private MembershipReview(GeneratedProjectModel model, DomainStorage storage, ProjectSaveGuard guard,
-                Runnable curationWritten, SavedFieldView savedFieldView, BooleanSupplier canDecide) {
+                Runnable curationWritten, java.util.function.Consumer<domain.curation.Correction> correctionSaved,
+                SavedFieldView savedFieldView, BooleanSupplier canDecide) {
             super(new BorderLayout());
             this.model = model;
             this.storage = storage;
             this.guard = guard;
             this.curationWritten = curationWritten;
+            this.correctionSaved = correctionSaved;
             this.savedFieldView = savedFieldView;
             this.canDecide = canDecide;
         }
@@ -818,6 +861,13 @@ public final class BuildProjectWorkflow {
                                 }
                             }
                         }
+                        var relations = new java.util.IdentityHashMap<Viewable, RelationChoices.Choice>();
+                        for (var choice : review.relationChoices()) {
+                            waiting++;
+                            var entry = relationChoiceCard(cards.size(), choice);
+                            cards.add(entry);
+                            relations.put(entry, choice);
+                        }
                         add(new JLabel(waiting + (waiting == 1 ? " entry waiting for review" : " entries waiting for review")),
                                 BorderLayout.NORTH);
                         if (cards.isEmpty()) {
@@ -828,6 +878,9 @@ public final class BuildProjectWorkflow {
                             var save = new JButton("Save membership decision…");
                             var accept = new JButton("Choose members…");
                             var reject = new JButton("Reject entry");
+                            var chooseTarget = new JButton("Choose target…");
+                            chooseTarget.setEnabled(false);
+                            var selectedRelation = new AtomicReference<RelationChoices.Choice>();
                             reject.setToolTipText("Keep any members saved by the previous Build.");
                             save.setEnabled(false);
                             accept.setEnabled(false);
@@ -842,6 +895,8 @@ public final class BuildProjectWorkflow {
                                         selectedList.set(list);
                                         accept.setEnabled(list != null && list.row().canChooseFrom(list.members().keySet()));
                                         reject.setEnabled(list != null);
+                                        selectedRelation.set(relations.get(value));
+                                        chooseTarget.setEnabled(relations.containsKey(value));
                                     }).build();
                             add(view, BorderLayout.CENTER);
                             var actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.TRAILING));
@@ -850,6 +905,8 @@ public final class BuildProjectWorkflow {
                                 actions.add(accept);
                                 actions.add(reject);
                             }
+                            if (!relations.isEmpty()) actions.add(chooseTarget);
+                            chooseTarget.addActionListener(event -> chooseRelationTarget(curation, selectedRelation.get()));
                             add(actions, BorderLayout.SOUTH);
                             accept.addActionListener(event -> decideList(curation, selectedList.get(), true));
                             reject.addActionListener(event -> decideList(curation, selectedList.get(), false));
@@ -884,6 +941,39 @@ public final class BuildProjectWorkflow {
         }
         private record ListReview(String templateId, ReviewEntry row, Map<Identity, Viewable> members,
                                   ReviewChoice savedChoice) { }
+
+        /** Save the reviewer's target, or none, and hold it in the open project. */
+        private void chooseRelationTarget(ManualCuration curation, RelationChoices.Choice choice) {
+            if (choice == null || !allowDecision()) return;
+            var choosable = choice.candidates().stream().filter(RelationChoices.Candidate::choosable).toList();
+            var options = new ArrayList<String>();
+            choosable.forEach(candidate -> options.add(candidate.loaded().getDisplayName()
+                    + " (" + candidate.loaded().qid() + ")"));
+            options.add("None of these");
+            options.add("Cancel");
+            var message = new StringBuilder(relationQuestion(choice));
+            var waiting = choice.candidates().stream().filter(candidate -> !candidate.choosable()).toList();
+            if (!waiting.isEmpty()) {
+                message.append("\n\nNot loaded as ").append(choice.targetClass()).append(", so not offered: ")
+                        .append(waiting.stream().map(candidate -> candidateName(candidate.statement()))
+                                .collect(java.util.stream.Collectors.joining(", "))).append('.');
+            }
+            message.append("\n\nThe choice is saved in ").append(curation.file().getName())
+                    .append(" and keeps ").append(choice.ownerClass()).append('.').append(choice.field().name())
+                    .append(" as chosen in later Builds.");
+            int index = Dialogs.choose(this, "Choose " + choice.ownerClass() + "." + choice.field().name(),
+                    message.toString(), options.toArray(String[]::new), options.size() - 1);
+            if (index < 0 || index == options.size() - 1 || !allowDecision()) return;
+            try {
+                var saved = RelationChoices.choose(curation, choice,
+                        index < choosable.size() ? choosable.get(index) : null);
+                curationWritten.run();
+                correctionSaved.accept(saved);
+                refresh();
+            } catch (Exception failure) {
+                Dialogs.showMessage(this, failure.getMessage(), "Could not save the choice", JOptionPane.ERROR_MESSAGE);
+            }
+        }
 
         private boolean allowDecision() {
             if (canDecide.getAsBoolean()) return true;

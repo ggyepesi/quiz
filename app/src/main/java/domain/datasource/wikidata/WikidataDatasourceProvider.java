@@ -14,6 +14,8 @@ import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.PreparedSourceOperation;
 import domain.datasource.api.acquisition.ClassPopulationOperation;
+import domain.datasource.api.acquisition.AcquiringClassPopulationOperation;
+import domain.datasource.api.acquisition.PopulationAcquisition;
 import domain.datasource.api.acquisition.PopulationRequest;
 import domain.datasource.EntityRef;
 import wikidata.WikidataIds;
@@ -102,7 +104,8 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                     var entries = new ArrayList<domain.provenance.Source>();
                     entries.add(identity);
                     o.populationSources().stream()
-                            .filter(record -> CATALOGUE_SOURCE.equals(record.provenance())
+                            .filter(record -> ID.equals(record.provenance())
+                                    || CATALOGUE_SOURCE.equals(record.provenance())
                                     || CollectionHoldingsPopulation.ID.equals(record.provenance())
                                     || record.citedPassage() != null)
                             .map(domain.provenance.InstanceSources::population).forEach(entries::add);
@@ -192,6 +195,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
      * catalogue describe the editor's vocabulary instead of the source's.
      */
     public static final String STATEMENT_MEMBERSHIP = "statement-membership";
+    public static final String MEMBERSHIP_TYPES = "types";
 
     /** Membership by an explicit list of ids, for a population no statement selects. */
     public static final String SEED_LIST = "seed-list";
@@ -212,6 +216,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
     private final List<DatasourceOperation> operations = List.of(
             new CollectionHoldingsPopulation(),
             new RankedCollectionPopulation(),
+            new CurrentReferencePopulation(),
             offering(IDENTIFIER, "Wikidata id (QID)", BindingScope.CLASS_IDENTITY,
                     new SourceValueSchema(SourceValueKind.ENTITY_REFERENCE, false, ID),
                     List.of()),
@@ -330,6 +335,9 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                             new ParameterDescriptor("fromValues", "Follow property from selected subjects",
                                     ParameterDescriptor.Kind.BOOLEAN, false, "false", List.of(),
                                     "Use the entered entities as subjects and find the objects of their statements."),
+                            ParameterDescriptor.reference(MEMBERSHIP_TYPES, "Types to keep", false, "",
+                                    "Keep only direct instances of these types. Leave empty to accept any type.",
+                                    new SourceReferenceSchema(ID, SourceReferenceSchema.Kind.ENTITY, true)),
                             ParameterDescriptor.reference("conditionProperty",
                                     "Qualifier property", false, "",
                                     "Restrict the statements using this qualifier.",
@@ -738,7 +746,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
     private record StatementMembershipOffering(
             BindingScope scope, SourceValueSchema outputSchema,
             List<ParameterDescriptor> parameters)
-            implements ClassPopulationOperation {
+            implements ClassPopulationOperation, AcquiringClassPopulationOperation {
 
         StatementMembershipOffering {
             parameters = List.copyOf(parameters);
@@ -746,6 +754,27 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
 
         @Override public String id() { return STATEMENT_MEMBERSHIP; }
         @Override public String displayName() { return "Find instances by statement"; }
+        @Override public Optional<MethodDeclaration> methodDeclaration() {
+            return Optional.of(new MethodDeclaration("statementMembership", SourceBindingSlot.CLASS_POPULATION,
+                    parameters.stream().map(parameter -> MethodArgument.parameter(switch (parameter.key()) {
+                        case "property", "conditionProperty" -> "Property";
+                        case "values", "conditionValues", MEMBERSHIP_TYPES -> "List<Item>";
+                        default -> "Boolean";
+                    }, parameter.key(), parameter)).toList()));
+        }
+
+        @Override public PreparedSourceOperation prepare(SourceBinding binding) {
+            if (binding.target().slot() == SourceBindingSlot.CLASS_POPULATION
+                    && binding.recipe().parameter(MEMBERSHIP_TYPES).isBlank()) {
+                return ClassPopulationOperation.super.prepare(binding);
+            }
+            return AcquiringClassPopulationOperation.super.prepare(binding);
+        }
+
+        @Override public PopulationAcquisition acquisition(SourceRecipe recipe) {
+            return StatementMembershipAcquisition.prepare(displayName(), recipe, selection(recipe),
+                    qids(recipe.parameter(MEMBERSHIP_TYPES)));
+        }
         @Override public ContributionMethod contributionMethod() {
             return new ContributionMethod("Statement rule", "Selects Wikidata items that match the configured statement.");
         }

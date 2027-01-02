@@ -26,7 +26,7 @@ public enum ScopeFilter {
      * because nobody has looked. Not a gap: no fetch will ever fill it, so it is kept
      * out of MISSING and listed on its own instead of sitting in the worklist forever.
      */
-    ASSERTED_EMPTY("Empty — the source says unknown / none"),
+    ASSERTED_EMPTY("Empty — the source says unknown / none, or names several targets"),
 
     /**
      * The model declares one value, the instance holds several.

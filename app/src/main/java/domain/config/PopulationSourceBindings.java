@@ -232,6 +232,8 @@ final class PopulationSourceBindings {
     static boolean ownsPopulation(SourceRecipe recipe) {
         return recipe != null && (!WikidataDatasourceProvider.ID.equals(recipe.providerId())
                 || ConfiguredLookup.namesLookup(recipe)
+                || WikidataDatasourceProvider.STATEMENT_MEMBERSHIP.equals(recipe.operationId())
+                        && !recipe.parameter(WikidataDatasourceProvider.MEMBERSHIP_TYPES).isBlank()
                 || domain.datasource.wikidata.RankedCollectionPopulation.ID.equals(recipe.operationId()));
     }
 

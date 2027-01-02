@@ -92,6 +92,18 @@ class SubclassMembershipEdgeQueryTest {
         assertFalse(sparql.contains("hint:Query") || sparql.contains("IN (wd:Q523"), sparql);
     }
 
+    @Test void candidatesFromManyOwnersShareOneQueryThatBindsNoOwner() {
+        var types = List.of("Q523", "Q5871");
+        String single = RuleNodeQueryBuilder.childQueryForParent(stars(false), "Q10416", 0, types, List.of(),
+                RuleNodeQueryBuilder.RankedRead.UNRANKED, List.of("Q111"), List.of(), false);
+        assertEquals(single, RuleNodeQueryBuilder.childQueryForCandidates(stars(false), List.of("Q111"), types,
+                List.of()), "a batch of one is today's single-owner candidate query");
+        String batch = RuleNodeQueryBuilder.childQueryForCandidates(stars(false), List.of("Q111", "Q222"),
+                types, List.of());
+        assertTrue(batch.contains("wd:Q111") && batch.contains("wd:Q222"), batch);
+        assertFalse(batch.contains("wd:Q10416") || batch.contains("LIMIT"), batch);
+    }
+
     @Test void theSubclassListIsOneWalkDownTheHierarchy() {
         assertEquals("SELECT DISTINCT ?t WHERE { ?t wdt:P279* wd:Q523 . }",
                 RuleNodeQueryBuilder.descendantTypesQuery("Q523"));

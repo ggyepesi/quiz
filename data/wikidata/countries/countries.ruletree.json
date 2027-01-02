@@ -105,6 +105,19 @@
       "membershipQid" : "",
       "membershipQualifierCondition" : null,
       "qualifierCondition" : null
+    }, {
+      "@class" : "domain.compile.rule.RuleIncludedField",
+      "fieldName" : "highestPeak",
+      "propertyPid" : "P610",
+      "propertyLabel" : "highest point",
+      "kind" : "ENTITY",
+      "optional" : true,
+      "collection" : false,
+      "direction" : "ROOT_TO_ITEM",
+      "membershipPid" : "",
+      "membershipQid" : "",
+      "membershipQualifierCondition" : null,
+      "qualifierCondition" : null
     } ] ],
     "limit" : 200,
     "includedQids" : [ "java.util.LinkedHashSet", [ ] ],

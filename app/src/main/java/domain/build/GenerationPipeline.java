@@ -1,5 +1,7 @@
 package domain.build;
 
+import domain.curation.ReviewedAdmission;
+import domain.datasource.wikidata.CurrentReferencePopulation;
 import dataset.DomainStorage;
 import domain.datasource.api.SourceExecutionPlan.Field;
 import domain.datasource.api.acquisition.PopulationAcquisition;
@@ -35,6 +37,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import wikidata.api.FactDemand;
@@ -101,12 +104,21 @@ public class GenerationPipeline {
             work.CancellationToken cancellation,
             wikidata.api.WikidataApiClient entityApi,
             List<FactDemand> factDemands, RankedLookupRecovery.Step recovery) throws Exception {
+        return extractResult(client, plan, depth, log, registry, cancellation, entityApi,
+                factDemands, recovery, true);
+    }
+
+    private ExtractionResult extractResult(
+            WikidataSparqlClient client, RuleNode plan, int depth, GenerationLog log,
+            domain.runtime.WikidataObjectRegistry registry, work.CancellationToken cancellation,
+            wikidata.api.WikidataApiClient entityApi, List<FactDemand> factDemands,
+            RankedLookupRecovery.Step recovery, boolean deferLabels) throws Exception {
         RuleTreeExtractor extractor = new RuleTreeExtractor(client, registry)
                 .cancellation(cancellation)
                 .api(entityApi)
                 .factDemands(factDemands)
                 .lookupRecovery(recovery)
-                .deferLabels(true);
+                .deferLabels(deferLabels);
         extractor.log(log);
         List<WikidataDynamicObject> objects = extractor.load(plan, depth, log);
         return new ExtractionResult(objects, extractor.childQueryFailures());
@@ -425,7 +437,37 @@ public class GenerationPipeline {
                 ? WikidataAccess.of(client, entityApi).bind().withCancellation(cancellation) : sourceContext;
         PopulationSourceExecution.Resolution populationInput;
         PopulationSourceExecution.Admission admission;
+        var target = snapshot.rootClass();
+        var current = acquisitionContext.optional(CurrentReferencePopulation.Input.class);
         try {
+            if (current == null) {
+                var required = CurrentReferencePopulation.productionOrder(snapshot, List.of(target));
+                if (required.size() > 1) {
+                    var members = new ArrayList<WikidataDynamicObject>();
+                    current = new CurrentReferencePopulation.Input(snapshot, members);
+                    for (var owner : required.subList(0, required.size() - 1)) {
+                        if (log != null) log.message("Acquire " + owner.className() + " for "
+                                + target.className() + " from this run.\n");
+                        int ownerDepth = owner.generationDepth();
+                        var ownerRun = CompiledPipelineRun.compile(PipelineRequest.generateClassPreview(
+                                snapshot.copyWithRoot(owner), owner.className(), ownerDepth));
+                        var discovered = fullRun(ownerRun, ownerDepth, client, log, entityApi, cancellation,
+                                sourcePlan, dbpedia, storage, acquisitionContext.with(
+                                        CurrentReferencePopulation.Input.class, current));
+                        try {
+                            if (!discovered.quality().complete()) {
+                                throw new PopulationAcquisition.Incomplete(
+                                        "Could not finish acquiring " + owner.className() + " for " + target.className() + ".");
+                            }
+                            discovered.dynamicObjects().stream().filter(member -> member.directClassNames().stream()
+                                    .anyMatch(type -> snapshot.isSameOrSubclass(type, owner.className())))
+                                    .forEach(members::add);
+                        } finally {
+                            GenerationRuns.handOver(discovered, null);
+                        }
+                    }
+                }
+            }
             populationInput = PopulationSourceExecution.resolve(
                     snapshot, snapshot.rootClass(), sourcePlan, materializedInputs)
                     .acquire(acquisitionContext, log, snapshot, snapshot.rootClass(), storage)
@@ -434,8 +476,18 @@ public class GenerationPipeline {
         } catch (PopulationAcquisition.Incomplete incomplete) {
             return partialPopulationPreview(snapshot, depth, plan, log, incomplete);
         }
-        var additional = PopulationSourceExecution.additionalPopulation(snapshot.rootClass(),
-                sourcePlan, () -> plan(snapshot), acquisitionContext, log);
+        PopulationSourceExecution.AdditionalPopulation additional;
+        List<ReviewedAdmission> reviewed;
+        try {
+            var currentContext = current == null ? acquisitionContext : acquisitionContext.with(
+                    CurrentReferencePopulation.Input.class, current);
+            reviewed = populationInput.ranked() ? List.of()
+                    : PopulationSourceExecution.reviewedAdmissions(snapshot, target, storage);
+            additional = PopulationSourceExecution.additionalPopulation(snapshot.rootClass(),
+                    sourcePlan, () -> plan(snapshot), currentContext, log, reviewed);
+        } catch (PopulationAcquisition.Incomplete incomplete) {
+            return partialPopulationPreview(snapshot, depth, plan, log, incomplete);
+        }
         var additionalPlans = additional.plans();
         if (!populationInput.available() && additionalPlans.isEmpty() && additional.records().isEmpty()) {
             if (log != null) log.message("Preview skipped: "
@@ -462,23 +514,24 @@ public class GenerationPipeline {
         if (populationInput.importedMaterialized()) {
             dynamicObjects.addAll(domain.compile.transform.PoolCopy.deepCopy(populationInput.materializedObjects()));
         }
+        GenerationQualityTracker previewTracker = new GenerationQualityTracker();
         try {
-            if (additionalPlans.isEmpty() || populationInput.importedMaterialized()) {
-                if (queryPrimary) dynamicObjects.addAll(extract(client, plan, depth, log));
-                PopulationSourceExecution.retainSources(dynamicObjects, admission.sources());
-            } else {
-                var shared = new domain.runtime.WikidataObjectRegistry();
-                var members = new LinkedHashSet<WikidataDynamicObject>();
-                if (queryPrimary) {
-                    var primary = extract(client, plan, depth, log, shared, cancellation, entityApi);
-                    PopulationSourceExecution.retainSources(primary, admission.sources());
-                    members.addAll(primary);
-                }
-                for (RuleNode candidatePlan : additionalPlans) {
-                    members.addAll(extract(client, candidatePlan, depth, log, shared, cancellation, entityApi));
-                }
-                dynamicObjects.addAll(members);
+            var shared = new domain.runtime.WikidataObjectRegistry();
+            var members = new LinkedHashSet<WikidataDynamicObject>();
+            var plans = new ArrayList<RuleNode>();
+            if (queryPrimary) plans.add(plan);
+            if (!populationInput.importedMaterialized()) plans.addAll(additionalPlans);
+            int failed = 0;
+            var demands = GenerationFactDemandPlan.compile(snapshot, compiled, sourcePlan).forClass(target.className());
+            for (RuleNode candidate : plans) {
+                var extracted = extractResult(client, candidate, depth, log, shared, cancellation,
+                        entityApi, demands, acquisitionContext.optional(RankedLookupRecovery.Step.class), false);
+                failed += extracted.childQueryFailures();
+                if (candidate == plan) PopulationSourceExecution.retainSources(extracted.objects(), admission.sources());
+                members.addAll(extracted.objects());
             }
+            if (failed > 0) previewTracker.failed("child extraction", failed + " child extraction query(ies) did not complete");
+            dynamicObjects.addAll(members);
         } catch (PopulationAcquisition.Incomplete incomplete) {
             return partialPopulationPreview(snapshot, depth, plan, log, incomplete);
         }
@@ -508,7 +561,13 @@ public class GenerationPipeline {
         // Preview uses the same acquisition -> semantic-convergence staging as Generate
         // and Enrich. Its smaller root scope and request limits remain preview concerns;
         // configured source semantics do not change with the button that invoked them.
-        GenerationQualityTracker previewTracker = new GenerationQualityTracker();
+        if (!reviewed.isEmpty()) {
+            var reviewedIds = reviewed.stream().map(input -> input.member().id()).distinct().toList();
+            var missing = ProjectBuild.missingReviewedAdmissions(Map.of(target.className(), reviewedIds), dynamicObjects);
+            if (!missing.isEmpty()) {
+                previewTracker.failed("reviewed admissions", "Could not acquire " + String.join(", ", missing));
+            }
+        }
         var scope = PopulationHierarchyAcquisition.apply(snapshot, dynamicObjects,
                 acquisitionContext.optional(GraphStoreProvider.class),
                 entityApi, client, previewTracker, log, cancellation);
@@ -531,7 +590,7 @@ public class GenerationPipeline {
                         log, cancellation,
                         ExternalSourceAcquisition.FailurePolicy.CONTINUE_OPTIONAL,
                         ancestorSemantics == null ? List.of() : ancestorSemantics.completedDeclarations().values(),
-                        previewTracker,
+                        previewTracker, StandardExternalSourceFamilies.create(),
                         java.util.Set.of(
                                 domain.datasource.wikidata.WikidataDatasourceProvider
                                         .FAMILY_RELATION_ROUTE_FIELD,
@@ -545,7 +604,7 @@ public class GenerationPipeline {
                                 domain.datasource.wikipedia.WikipediaDatasourceProvider
                                         .FAMILY_ARTICLE_SECTION_FIELD,
                                 domain.datasource.pageviews.PageviewsDatasourceProvider
-                                        .FAMILY_FIELD));
+                                        .FAMILY_FIELD), null, savedClassMembers(acquisitionContext));
         ExternalSourceAcquisition.Result external = externalApplied.sources();
         SemanticConvergence.Result semantic = SemanticConvergence.combine(ancestorSemantics, externalApplied.semantic());
         scope.preserveMembership(dynamicObjects);
@@ -604,6 +663,14 @@ public class GenerationPipeline {
                         : GenerationRun.KindClassificationAudit.ran(
                                 semantic.newlyClassifiedKinds()),
                 GenerationRun.ProjectionAudit.notRun());
+    }
+
+    /** Other saved classes can resolve links during a single-class generation. */
+    public record SavedClassMembers(List<WikidataDynamicObject> instances) { }
+
+    private static List<WikidataDynamicObject> savedClassMembers(QueryContext context) {
+        var saved = context.optional(SavedClassMembers.class);
+        return saved == null ? List.of() : saved.instances();
     }
 
     static GenerationRun.Quality previewQuality(ExternalSourceAcquisition.Result external) {

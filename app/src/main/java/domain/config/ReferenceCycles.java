@@ -114,7 +114,12 @@ public final class ReferenceCycles {
     }
 
     private static boolean readsValues(GeneratedFieldModel field) {
-        return field != null && !DERIVED.contains(field.mapping().productionKind());
+        return field != null && !DERIVED.contains(field.mapping().productionKind())
+                && field.sourceBindings().stream().noneMatch(binding ->
+                        domain.datasource.wikidata.WikidataDatasourceProvider.RELATION_ROUTES.equals(
+                                binding.recipe().operationId())
+                        && Boolean.parseBoolean(binding.recipe().parameter(
+                                domain.datasource.wikidata.WikidataDatasourceProvider.EXISTING_MEMBERS_ONLY)));
     }
 
     /** The exact field a reference edge was derived from. The dependency graph stores

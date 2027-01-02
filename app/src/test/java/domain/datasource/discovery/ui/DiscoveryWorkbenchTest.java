@@ -4,6 +4,7 @@ import dataset.DomainStorage;
 import domain.DomainModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.PageMap;
+import domain.datasource.discovery.FindGaps;
 import domain.datasource.evidence.EvidenceFragment;
 import domain.datasource.evidence.SourceDocument;
 import domain.datasource.text.LinkedListGroupDiscovery;
@@ -383,6 +384,30 @@ class DiscoveryWorkbenchTest {
                 assertEquals(List.of("https://en.wikipedia.org/w/index.php?oldid=23"),
                         ((LinkedTextSequence) evidence.getFirst()).urls());
                 assertEquals(List.of("https://example.test/list"), ((LinkedTextSequence) card.get("Source list")).urls());
+            }
+        });
+    }
+
+    @Test void findGapsPublishesClickableEvidenceAndReasonsInDiscovery() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var owner = deity("Q170471", "Maat", "Maat");
+            try (var workbench = workbench(domain(owner), null)) {
+                var panel = field(workbench, "findGaps", FindGapsPanel.class);
+                var evidence = LinkedTextSequence.of(LinkedTextSequence.link("Wikidata statement",
+                        "https://www.wikidata.org/wiki/Q170471#P40"));
+                panel.show(new FindGaps.Report(1, 1, 0, List.of(new FindGaps.Gap(FindGaps.Finding.MISSING_CARD,
+                        owner, "Q1", "Target", "EgyptianDeity", "child", "", evidence,
+                        "There is no saved EgyptianDeity card for this item."))));
+
+                var tree = workbench.navigator().tree();
+                var action = child(child(root(tree), "Wikidata"), "Find gaps");
+                var findings = child(action, "(1) Findings");
+                assertSame(findings, tree.getLastSelectedPathComponent());
+                var outline = field(workbench.navigator(), "outline", GroupTreeView.class);
+                var result = (DynamicViewable) outline.selectedGroup().getMembers().iterator().next();
+                assertEquals("Missing card", result.get("Finding"));
+                assertEquals(evidence.urls(), ((LinkedTextSequence) result.get("Evidence")).urls());
+                assertEquals("There is no saved EgyptianDeity card for this item.", result.get("Reason").toString());
             }
         });
     }

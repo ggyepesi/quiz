@@ -1726,9 +1726,9 @@
             "markers" : "(L) | (L/M)",
             "otherMarkers" : "(M)",
             "ownerColumn" : "Country or territory (Territories without full sovereignty[a] in italics)",
-            "recordTables" : "[{\"article\":\"List of Canada–United States border crossings\",\"revision\":\"1392895142\",\"section\":\"Land ports of entry\",\"table\":\"\",\"firstItem\":\"Q16\",\"firstColumn\":\"Canada road/highway [community]\",\"secondItem\":\"Q30\",\"secondColumn\":\"U.S. road/highway [community]\",\"identityColumn\":\"Port of entry Code\"},{\"article\":\"List of Canada–United States border crossings\",\"revision\":\"1392895142\",\"section\":\"Unstaffed road crossings\",\"table\":\"\",\"firstItem\":\"Q16\",\"firstColumn\":\"Canada City/Town\",\"secondItem\":\"Q30\",\"secondColumn\":\"United States City/Town\",\"identityColumn\":\"\"},{\"article\":\"List of Canada–United States border crossings\",\"revision\":\"1392895142\",\"section\":\"Rail crossings\",\"table\":\"\",\"firstItem\":\"Q16\",\"firstColumn\":\"Canada Nearest Community\",\"secondItem\":\"Q30\",\"secondColumn\":\"U.S. Nearest Community\",\"identityColumn\":\"Structure or Notable Feature\"}]",
             "reciprocal" : "true",
             "recordSource" : "crossings.evidence",
+            "recordTables" : "[{\"article\":\"List of Canada–United States border crossings\",\"revision\":\"1392895142\",\"section\":\"Land ports of entry\",\"table\":\"\",\"firstItem\":\"Q16\",\"firstColumn\":\"Canada road/highway [community]\",\"secondItem\":\"Q30\",\"secondColumn\":\"U.S. road/highway [community]\",\"identityColumn\":\"Port of entry Code\"},{\"article\":\"List of Canada–United States border crossings\",\"revision\":\"1392895142\",\"section\":\"Unstaffed road crossings\",\"table\":\"\",\"firstItem\":\"Q16\",\"firstColumn\":\"Canada City/Town\",\"secondItem\":\"Q30\",\"secondColumn\":\"United States City/Town\",\"identityColumn\":\"\"},{\"article\":\"List of Canada–United States border crossings\",\"revision\":\"1392895142\",\"section\":\"Rail crossings\",\"table\":\"\",\"firstItem\":\"Q16\",\"firstColumn\":\"Canada Nearest Community\",\"secondItem\":\"Q30\",\"secondColumn\":\"U.S. Nearest Community\",\"identityColumn\":\"Structure or Notable Feature\"}]",
             "section" : "List",
             "table" : "",
             "valueColumn" : "Neighbouring countries and territories (Territories without full sovereignty[a] in italics) With (L/M) both land and maritime boundaries (L) land-only or (M) maritime-only"
@@ -1878,6 +1878,71 @@
             "@class" : "java.util.ImmutableCollections$MapN",
             "label" : "country",
             "property" : "P17",
+            "sourceType" : "SPARQL",
+            "valueLanguage" : ""
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "highestPeak",
+      "type" : "ENTITY",
+      "entityClassName" : "Geography:Peak",
+      "entityDeclarationId" : "decl:5a6a027c-88cd-3b20-b0fc-48d8e7b16ace",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "REFERENCE",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "P610",
+        "propertyLabel" : "highest point",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "Country",
+          "fieldPath" : "highestPeak",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "property-value",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "label" : "highest point",
+            "property" : "P610",
             "sourceType" : "SPARQL",
             "valueLanguage" : ""
           }
@@ -3851,9 +3916,9 @@
             "markers" : "(L) | (L/M)",
             "otherMarkers" : "(M)",
             "ownerColumn" : "Country or territory (Territories without full sovereignty[a] in italics)",
-            "recordTables" : "[{\"article\":\"List of Canada–United States border crossings\",\"revision\":\"1392895142\",\"section\":\"Land ports of entry\",\"table\":\"\",\"firstItem\":\"Q16\",\"firstColumn\":\"Canada road/highway [community]\",\"secondItem\":\"Q30\",\"secondColumn\":\"U.S. road/highway [community]\",\"identityColumn\":\"Port of entry Code\"},{\"article\":\"List of Canada–United States border crossings\",\"revision\":\"1392895142\",\"section\":\"Unstaffed road crossings\",\"table\":\"\",\"firstItem\":\"Q16\",\"firstColumn\":\"Canada City/Town\",\"secondItem\":\"Q30\",\"secondColumn\":\"United States City/Town\",\"identityColumn\":\"\"},{\"article\":\"List of Canada–United States border crossings\",\"revision\":\"1392895142\",\"section\":\"Rail crossings\",\"table\":\"\",\"firstItem\":\"Q16\",\"firstColumn\":\"Canada Nearest Community\",\"secondItem\":\"Q30\",\"secondColumn\":\"U.S. Nearest Community\",\"identityColumn\":\"Structure or Notable Feature\"}]",
             "reciprocal" : "true",
             "recordSource" : "crossings.evidence",
+            "recordTables" : "[{\"article\":\"List of Canada–United States border crossings\",\"revision\":\"1392895142\",\"section\":\"Land ports of entry\",\"table\":\"\",\"firstItem\":\"Q16\",\"firstColumn\":\"Canada road/highway [community]\",\"secondItem\":\"Q30\",\"secondColumn\":\"U.S. road/highway [community]\",\"identityColumn\":\"Port of entry Code\"},{\"article\":\"List of Canada–United States border crossings\",\"revision\":\"1392895142\",\"section\":\"Unstaffed road crossings\",\"table\":\"\",\"firstItem\":\"Q16\",\"firstColumn\":\"Canada City/Town\",\"secondItem\":\"Q30\",\"secondColumn\":\"United States City/Town\",\"identityColumn\":\"\"},{\"article\":\"List of Canada–United States border crossings\",\"revision\":\"1392895142\",\"section\":\"Rail crossings\",\"table\":\"\",\"firstItem\":\"Q16\",\"firstColumn\":\"Canada Nearest Community\",\"secondItem\":\"Q30\",\"secondColumn\":\"U.S. Nearest Community\",\"identityColumn\":\"Structure or Notable Feature\"}]",
             "section" : "List",
             "table" : "",
             "valueColumn" : "Neighbouring countries and territories (Territories without full sovereignty[a] in italics) With (L/M) both land and maritime boundaries (L) land-only or (M) maritime-only"
@@ -4003,6 +4068,71 @@
             "@class" : "java.util.ImmutableCollections$MapN",
             "label" : "country",
             "property" : "P17",
+            "sourceType" : "SPARQL",
+            "valueLanguage" : ""
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "highestPeak",
+      "type" : "ENTITY",
+      "entityClassName" : "Geography:Peak",
+      "entityDeclarationId" : "decl:5a6a027c-88cd-3b20-b0fc-48d8e7b16ace",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "REFERENCE",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "P610",
+        "propertyLabel" : "highest point",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "Country",
+          "fieldPath" : "highestPeak",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "property-value",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "label" : "highest point",
+            "property" : "P610",
             "sourceType" : "SPARQL",
             "valueLanguage" : ""
           }

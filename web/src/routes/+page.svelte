@@ -5,6 +5,7 @@
     getMap, viewableHref } from '$lib/api.js';
   import DomainClassPicker from '$lib/DomainClassPicker.svelte';
   import { preferredClass, rememberClass } from '$lib/domainClassSelection.js';
+  import SearchHighlight from '$lib/SearchHighlight.svelte';
   import ViewableCard from '$lib/ViewableCard.svelte';
   import CardMap from '$lib/maps/CardMap.svelte';
 
@@ -12,8 +13,8 @@
   let type = $state(null);
   let items = $state([]);
   let selected = $state(null);
-  let selectedId = $state(null);
   let content = $state(null);
+  let list = $state(null);
   let returnViews = $state.raw([]);
   let windowCards = $state.raw([]);
   let mapView = $state.raw(null);
@@ -29,9 +30,14 @@
   let activeGroup = $state('');
   let listRequest = 0;
 
-  const filtered = $derived(
-    items.filter((i) => i.name.toLowerCase().includes(q.toLowerCase()))
-  );
+  const searchText = $derived(q.trim());
+  const searchPattern = $derived(searchText
+    ? new RegExp(`(${searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'iu') : null);
+  const filtered = $derived(searchPattern ? items.filter(item => searchPattern.test(item.name)) : items);
+  const isSelected = (item) => selected != null && item.id === selected.id && item.type === selected.type;
+  const currentHit = $derived(searchPattern ? filtered.findIndex(isSelected) : -1);
+  const canMoveHit = $derived(!loadingList && !loadingCard && !mapView && !!searchPattern
+    && (filtered.length > 1 || filtered.length === 1 && currentHit < 0));
   const activeNode = $derived(findGroup(groups, activeGroup));
   const showingGroup = $derived(activeNode && !selected && !mapView && !loadingList && !loadingCard);
   // Keep the originating card's disclosures and tabs alive while Back can return to it.
@@ -80,7 +86,6 @@
     const request = ++listRequest;
     activeGroup = group;
     selected = null;
-    selectedId = null;
     loadingList = true;
     try {
       const [list, tree] = await Promise.all([
@@ -110,7 +115,6 @@
       if (selectClass && item.type !== type && domains.some(entry => entry.types.includes(item.type))) {
         await selectType(item.type);
       }
-      selectedId = item.id;
       selected = target;
     } finally {
       loadingCard = false;
@@ -128,11 +132,28 @@
     return open(item);
   }
 
+  async function moveHit(direction) {
+    if (!canMoveHit) return;
+    const count = filtered.length;
+    const index = currentHit < 0 ? (direction > 0 ? 0 : count - 1) : (currentHit + direction + count) % count;
+    const item = filtered[index];
+    if (showingGroup) await navigate(item, null, null);
+    else await open(item);
+    await tick();
+    content.scrollTop = 0;
+    list.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function searchKey(event) {
+    if (event.key !== 'Enter' || event.isComposing || !canMoveHit) return;
+    event.preventDefault();
+    return moveHit(event.shiftKey ? -1 : 1);
+  }
+
   function showList() {
     clearNavigation();
     if (showingGroup) return selectGroup('');
     selected = null;
-    selectedId = null;
   }
 
   function clearNavigation() {
@@ -294,7 +315,6 @@
     else if (origin.group !== activeGroup) await loadScope(origin.group);
     q = origin.query;
     selected = origin.card;
-    selectedId = origin.card?.id ?? null;
     mapView = origin.map;
     returnViews = returnViews.slice(0, -1);
     await tick();
@@ -322,8 +342,10 @@
     <p class="hint">No instances in this group.</p>
   {:else}
     {#each filtered as item}
-      <button class="row" class:active={selectedId === item.id} class:member-link={groupMembers}
-        onclick={() => selectCard(item)} title={item.name}>{item.name}</button>
+      <button class="row" class:active={isSelected(item)} class:member-link={groupMembers}
+        aria-current={isSelected(item) ? 'true' : undefined} onclick={() => selectCard(item)} title={item.name}>
+        <SearchHighlight text={item.name} pattern={searchPattern} />
+      </button>
     {/each}
   {/if}
 {/snippet}
@@ -341,17 +363,31 @@
           groupRoot={groups} group={activeGroup} onSelectGroup={selectGroup} />
       </div>
       <div class="search">
-        <input placeholder="Search…" bind:value={q} />
+        <input type="search" aria-label="Search instance names" placeholder="Search…" bind:value={q} onkeydown={searchKey} />
+        {#if searchPattern}
+          <div class="search-results">
+            <span role="status" aria-atomic="true" class="hit-count">
+              {#if loadingList}Searching…
+              {:else if currentHit >= 0}{currentHit + 1} of {filtered.length} {filtered.length === 1 ? 'hit' : 'hits'}
+              {:else if filtered.length === 1}1 hit
+              {:else}{filtered.length} hits{/if}
+            </span>
+            <button type="button" title="Previous hit (Shift+Enter)" aria-label="Previous hit"
+              disabled={!canMoveHit} onclick={() => moveHit(-1)}>↑</button>
+            <button type="button" title="Next hit (Enter)" aria-label="Next hit"
+              disabled={!canMoveHit} onclick={() => moveHit(1)}>↓</button>
+          </div>
+        {/if}
       </div>
-      <div class="list">
+      <div class="list" bind:this={list}>
         {#if loadingList}
           <p class="hint">Loading…</p>
         {:else if !showingGroup}
           {@render instanceRows(false)}
         {/if}
       </div>
-      {#if !loadingList}
-        <div class="count">{filtered.length} of {items.length}</div>
+      {#if !loadingList && !searchPattern}
+        <div class="count">{items.length} {items.length === 1 ? 'instance' : 'instances'}</div>
       {/if}
     </aside>
 
@@ -404,6 +440,7 @@
           {#if mapError}<p class="hint" role="alert">{mapError}</p>{/if}
           {#each cards as card (card)}
             <ViewableCard view={card} heading={true} dockVisible={card === selected && !mapView && !loadingCard}
+              searchPattern={card === selected && currentHit >= 0 ? searchPattern : null}
               onNavigate={(target, loaded) => navigate(target, loaded, card)}
               onShowMap={(field) => showMap(card, field)} {mapOpening}
               onWindowChange={(opened) => cardWindowChanged(card, opened)} />
@@ -450,6 +487,17 @@
     outline: none;
   }
   .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
+  .search-results { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .hit-count { flex: 1; font-size: 13px; color: var(--muted); }
+  .search-results button {
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    font-size: 17px;
+  }
+  .search-results button:hover:not(:disabled) { background: var(--accent-weak); }
+  .search-results button:disabled { opacity: 0.45; cursor: default; }
 
   .list { flex: 1; overflow-y: auto; padding: 6px; }
   .row {
@@ -503,7 +551,8 @@
     .content { display: none; }
     .content-inner { padding: 16px 14px; }
 
-    .body.show-detail .sidebar { display: none; }
+    .body.show-detail { grid-template-rows: auto minmax(0, 1fr); }
+    .body.show-detail .sidebar > :not(.search) { display: none; }
     .body.show-detail .content { display: block; }
     .back-mobile { display: inline-block; }
   }

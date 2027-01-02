@@ -7,6 +7,7 @@ import domain.build.DomainSave;
 import domain.build.FinalLabelHydration;
 import domain.build.GenerationPipeline;
 import domain.build.GenerationRun;
+import domain.build.GenerationRuns;
 import domain.build.PipelineRequest;
 import domain.build.PopulationSourceExecution;
 import domain.build.ProjectBuild;
@@ -242,9 +243,7 @@ class GeographyModelTest {
         var model = load();
         for (var entry : Map.of("Peak", "peak", "MountainRange", "mountainRange", "Desert", "desert").entrySet()) {
             var type = model.findClass(entry.getKey());
-            var naturalEarth = "MountainRange".equals(entry.getKey())
-                    ? ClassSourceBindings.additionalPopulationSources(type).getFirst()
-                    : type.populationSource();
+            var naturalEarth = type.populationSource();
             assertEquals("natural-earth", naturalEarth.providerId());
             assertEquals("landformPopulation", naturalEarth.operationId());
             assertEquals(entry.getValue(), naturalEarth.parameter("feature"));
@@ -255,26 +254,158 @@ class GeographyModelTest {
         }
     }
 
-    @Test void mountainRangeGenerationSelectsWikidataRangesAndKeepsNaturalEarthCandidates() throws Exception {
+    @Test void peakElevationUsesTheWikidataQuantityAndItsUnit() throws Exception {
+        var model = load();
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(model, domain.datasource.Datasources.standard());
+        var step = plan.fieldValues("Peak", "elevation").steps().getFirst();
+        var quantity = step.prepared().configuration(
+                domain.datasource.wikidata.WikidataDatasourceProvider.ComputedFieldSpec.class);
+        assertEquals(domain.datasource.wikidata.WikidataDatasourceProvider.ComputedFieldSpec.Kind.QUANTITY_WITH_UNIT,
+                quantity.kind());
+        assertEquals("P2044", quantity.propertyPid());
+    }
+
+    @Test void onePassAcquiresRangesFromTheSavedPeaksAndLimitsSummitsToReviewedRanges() throws Exception {
         var model = load();
         var range = model.findClass("MountainRange");
+        var rooted = model.copyWithRoot(range);
+        var singleClass = CompiledPipelineRun.compile(
+                PipelineRequest.generateClassPreview(rooted, range.className(), 1));
+        assertFalse(singleClass.blocked(), singleClass::explain);
         var compiled = CompiledPipelineRun.compile(PipelineRequest.generateDomain(model));
         assertFalse(compiled.blocked(), compiled.explain());
         var primary = PopulationSourceExecution.resolve(model, range, compiled.domainSources());
-        var rule = primary.apply(RuleTreeCompiler.compileClass(
-                compiled.model().findClass("MountainRange").orElseThrow(), compiled.model()));
-        assertEquals("P31", rule.propertyPid());
-        assertEquals(List.of("Q46831"), rule.allSourceQids());
-        assertFalse(range.membership().includeDescendants());
-        assertFalse(rule.labelConfig().requireLabel());
-        assertEquals(1_000_000, rule.limit());
-        var secondary = compiled.domainSources().steps(SourceBindingTarget.additionalClassPopulation("MountainRange"));
-        assertEquals(1, secondary.size());
-        assertEquals("natural-earth", secondary.getFirst().recipe().providerId());
-        assertEquals("mountainRange", secondary.getFirst().recipe().parameter("feature"));
+        assertEquals("natural-earth", primary.step().recipe().providerId());
+        var rule = RuleTreeCompiler.compileClass(
+                compiled.model().findClass("MountainRange").orElseThrow(), compiled.model());
+        var previewSources = ModelSourceExecutionPlan.synchronizeAndCompile(rooted, domain.datasource.Datasources.standard());
+        var secondary = previewSources.steps(SourceBindingTarget.additionalClassPopulation("MountainRange"));
+        assertEquals(2, secondary.size());
+        assertEquals("statement-membership", secondary.getFirst().recipe().operationId());
+        assertEquals(Map.of("property", "P17", "values", "Q28", "types", "Q46831"),
+                secondary.getFirst().recipe().parameters());
+        var savedPeaks = secondary.getLast().recipe();
+        assertEquals("P4552", savedPeaks.parameter("property"));
+        assertEquals("true", savedPeaks.parameter("fromValues"));
+        assertEquals(530, savedPeaks.parameter("values").split(" ").length);
+        var highest = rule.edges().stream().filter(edge -> edge.fieldName().equals("highestPeak"))
+                .findFirst().orElseThrow();
+        assertEquals("Peak", highest.childNode().name());
+        assertEquals("P610", highest.childNode().propertyPid());
+        assertTrue(highest.readsUniqueStatement());
+        assertEquals(RuleDirection.ROOT_TO_ITEM, highest.childNode().direction());
+        assertEquals("en,mul,hu", highest.childNode().labelConfig().language());
+        assertTrue(highest.readsSubject("Q756096"));
+        assertTrue(highest.readsSubject("Q953076"));
+        assertTrue(highest.readsSubject("Q4198"), "Ore Mountains are in the same reviewed pass");
+        assertFalse(highest.readsSubject("Q855526"), "Bükk's disputed highest point remains for review");
+        try (var client = new wikidata.WikidataSparqlClient("test") {
+            @Override public List<wikidata.WikidataBinding> query(String sparql) {
+                assertTrue(sparql.contains("?value wdt:P31 ?allowedType"), sparql);
+                assertTrue(sparql.contains("wd:Q46831"), sparql);
+                if (sparql.contains("?root wdt:P4552 ?value")) {
+                    return sparql.contains("wd:Q747618 ")
+                            ? List.of(new wikidata.WikidataBinding(Map.of("value", "Q1072077", "root", "Q747618")))
+                            : List.of();
+                }
+                assertTrue(sparql.contains("?value wdt:P17 ?root"), sparql);
+                assertTrue(sparql.contains("wd:Q28"), sparql);
+                return List.of("Q756096", "Q855526", "Q953076").stream()
+                        .map(qid -> new wikidata.WikidataBinding(Map.of("value", qid))).toList();
+            }
+        }) {
+            var population = PopulationSourceExecution.additionalPopulation(rooted.rootClass(), previewSources,
+                    () -> RuleTreeCompiler.compileClass(
+                            singleClass.model().findClass("MountainRange").orElseThrow(), singleClass.model()),
+                    wikidata.query.core.WikidataAccess.of(client, null).bind(), null);
+            assertEquals(1, population.plans().size());
+            assertEquals(List.of("Q756096", "Q855526", "Q953076", "Q1072077"),
+                    List.copyOf(population.plans().getFirst().includedQids()));
+            var sources = population.sources().get(domain.datasource.EntityRef.wikidata("Q855526"));
+            assertEquals(List.of("https://www.wikidata.org/wiki/Q855526#P17", "https://www.wikidata.org/wiki/Q855526#P31"),
+                    sources.stream().map(domain.datasource.api.acquisition.PopulationSource::url).toList());
+            var linkedRange = population.sources().get(domain.datasource.EntityRef.wikidata("Q1072077"));
+            assertEquals("https://www.wikidata.org/wiki/Q747618#P4552", linkedRange.getFirst().url());
+        }
         var routes = compiled.domainSources().fieldValues("Peak", "mountainRanges").steps().getFirst()
                 .prepared().configuration(WikidataRelationRouteSpec.class);
         assertTrue(routes.existingMembersOnly());
+        var peak = model.findClass("Peak");
+        var peakSources = compiled.domainSources().steps(SourceBindingTarget.additionalClassPopulation("Peak"));
+        assertEquals(List.of("current-reference-members"), peakSources.stream()
+                .map(step -> step.recipe().operationId()).toList());
+        var reviewed = PopulationSourceExecution.reviewedAdmissions(model, peak, STORAGE);
+        assertEquals(31, reviewed.stream().map(input -> input.member().id()).distinct().count());
+        assertEquals(Set.of("https://www.wikidata.org/wiki/Q221#P610", "https://www.wikidata.org/wiki/Q222#P610",
+                        "https://www.wikidata.org/wiki/Q912579#P31"), reviewed.stream()
+                .filter(input -> input.member().id().equals("Q912579")).map(input -> input.source().recordUrl())
+                .collect(Collectors.toSet()));
+    }
+
+    @Test void addingRangesLinksTheirHighestPointsInBothDirectionsAfterReopen() throws Exception {
+        var storage = DomainStorage.in(directory);
+        var model = loadWithCountries("Q28");
+        var carpathians = item("Q1288", "Carpathians", "MountainRange");
+        var kekes = item("Q747618", "Kékes", "Peak");
+        kekes.put("mountainRanges", List.of(carpathians));
+        var matra = item("Q756096", "Mátra", "MountainRange");
+        var bukk = item("Q855526", "Bükk", "MountainRange");
+        var mecsek = item("Q953076", "Mecsek", "MountainRange");
+        var zengo = item("Q189543", "Zengő", "Peak");
+        var elevation = new domain.runtime.Quantity(682, "m", "Q11573");
+        zengo.put("elevation", elevation);
+        matra.put("highestPeak", item("Q747618", "Kékes", "Peak"));
+        mecsek.put("highestPeak", zengo);
+        var loaded = new GenerationRun(model, 1, null, List.of(kekes, carpathians), null, List.of());
+        var generated = new GenerationRun(model, 1, null, List.of(matra, bukk, mecsek), null, List.of());
+
+        var combined = GenerationRuns.appendClass(model, loaded, generated);
+        try (var runtime = combined.runtime()) {
+            ProjectSave.plan(new ProjectSave.Input(model,
+                    new ProjectSave.Run(combined.dynamicObjects(), combined.loadedDeclarations(), null, model),
+                    null, List.of()), storage).write();
+        }
+        var reopened = DomainCatalog.openProject(storage.snapshotFile("Geography"), storage.modelFile("Geography"), storage);
+        var cards = reopened.instances().stream().filter(card -> List.of("Q747618", "Q756096", "Q855526", "Q953076",
+                "Q189543", "Q1288").contains(card.getIdentifier()))
+                .collect(Collectors.toMap(Viewable::getIdentifier, card -> card));
+        assertSame(cards.get("Q747618"), FieldSet.of(cards.get("Q756096")).read("highestPeak"));
+        assertEquals(List.of(cards.get("Q756096")), FieldSet.of(cards.get("Q747618")).read("highestPointOf"));
+        assertSame(cards.get("Q189543"), FieldSet.of(cards.get("Q953076")).read("highestPeak"));
+        assertEquals(List.of(cards.get("Q953076")), FieldSet.of(cards.get("Q189543")).read("highestPointOf"));
+        assertEquals(List.of(elevation), FieldSet.of(cards.get("Q953076")).read("summitElevation"));
+        var bukkElevation = FieldSet.of(cards.get("Q855526")).read("summitElevation");
+        assertTrue(bukkElevation == null || bukkElevation instanceof List<?> empty && empty.isEmpty());
+        assertEquals(List.of(cards.get("Q1288")), FieldSet.of(cards.get("Q747618")).read("mountainRanges"));
+        assertFalse(cards.containsKey("Q1298391"));
+
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(model, domain.datasource.Datasources.standard());
+        var binding = plan.steps(SourceBindingTarget.additionalClassPopulation("Peak")).getFirst();
+        var acquisition = binding.prepared().configuration(domain.datasource.api.acquisition.PopulationAcquisition.class);
+        var linked = acquisition.query().execute(new QueryContext().with(
+                domain.datasource.wikidata.CurrentReferencePopulation.Input.class,
+                new domain.datasource.wikidata.CurrentReferencePopulation.Input(model, generated.dynamicObjects())));
+        assertEquals(Set.of("Q747618", "Q189543"), linked.members().stream().map(domain.datasource.EntityRef::id)
+                .collect(Collectors.toSet()));
+
+        var loadedRanges = domain.build.ProjectLoad.load(model, storage, storage.snapshotFile("Geography"), null);
+        var resurveyed = item("Q189543", "Zengő", "Peak");
+        var newElevation = new domain.runtime.Quantity(683, "m", "Q11573");
+        resurveyed.put("elevation", newElevation);
+        var peaks = new GenerationRun(model, 1, null, List.of(kekes, resurveyed), null, List.of());
+        try (var previousRuntime = loadedRanges.run().runtime()) {
+            var updated = GenerationRuns.replaceClass(model, "Peak", loadedRanges.run(), peaks);
+            try (var runtime = updated.runtime()) {
+                ProjectSave.plan(new ProjectSave.Input(model,
+                        new ProjectSave.Run(updated.dynamicObjects(), updated.loadedDeclarations(), null, model),
+                        null, List.of()), storage).write();
+            }
+        }
+        var savedPeaks = DomainCatalog.openProject(storage.snapshotFile("Geography"), storage.modelFile("Geography"), storage);
+        var peakCards = savedPeaks.memberRoots().stream().collect(Collectors.toMap(Viewable::getIdentifier, card -> card));
+        assertSame(peakCards.get("Q189543"), FieldSet.of(peakCards.get("Q953076")).read("highestPeak"));
+        assertEquals(List.of(peakCards.get("Q953076")), FieldSet.of(peakCards.get("Q189543")).read("highestPointOf"));
+        assertEquals(List.of(newElevation), FieldSet.of(peakCards.get("Q953076")).read("summitElevation"));
     }
 
     @Test void landformsAdmittedByTheirDatasourceStayAsRootCardsWithoutIncomingLinks() throws Exception {

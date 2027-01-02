@@ -50,6 +50,18 @@ Two parts, agreed together:
 <strong>policy</strong>, which decides between those sources. Directive 9 in <code>CLAUDE.md</code> now carries the
 agreed wording quoted under <a href="#proposed-directive-change">Proposed directive change</a>.
 The plan, in context, is in <code>docs/datasource-architecture.html</code>.</p>
+<h2 id="find-gaps-in-saved-instances">Find gaps in saved instances</h2>
+<p>Open <strong>Discovery → Wikidata → Find gaps</strong> and select the cards to check. <strong>Saved relation
+routes</strong> checks the targets already found by the selected cards' recorded routes. <strong>Wikidata
+statement</strong> reads one outgoing property of the selected cards. Choose the <strong>Target class</strong>
+and the <strong>Field to compare</strong> when a suitable field exists. <strong>Find property…</strong> shows the
+properties of a selected card. The statement comparison keeps Wikidata's series ordinal
+when it is present.</p>
+<p>The <strong>Findings</strong> view shows missing cards, missing links and targets that need review.
+Each row links to the item and its evidence. The reason distinguishes an unretained route
+result, a missing field or link, and exclusions explained by the current population settings.
+If the field targets another domain, Find gaps checks that domain's saved cards. An
+unavailable linked domain is reported as needing review.</p>
 <h2 id="discovery-from-a-page">Discovery from a page</h2>
 <p>Open <strong>Discovery → Wikipedia → Discover groups from Wikipedia → From a page</strong>.
 Choose the <strong>Group template</strong>, enter a public HTTPS page under <strong>Page URL</strong>, and click <strong>Open page…</strong>.

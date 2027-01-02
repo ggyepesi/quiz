@@ -32,6 +32,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -235,7 +236,15 @@ public final class InstanceSources {
     }
 
     public static Entry population(PopulationSource source) {
-        return new Entry(source.provenance(), source.id(), label(source.label(), source.url()), null,
+        String title = source.label();
+        if (WikidataDatasourceProvider.ID.equals(source.provenance()) && wikidata.WikidataIds.isQid(source.id())) {
+            if (wikidata.WikidataIds.isPid(title)) {
+                String property = PropertyLabels.LABELS.get(title);
+                if (property != null) title = property + " (" + title + ")";
+            }
+            title = title == null || title.isBlank() ? source.id() : source.id() + " · " + title;
+        }
+        return new Entry(source.provenance(), source.id(), label(title, source.url()), null,
                 source.citedPassage(), List.of(), List.of());
     }
 
@@ -289,9 +298,17 @@ public final class InstanceSources {
         @Override public String typeName() { return TYPE; }
         @Override public String getIdentifier() { return ""; }
         @Override public String getDisplayName() { return caption.text(); }
+
+        private boolean sameOrigin(Entry other) {
+            return kind.equals(other.kind) && id.equals(other.id) && caption.parts().equals(other.caption.parts())
+                    && Objects.equals(retainedArticle, other.retainedArticle)
+                    && Objects.equals(citedPassage, other.citedPassage)
+                    && wikidataStatements.equals(other.wikidataStatements)
+                    && wikidataRelationRouteMatches.equals(other.wikidataRelationRouteMatches);
+        }
     }
 
-    private record Key(String provider, String id) { }
+    private record Key(String provider, String id, List<String> urls) { }
 
     private static final class Projection implements FieldSet {
         private final FieldSet backing;
@@ -369,7 +386,8 @@ public final class InstanceSources {
             for (Source source : current) {
                 Entry row = source instanceof Entry ready ? ready : entry(source);
                 if (row != null) {
-                    entries.putIfAbsent(new Key(row.provenance().toLowerCase(Locale.ROOT), row.id()), row);
+                    entries.putIfAbsent(new Key(row.provenance().toLowerCase(Locale.ROOT), row.id(), row.caption.urls()),
+                            row);
                 }
             }
             if (!nextStatements.isEmpty() || !nextRoutes.isEmpty()) {
@@ -378,7 +396,7 @@ public final class InstanceSources {
                         .map(match -> match.evidenceView(context::label, nextStatements, context.population(match)))
                         .toList();
                 var key = entries.keySet().stream().filter(origin -> WikidataDatasourceProvider.ID.equals(origin.provider()))
-                        .findFirst().orElse(new Key(WikidataDatasourceProvider.ID, ""));
+                        .findFirst().orElse(new Key(WikidataDatasourceProvider.ID, "", List.of()));
                 var origin = entries.get(key);
                 entries.put(key, origin == null
                         ? new Entry(key.provider(), "", InstanceSources.label("Wikidata", null), null, null, views, routeViews)
@@ -399,6 +417,8 @@ public final class InstanceSources {
                 Source before = origins.get(i);
                 Source after = current.get(i);
                 if (before == after) continue;
+                if (before instanceof Entry oldEntry && after instanceof Entry newEntry
+                        && oldEntry.sameOrigin(newEntry)) continue;
                 if (before instanceof WikipediaSource oldArticle && after instanceof WikipediaSource newArticle
                         && oldArticle.equals(newArticle)
                         && oldArticle.retainedArticle() == newArticle.retainedArticle()) continue;

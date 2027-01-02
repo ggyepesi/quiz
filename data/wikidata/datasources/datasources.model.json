@@ -113,7 +113,7 @@
   }, {
     "name" : "Wikidata",
     "providerId" : "wikidata",
-    "methodIds" : [ "java.util.ImmutableCollections$ListN", [ "property-value", "quantity-with-unit", "date-with-fallback" ] ]
+    "methodIds" : [ "java.util.ImmutableCollections$ListN", [ "property-value", "quantity-with-unit", "date-with-fallback", "statement-membership", "current-reference-members" ] ]
   }, {
     "name" : "WorldPortIndex",
     "providerId" : "world-port-index",

@@ -18,6 +18,11 @@ package domain.runtime;
  *
  * <p>Only the last two are recorded. Absence of a status IS the first case, which keeps
  * the common path free of bookkeeping.
+ *
+ * <p>A single-valued related object has a third answer: the best-ranked statements name
+ * several targets. The source answered, but the field can hold only one, so it stays empty
+ * until a reviewer chooses; the candidate statements stay on the instance as its evidence
+ * (#198).
  */
 public enum FieldStatus {
 
@@ -25,7 +30,10 @@ public enum FieldStatus {
     ASSERTED_UNKNOWN("unknown"),
 
     /** The source says there is no such value ({@code novalue}). */
-    ASSERTED_NONE("none");
+    ASSERTED_NONE("none"),
+
+    /** The best-ranked statements name several targets for a single value. */
+    ASSERTED_SEVERAL("several");
 
     private final String stored;
 

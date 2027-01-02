@@ -18,6 +18,7 @@
     "Languages:Language" : "decl:6835e996-94ef-3df9-89e1-cca5eaaebd9e",
     "Countries:Region" : "decl:84c3aa4b-f8ef-3bce-9b6d-b840650af1fd",
     "Countries:NeighbourDetails" : "decl:5ede5980-56f2-3cc6-ac64-39f6cbdb4ede",
+    "Geography:Peak" : "decl:5a6a027c-88cd-3b20-b0fc-48d8e7b16ace",
     "Countries:CountryGeography" : "decl:70be98a2-6676-3f47-bdbd-fdb8ad9e660f",
     "Countries:USState" : "decl:ddafc459-8ca6-3e00-983d-9a3a2431e18a",
     "Geography:BodyOfWater" : "decl:17e9e748-5ef3-3cc6-bde0-fece5419397d",
@@ -25,9 +26,8 @@
     "Languages:SpeakerCount" : "decl:5e0ca810-5e8e-3cfe-ab1b-147d6be3b34d",
     "Languages:LanguageFamily" : "decl:0ce9ff5e-ed7c-3f34-b3da-f2ea8cda183f",
     "Countries:BorderCrossing" : "decl:2addb2e7-665e-3531-bbf3-f30bac6f8060",
-    "Geography:River" : "decl:38a6d95f-97f2-3928-9616-aafbbc19a6bf",
-    "Geography:Peak" : "decl:5a6a027c-88cd-3b20-b0fc-48d8e7b16ace",
     "Geography:MountainRange" : "decl:3e0d4d01-08e2-35f9-a0aa-4656481b81bb",
+    "Geography:River" : "decl:38a6d95f-97f2-3928-9616-aafbbc19a6bf",
     "Geography:Desert" : "decl:5d9b8afc-04f3-3cad-9d48-784354f5a2b8",
     "Countries:BorderCrossingEndpoint" : "decl:ca67f49f-15f5-365f-8aff-c5b918ffbdc1",
     "Geography:RiverBankLengths" : "decl:8d835a0d-125a-3f23-bcca-970ba4e496c4"
@@ -5069,6 +5069,112 @@
       } ]
     },
     "referenceType" : "Painter"
+  }, {
+    "type" : "Painter",
+    "qid" : "Q43270",
+    "field" : "works",
+    "value" : "Q15293656",
+    "origin" : "cited-web-record",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "cited-web-record",
+      "entityId" : "https://brueghel.at/en/a-summit-of-masterpieces/",
+      "propertyId" : "works",
+      "propertyLabel" : "Museum exhibition evidence",
+      "direction" : "",
+      "recordUrl" : "https://brueghel.at/en/a-summit-of-masterpieces/",
+      "evidence" : [ {
+        "subject" : {
+          "namespace" : "wikidata",
+          "id" : "Q43270"
+        },
+        "semanticProperty" : "works",
+        "proposedValue" : null,
+        "proposedEntity" : {
+          "namespace" : "wikidata",
+          "id" : "Q15293656"
+        },
+        "evidence" : [ {
+          "document" : {
+            "kind" : "cited-web-record",
+            "sourceId" : "https://brueghel.at/en/a-summit-of-masterpieces/",
+            "title" : "A Summit of Masterpieces",
+            "url" : "https://brueghel.at/en/a-summit-of-masterpieces/",
+            "revision" : "",
+            "contentDigest" : {
+              "algorithm" : "sha256",
+              "value" : "2eb7645e8de3ba8864793347517293fecdb0cccd624c75ab0a98855b489b4db6"
+            },
+            "retrievedAt" : "2027-01-02T12:56:56.097840Z"
+          },
+          "section" : "Paintings",
+          "startOffset" : -1,
+          "endOffset" : -1,
+          "excerpt" : "THE TOWER OF BABEL 1563\nVienna, Kunsthistorisches Museum",
+          "links" : [ ]
+        } ],
+        "extractionMethod" : "Selected page passage",
+        "recipeVersion" : "1",
+        "modelFingerprint" : "",
+        "confidence" : 1.0,
+        "warnings" : [ ]
+      } ]
+    },
+    "referenceType" : "Painting"
+  }, {
+    "type" : "Painting",
+    "qid" : "Q15293656",
+    "field" : "creators",
+    "value" : "Q43270",
+    "origin" : "cited-web-record",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "cited-web-record",
+      "entityId" : "https://brueghel.at/en/the-tower-of-babel/",
+      "propertyId" : "creators",
+      "propertyLabel" : "Museum exhibition evidence",
+      "direction" : "",
+      "recordUrl" : "https://brueghel.at/en/the-tower-of-babel/",
+      "evidence" : [ {
+        "subject" : {
+          "namespace" : "wikidata",
+          "id" : "Q15293656"
+        },
+        "semanticProperty" : "creators",
+        "proposedValue" : null,
+        "proposedEntity" : {
+          "namespace" : "wikidata",
+          "id" : "Q43270"
+        },
+        "evidence" : [ {
+          "document" : {
+            "kind" : "cited-web-record",
+            "sourceId" : "https://brueghel.at/en/the-tower-of-babel/",
+            "title" : "The Tower of Babel",
+            "url" : "https://brueghel.at/en/the-tower-of-babel/",
+            "revision" : "",
+            "contentDigest" : {
+              "algorithm" : "sha256",
+              "value" : "f985d5d0a5a22f302427bf7086dda1d4fa60ae121872472a822487291a702e4a"
+            },
+            "retrievedAt" : "2027-01-02T12:56:56.107170Z"
+          },
+          "section" : "The figures",
+          "startOffset" : -1,
+          "endOffset" : -1,
+          "excerpt" : "Vienna, Kunsthistorisches Museum, Picture Gallery, inv. no. 1026",
+          "links" : [ ]
+        } ],
+        "extractionMethod" : "Selected page passage",
+        "recipeVersion" : "1",
+        "modelFingerprint" : "",
+        "confidence" : 1.0,
+        "warnings" : [ ]
+      } ]
+    },
+    "referenceType" : "Painter"
   } ],
   "fieldDefinitions" : [ ],
   "merges" : [ ],
@@ -6509,6 +6615,124 @@
             "text" : "Alexander Sacharoff",
             "url" : "https://en.wikipedia.org/wiki/Alexander_Sacharoff"
           } ]
+        } ],
+        "extractionMethod" : "Selected page passage",
+        "recipeVersion" : "1",
+        "modelFingerprint" : "",
+        "confidence" : 1.0,
+        "warnings" : [ ]
+      } ]
+    }
+  }, {
+    "site" : null,
+    "member" : {
+      "declaration" : "decl:e50c3872-b5b6-30fd-bf17-5c36e8103e61",
+      "id" : "Q15293656"
+    },
+    "source" : {
+      "kind" : "cited-web-record",
+      "entityId" : "https://brueghel.at/en/a-summit-of-masterpieces/#GG_1026",
+      "propertyId" : "works",
+      "propertyLabel" : "Museum exhibition highlight",
+      "direction" : null,
+      "recordUrl" : "https://brueghel.at/en/a-summit-of-masterpieces/",
+      "evidence" : [ {
+        "subject" : {
+          "namespace" : "wikidata",
+          "id" : "Q43270"
+        },
+        "semanticProperty" : "works",
+        "proposedValue" : null,
+        "proposedEntity" : {
+          "namespace" : "wikidata",
+          "id" : "Q15293656"
+        },
+        "evidence" : [ {
+          "document" : {
+            "kind" : "cited-web-record",
+            "sourceId" : "https://brueghel.at/en/a-summit-of-masterpieces/",
+            "title" : "A Summit of Masterpieces",
+            "url" : "https://brueghel.at/en/a-summit-of-masterpieces/",
+            "revision" : "",
+            "contentDigest" : {
+              "algorithm" : "sha256",
+              "value" : "2eb7645e8de3ba8864793347517293fecdb0cccd624c75ab0a98855b489b4db6"
+            },
+            "retrievedAt" : "2027-01-02T12:56:56.097840Z"
+          },
+          "section" : "Paintings",
+          "startOffset" : -1,
+          "endOffset" : -1,
+          "excerpt" : "THE TOWER OF BABEL 1563\nVienna, Kunsthistorisches Museum",
+          "links" : [ ]
+        }, {
+          "document" : {
+            "kind" : "cited-web-record",
+            "sourceId" : "https://brueghel.at/en/the-tower-of-babel/",
+            "title" : "The Tower of Babel",
+            "url" : "https://brueghel.at/en/the-tower-of-babel/",
+            "revision" : "",
+            "contentDigest" : {
+              "algorithm" : "sha256",
+              "value" : "f985d5d0a5a22f302427bf7086dda1d4fa60ae121872472a822487291a702e4a"
+            },
+            "retrievedAt" : "2027-01-02T12:56:56.107170Z"
+          },
+          "section" : "The figures",
+          "startOffset" : -1,
+          "endOffset" : -1,
+          "excerpt" : "Vienna, Kunsthistorisches Museum, Picture Gallery, inv. no. 1026",
+          "links" : [ ]
+        } ],
+        "extractionMethod" : "Selected page passage",
+        "recipeVersion" : "1",
+        "modelFingerprint" : "",
+        "confidence" : 1.0,
+        "warnings" : [ ]
+      } ]
+    }
+  }, {
+    "site" : null,
+    "member" : {
+      "declaration" : "decl:40fad4ac-00b3-30df-8e09-4210372040cb",
+      "id" : "Q1118183"
+    },
+    "source" : {
+      "kind" : "cited-web-record",
+      "entityId" : "https://en.mng.hu/artworks/41022/",
+      "propertyId" : "artist",
+      "propertyLabel" : "Artist credit",
+      "direction" : null,
+      "recordUrl" : "https://en.mng.hu/artworks/41022/",
+      "evidence" : [ {
+        "subject" : {
+          "namespace" : "cited-web-record",
+          "id" : "https://en.mng.hu/artworks/41022/"
+        },
+        "semanticProperty" : "artist",
+        "proposedValue" : null,
+        "proposedEntity" : {
+          "namespace" : "wikidata",
+          "id" : "Q1118183"
+        },
+        "evidence" : [ {
+          "document" : {
+            "kind" : "cited-web-record",
+            "sourceId" : "https://en.mng.hu/artworks/41022/",
+            "title" : "Occurrence — Hungarian National Gallery",
+            "url" : "https://en.mng.hu/artworks/41022/",
+            "revision" : "",
+            "contentDigest" : {
+              "algorithm" : "sha256",
+              "value" : "b013910e06908edbc27ed3909ae1c8f757f7a4b6fcafdb383acfc127eda99825"
+            },
+            "retrievedAt" : "2027-01-02T12:59:45.020619Z"
+          },
+          "section" : "Artist",
+          "startOffset" : -1,
+          "endOffset" : -1,
+          "excerpt" : "Béla Kondor Pestszentlőrinc, 1931 – Budapest, 1972",
+          "links" : [ ]
         } ],
         "extractionMethod" : "Selected page passage",
         "recipeVersion" : "1",

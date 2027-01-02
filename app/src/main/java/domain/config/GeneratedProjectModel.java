@@ -47,6 +47,8 @@ public class GeneratedProjectModel {
     // Named link rules for linked lists, offered by Discovery. Absent when none is declared.
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private final List<PageMap> pageMaps = new ArrayList<>();
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private final List<WebPageSource> webPageSources = new ArrayList<>();
     @JsonIgnore
     private final List<DatasourceClass> datasourceClasses = new ArrayList<>();
     @JsonIgnore
@@ -430,6 +432,45 @@ public class GeneratedProjectModel {
 
     /** The page maps this project declares, in the order they were added. */
     public List<PageMap> pageMaps() { return List.copyOf(pageMaps); }
+
+    public List<WebPageSource> webPageSources() { return List.copyOf(webPageSources); }
+
+    public void putWebPageSource(WebPageSource previous, WebPageSource source) {
+        int index = previous == null ? webPageSources.size() : webPageSources.indexOf(previous);
+        if (index < 0) throw new IllegalArgumentException("This source changed. Open it again.");
+        String problem = source.problem();
+        if (!problem.isEmpty()) throw new IllegalArgumentException(problem);
+        for (int i = 0; i < webPageSources.size(); i++) {
+            if (i != index && webPageSources.get(i).name().equalsIgnoreCase(source.name())) {
+                throw new IllegalArgumentException("A source named “" + source.name() + "” already exists.");
+            }
+        }
+        if (previous == null) webPageSources.add(source);
+        else webPageSources.set(index, source);
+    }
+
+    public void removeWebPageSource(WebPageSource source) {
+        if (!webPageSources.remove(source)) throw new IllegalArgumentException("This source changed. Open it again.");
+    }
+
+    /** The first saved web page source that cannot be used as it stands, or empty. */
+    public String webPageSourceProblem() {
+        for (int i = 0; i < webPageSources.size(); i++) {
+            var source = webPageSources.get(i);
+            String label = source.name().isEmpty() ? "Web page source " + (i + 1) : "Web page source “" + source.name() + "”";
+            String problem = source.problem();
+            if (!problem.isEmpty()) return label + ": " + problem;
+            if (findClassById(source.classDeclarationId()) == null) {
+                return label + " names a class that is no longer in the model. Choose its target class again.";
+            }
+            for (int j = 0; j < i; j++) {
+                if (webPageSources.get(j).name().equalsIgnoreCase(source.name())) {
+                    return "A web page source named “" + source.name() + "” appears more than once.";
+                }
+            }
+        }
+        return "";
+    }
 
     public PageMap findPageMapByRules(PageLinkMap.Rules rules) {
         return pageMaps.stream().filter(map -> map.rules().equals(rules)).findFirst().orElse(null);
@@ -820,6 +861,8 @@ public class GeneratedProjectModel {
         this.textSources.addAll(other.textSources);
         this.pageMaps.clear();
         this.pageMaps.addAll(other.pageMaps);
+        this.webPageSources.clear();
+        this.webPageSources.addAll(other.webPageSources);
         this.datasourceClasses.clear();
         this.datasourceClasses.addAll(other.datasourceClasses);
         this.systemDatasourceClasses = other.systemDatasourceClasses;
@@ -1417,6 +1460,7 @@ public class GeneratedProjectModel {
             if (source != null) c.textSources.add(source.copy());
         }
         c.pageMaps.addAll(pageMaps);
+        c.webPageSources.addAll(webPageSources);
         c.datasourceClasses.addAll(datasourceClasses);
         c.systemDatasourceClasses = systemDatasourceClasses;
         c.groupTemplates.addAll(groupTemplates);

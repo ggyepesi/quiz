@@ -46,7 +46,8 @@ public record Correction(String type, String qid, String field, Object value,
 
     /**
      * An entity-valued field. The stored value is the target's source identifier and,
-     * for fresh records, its configured type; the instance it refers to is materialized
+     * its configured type. The stored identifier can include a label for a link to
+     * another domain. The instance it refers to is materialized
      * at apply time, exactly as {@link #MEDIA} stores a URL and materializes a MediaValue.
      *
      * <p>An identity, not the object: a sidecar records what was decided, and what was
@@ -56,6 +57,11 @@ public record Correction(String type, String qid, String field, Object value,
      */
     public static final String REFERENCE = "reference";
     public static final String REFERENCE_COLLECTION = "reference[]";
+
+    public String referenceIdentifier() {
+        if (value instanceof Map<?, ?> identity && identity.get("id") instanceof String id) return id;
+        return value instanceof String id ? id : "";
+    }
 
     /** A human label belongs to the external entity identity, not to whichever domain
      *  class happened to reference it. Null type deliberately selects QID-wide replay. */

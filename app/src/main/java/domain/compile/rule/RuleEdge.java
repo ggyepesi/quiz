@@ -77,6 +77,15 @@ public class RuleEdge {
         return !collection;
     }
 
+    /** A single outgoing property without its own ordering needs an unambiguous best-ranked claim. */
+    public boolean readsUniqueStatement() {
+        return single() && childNode != null
+                && childNode.direction() == domain.config.RuleDirection.ROOT_TO_ITEM
+                && wikidata.WikidataIds.isPid(childNode.propertyPid())
+                && childNode.additionalRelation() == null && !childNode.hasRelatedRanking()
+                && childNode.parentRankLimits().isEmpty();
+    }
+
     public void single(boolean single) {
         this.collection = !single;
     }

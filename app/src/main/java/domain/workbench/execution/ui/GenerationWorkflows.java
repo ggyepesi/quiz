@@ -8,6 +8,7 @@ import domain.build.GenerationChanges;
 import domain.build.GenerationExecutionSettings;
 import domain.build.GenerationExecutionSettingsPanel;
 import domain.build.GenerationOperationProcess;
+import domain.build.GenerationPipeline;
 import domain.build.GenerationRecoveryStore;
 import domain.build.GenerationRun;
 import domain.build.GenerationRuns;
@@ -31,6 +32,7 @@ import domain.datasource.api.acquisition.PopulationSource;
 import domain.curation.ReviewedAdmission;
 import domain.compile.transform.PoolCopy;
 import domain.persistence.ProjectSaveGuard;
+import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
 import domain.transform.DynamicViewable;
 import objectview.Viewable;
@@ -487,7 +489,13 @@ public final class GenerationWorkflows {
             var ledger = loaded != null && previous == null
                     ? loaded.projection().graphDiscovery() : resultSave.save.ledger();
             try {
-                var generated = generation.execute(context.with(DomainStorage.class, storage));
+                var otherMembers = saved.dynamicObjects().stream()
+                        .filter(object -> object.directClassNames().stream().anyMatch(type -> !type.equals(selected)))
+                        .map(WikidataDynamicObject::copyWithoutFields)
+                        .toList();
+                var generated = generation.execute(context.with(DomainStorage.class, storage)
+                        .with(GenerationPipeline.SavedClassMembers.class,
+                                new GenerationPipeline.SavedClassMembers(otherMembers)));
                 try {
                     var combined = !citations.isEmpty()
                             ? GenerationRuns.appendReviewedMembers(model, selected, saved, generated, citations)

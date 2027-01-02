@@ -222,6 +222,14 @@ class PanelLayoutIsCheckedInTest {
         describe(actual, "Group template - Parent links for review", parentReview);
         domain.datasource.discovery.ui.LinkedListGroupReviewTest.inspectLayout(
                 panel -> describe(actual, "Discovery - Preview groups from a linked list", panel));
+        domain.datasource.discovery.ui.FindGapsPanelTest.inspectLayout(panel -> {
+            describe(actual, "Discovery - Find gaps", panel);
+            find(panel, JComboBox.class, choice -> "Saved relation routes".equals(choice.getSelectedItem()))
+                    .setSelectedItem("Wikidata statement");
+            describe(actual, "Discovery - Find gaps from Wikidata statements", panel);
+        });
+        domain.datasource.discovery.ui.WebSourcesPanelTest.inspectLayout(
+                panel -> describe(actual, "Discovery - Web page sources", panel));
         describe(actual, "Discovery - Map page links",
                 domain.workbench.ui.PageMapPickerTest.layoutFixture());
         describe(actual, "Discovery - Preview saved page map",

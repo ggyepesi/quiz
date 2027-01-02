@@ -113,6 +113,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CountriesModelTest {
     private static final File MODEL = new File("../data/wikidata/countries/countries.model.json");
 
+    @Test void highestPeakUsesWikidataAndLinksToTheGeographyClass() throws Exception {
+        var model = new GeneratedProjectModelStore().load(MODEL);
+        var country = model.findClass("Country");
+        var highest = country.fields().stream().filter(field -> field.name().equals("highestPeak"))
+                .findFirst().orElseThrow();
+        assertEquals("Geography:Peak", highest.entityClassName());
+        assertTrue(model.findClass(highest.entityClassName()).isReferenced());
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(model, domain.datasource.Datasources.standard());
+        var recipe = plan.fieldValues("Country", "highestPeak").steps().getFirst().recipe();
+        assertEquals("P610", recipe.parameter("property"));
+    }
+
     @Test void theShippedModelGeneratesInstancesAndBuildsFlagColorGroupsBeforeSaving(@TempDir File directory) throws Exception {
         var model = new GeneratedProjectModelStore().load(MODEL);
         var validation = GeneratedProjectModelValidator.validate(model);

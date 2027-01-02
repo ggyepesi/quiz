@@ -14,6 +14,7 @@ import domain.compile.transform.ProductCompiler;
 import domain.compile.transform.ReferentClassStamp;
 import domain.compile.transform.ReferentFieldLoad;
 import domain.compile.transform.ReferentKindClassifier;
+import domain.curation.Correction;
 import domain.curation.ManualCuration;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
@@ -364,8 +365,9 @@ class PaintingModelTest {
         Files.copy(ManualCuration.forSnapshot(STORAGE.snapshotFile("Painting")).file().toPath(),
                 curation.file().toPath());
         assertEquals(verifiedHolders, ManualCuration.forSnapshot(snapshot).corrections().stream()
+                .filter(entry -> "holdingMuseum".equals(entry.field()))
                 .peek(entry -> assertTrue(entry.source().recordUrl().startsWith("https://")))
-                .collect(Collectors.toMap(domain.curation.Correction::qid, entry -> entry.value().toString())));
+                .collect(Collectors.toMap(Correction::qid, Correction::referenceIdentifier)));
         new WikidataDynamicObjectJsonStore().saveWithFieldGraph(pool, snapshot, model,
                 List.of(), null, null, List.of(), null);
         var reopened = DomainCatalog.open(snapshot, STORAGE.modelFile("Painting"), storage);

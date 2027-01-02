@@ -628,7 +628,7 @@ public final class WikipediaBuildLinks {
         if (value instanceof List<?> entries) return entries.stream().anyMatch(entry ->
                 entry instanceof Map<?, ?> ref && candidate.getIdentifier().equals(ref.get("id"))
                         && candidate.identityTypeName().equals(ref.get("type")));
-        return candidate.getIdentifier().equals(value)
+        return candidate.getIdentifier().equals(correction.referenceIdentifier())
                 && candidate.identityTypeName().equals(correction.referenceType());
     }
 

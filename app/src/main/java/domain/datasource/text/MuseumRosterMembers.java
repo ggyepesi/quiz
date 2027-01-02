@@ -7,13 +7,9 @@ import domain.datasource.text.CitedGroupDiscovery.Identity;
 import domain.datasource.text.CitedGroupDiscovery.RosterReview;
 import wikidata.WikidataBinding;
 import wikidata.WikidataIds;
-import wikidata.query.WikidataQueryBuilder;
-import wikidata.query.core.Datasource;
-import wikidata.query.core.WikidataAccess;
 import work.Query;
 import work.QueryContext;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,7 +17,6 @@ import java.util.Map;
 
 /** Resolves the people a reviewed museum roster names, leaving identity choices for review. */
 public record MuseumRosterMembers(Candidate group) implements Query<List<MuseumRosterMembers.Member>> {
-    private static final int ROW_LIMIT = 2_000;
 
     public record Member(String name, List<Identity> choices, List<Citation> citations) { }
 
@@ -58,21 +53,7 @@ public record MuseumRosterMembers(Candidate group) implements Query<List<MuseumR
 
     @Override public List<Member> execute(QueryContext context) throws Exception {
         var names = group.rosters().stream().flatMap(roster -> roster.names().stream()).distinct().toList();
-        var bindings = new ArrayList<WikidataBinding>();
-        for (int first = 0; first < names.size(); first += 30) {
-            context.cancellation().throwIfCancelled();
-            var batch = names.subList(first, Math.min(first + 30, names.size()));
-            String query = WikidataQueryBuilder.peopleNamed(batch, ROW_LIMIT + 1);
-            bindings.addAll(context.step("Match named people", queryType(), query,
-                    Map.of("Names", String.join(", ", batch)), step -> {
-                        var rows = WikidataAccess.sparql(context, Datasource.WIKIDATA).query(query);
-                        if (rows.size() > ROW_LIMIT) {
-                            throw new IOException("Too many Wikidata name matches to review together.");
-                        }
-                        return rows;
-                    }));
-        }
-        return match(group, bindings);
+        return match(group, NamedPeople.lookup(names, context));
     }
 
     @Override public int rowCount(List<Member> result) { return result.size(); }

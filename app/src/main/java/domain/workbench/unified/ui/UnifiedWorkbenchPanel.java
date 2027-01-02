@@ -1,5 +1,9 @@
 package domain.workbench.unified.ui;
 
+import domain.curation.Corrections;
+import domain.curation.CorrectionSource;
+import domain.curation.Correction;
+import domain.build.RelationChoices;
 import dataset.DomainStorage;
 import domain.DomainField;
 import domain.DomainModel;
@@ -454,6 +458,11 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         transformActions.selectAction(previewAction);
         compilePlan();
         configuration = projectConfiguration();
+        discovery.webSourceProjectEdits(() -> !busy() && configuration.resolveUnappliedEdits("editing web page sources"),
+                () -> {
+                    project.recordModelChange("Web page sources");
+                    updateSave();
+                });
         discovery.publicationProjectEdits(
                 () -> !busy() && configuration.resolveUnappliedEdits("saving cited evidence"),
                 source -> {
@@ -995,12 +1004,24 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                             if (filterGroupsSelected || transformClassesSelected) showTransformPanels();
                             updateInstances(domain, false);
                         }
-                    }, configuration::openSavedFieldConfiguration,
+                    }, this::holdSavedCorrection, configuration::openSavedFieldConfiguration,
                     () -> !busy() && project.saveGuard() == sessionGuard);
         } catch (Exception failure) {
             Dialogs.showMessage(this, failure.getMessage(), "Could not open membership review",
                     JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    /**
+     * A review saved a correction through its own copy of the curation file. The open
+     * project holds the same correction, so its next save keeps it, and shows it now.
+     */
+    private void holdSavedCorrection(Correction correction) {
+        var curatable = domain == null ? null : domain.capability(Curatable.class);
+        if (curatable == null || curatable.curation() == null) return;
+        RelationChoices.put(curatable.curation(), correction);
+        Corrections.apply(domain.instances(), List.<CorrectionSource>of(() -> List.of(correction)), domain::fieldSchema);
+        updateInstances(domain, false);
     }
 
     private void reviewTableMembership() {

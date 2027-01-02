@@ -72,9 +72,11 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
     private final CommonsDiscoveryPanel commons;
     private final PageviewsDiscoveryPanel pageviews;
     private final WikidataStatementDiscoveryPanel wikidata;
+    private final FindGapsPanel findGaps;
     private final MembershipSourceDiscoveryPanel membershipSources;
     private final MantoDiscoveryPanel manto;
     private final PublicationDiscoveryPanel publications;
+    private final WebSourcesPanel webSources;
     private final java.util.List<RelatedRecordDiscoveryPanel> relatedRecords =
             new java.util.ArrayList<>();
     private final List<String> catalogProblems;
@@ -135,9 +137,11 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         commons = new CommonsDiscoveryPanel(domain, selection);
         pageviews = new PageviewsDiscoveryPanel(selection);
         wikidata = new WikidataStatementDiscoveryPanel(domain, selection, queries);
+        findGaps = new FindGapsPanel(domain::domain, selection, queries);
         membershipSources = new MembershipSourceDiscoveryPanel(domain::domain);
         manto = new MantoDiscoveryPanel(domain::domain, selection, queries);
         publications = new PublicationDiscoveryPanel(domain::domain, queries);
+        webSources = hostNavigator == null ? null : new WebSourcesPanel(domain::domain, queries, selection);
         installRelatedRecordActions(domain, datasources, unavailable);
         this.unavailableOperations = List.copyOf(unavailable);
         build(true, hostNavigator != null);
@@ -169,9 +173,11 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         commons = new CommonsDiscoveryPanel(domain, selection);
         pageviews = new PageviewsDiscoveryPanel(selection);
         wikidata = new WikidataStatementDiscoveryPanel(domain, selection, queries);
+        findGaps = new FindGapsPanel(domain::domain, selection, queries);
         membershipSources = new MembershipSourceDiscoveryPanel(domain::domain);
         manto = new MantoDiscoveryPanel(domain::domain, selection, queries);
         publications = new PublicationDiscoveryPanel(domain::domain, queries);
+        webSources = null;
         installRelatedRecordActions(domain, Datasources.standard(), unavailable);
         this.unavailableOperations = List.copyOf(unavailable);
         build(false, false);
@@ -201,6 +207,11 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
 
     private void build(boolean showSelection, boolean mounted) {
 
+        if (webSources != null) {
+            var sources = navigator.addSource("web-sources", "Sources", null);
+            actionNodes.put(WebSourcesPanel.ACTION, navigator.addAction(sources,
+                    WebSourcesPanel.ACTION, "Web page sources", webSources, null));
+        }
         addBuiltInActions();
         if (membershipSources.modelBacked()) {
             var membership = navigator.addSource("membership-evidence", "Membership evidence", null);
@@ -249,6 +260,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
                 navigator.addSource("discovery-scope", "Datasource instance selection", home);
                 wikipediaMembership.offerSelection(() -> chooseInstances(wikipediaMembership, scope, home,
                         WikipediaMembershipDiscoveryPanel.TITLE));
+                findGaps.offerSelection(() -> chooseInstances(findGaps, scope, home, FindGapsPanel.TITLE));
                 return;
             }
             JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
@@ -300,11 +312,18 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         if (!selection.populate(previousClass)) populate(null);
         wikipediaMembership.refresh();
         linkedListGroups.refreshProject();
+        if (webSources != null) webSources.refresh();
     }
 
     /** Show the project's current declarations, such as page maps edited in Configuration. */
     public void declarationsChanged() {
         linkedListGroups.refreshProject();
+        findGaps.refresh();
+        if (webSources != null) webSources.refresh();
+    }
+
+    public void webSourceProjectEdits(java.util.function.BooleanSupplier mayWrite, Runnable edited) {
+        if (webSources != null) webSources.projectEdits(mayWrite, edited);
     }
 
     public void publicationProjectEdits(java.util.function.BooleanSupplier mayWrite,
@@ -347,6 +366,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         addAction(Source.WIKIDATA, wikidataSource,
                 WikidataStatementDiscoveryPanel.FETCH_STATEMENTS,
                 "Fetch statements and qualifiers", wikidata, null);
+        addAction(Source.WIKIDATA, wikidataSource, FindGapsPanel.ACTION, FindGapsPanel.TITLE, findGaps, null);
         var mantoSource = addSource(Source.MANTO);
         addAction(Source.MANTO, mantoSource, MantoDiscoveryPanel.ACTION,
                 "Read Argonauts assertions", manto, null);
@@ -410,8 +430,10 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         commons.setResultListener(listener);
         pageviews.setResultListener(listener);
         wikidata.setResultListener(listener);
+        findGaps.setResultListener(listener);
         manto.setResultListener(listener);
         publications.setResultListener(listener);
+        if (webSources != null) webSources.setResultListener(listener);
         relatedRecords.forEach(panel -> panel.setResultListener(listener));
     }
 
@@ -479,11 +501,12 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
 
     /** Whether every running source may stop; keeping each is the default. */
     public boolean requestStopRun(Component owner) {
+        if (webSources != null && !webSources.requestStopRun(owner)) return false;
         if (!(wikipedia.requestStopRun(owner) && categoryMatches.requestStopRun(owner) && wikipediaMembership.requestStopRun(owner)
                 && linkedListGroups.requestStopRun(owner)
                 && commons.requestStopRun(owner)
                 && pageviews.requestStopRun(owner)
-                && wikidata.requestStopRun(owner) && manto.requestStopRun(owner)
+                && wikidata.requestStopRun(owner) && findGaps.requestStopRun(owner) && manto.requestStopRun(owner)
                 && publications.requestStopRun(owner))) return false;
         for (RelatedRecordDiscoveryPanel panel : relatedRecords) {
             if (!panel.requestStopRun(owner)) return false;
@@ -493,10 +516,11 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
 
     /** Stops running sources, then asks about configuration this window owns. */
     public boolean requestClose(Component owner) {
+        if (webSources != null && !webSources.requestStopRun(owner)) return false;
         if (!(categoryMatches.requestStopRun(owner) && wikipediaMembership.requestStopRun(owner)
                 && linkedListGroups.requestStopRun(owner)
                 && commons.requestStopRun(owner) && pageviews.requestStopRun(owner)
-                && wikidata.requestStopRun(owner) && manto.requestStopRun(owner)
+                && wikidata.requestStopRun(owner) && findGaps.requestStopRun(owner) && manto.requestStopRun(owner)
                 && publications.requestStopRun(owner))) return false;
         for (RelatedRecordDiscoveryPanel panel : relatedRecords) {
             if (!panel.requestStopRun(owner)) return false;
@@ -515,8 +539,10 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         commons.close();
         pageviews.close();
         wikidata.close();
+        findGaps.close();
         manto.close();
         publications.close();
+        if (webSources != null) webSources.close();
         relatedRecords.forEach(RelatedRecordDiscoveryPanel::close);
     }
 

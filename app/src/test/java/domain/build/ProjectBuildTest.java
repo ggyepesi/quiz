@@ -32,7 +32,7 @@ import domain.membership.CorroboratedMembership.Identity;
 import domain.membership.CorroboratedMembership.Site;
 import wikidata.WikidataBinding;
 import wikidata.WikidataSparqlClient;
-import wikidata.api.WikidataApiClient;
+import wikidata.api.FakeWikidataApiClient;
 import wikidata.query.core.Datasource;
 import wikidata.query.core.WikidataAccess;
 import work.QueryContext;
@@ -86,7 +86,7 @@ class ProjectBuildTest {
 
         var reads = new ArrayList<String>();
         var unavailable = new java.util.concurrent.atomic.AtomicBoolean();
-        var api = new WikidataApiClient("test") {
+        var api = new FakeWikidataApiClient() {
             @Override public PartialStatements getStatementsByPropertyPartial(List<String> qids,
                     List<String> properties, BatchLog log, StatementBatchCommitter committer) throws Exception {
                 assertEquals(List.of("P171"), properties);
@@ -95,13 +95,7 @@ class ProjectBuildTest {
                 committer.commit(qids, statements);
                 return new PartialStatements(statements, 0, List.of());
             }
-
-            @Override public Map<String, ApiEntity> getEntities(List<String> qids,
-                    List<String> properties, BatchLog log) {
-                return qids.stream().collect(java.util.stream.Collectors.toMap(id -> id,
-                        id -> new ApiEntity(id, "Taxon " + id, Map.of())));
-            }
-        };
+        }.entity("Q1", "Source label of Q1").entity("Q3", "Source label of Q3");
         try (var source = new WikidataSparqlClient("test") {
             @Override public List<WikidataBinding> query(String sparql) {
                 assertFalse(sparql.contains("wd:Q1") && sparql.contains("wd:Q3"), sparql);
@@ -160,19 +154,14 @@ class ProjectBuildTest {
         var graphFile = GraphDiscoveryResultStore.destination(storage, model.name(), graph.className()).toPath();
         var requests = new ArrayList<List<String>>();
         try (var sparql = new WikidataSparqlClient("test", 1)) {
-            var api = new WikidataApiClient("test") {
+            var api = new FakeWikidataApiClient() {
                 @Override public PartialStatements getStatementsByPropertyPartial(List<String> qids,
                         List<String> properties, BatchLog log, StatementBatchCommitter committer) {
                     assertEquals(List.of("P105"), properties);
                     requests.add(qids);
                     return new PartialStatements(Map.of(), 1, qids);
                 }
-
-                @Override public Map<String, ApiEntity> getEntities(List<String> qids,
-                        List<String> properties, BatchLog log) {
-                    return Map.of("Q1", new ApiEntity("Q1", "Test tree", Map.of()));
-                }
-            };
+            }.entity("Q1", "Test tree");
             for (int attempt = 0; attempt < 2; attempt++) {
                 var report = ProjectBuild.run(model, storage, WikidataAccess.of(sparql, api).bind(), null);
                 assertEquals(ProjectBuild.State.INCOMPLETE, report.outcome());
@@ -250,9 +239,11 @@ class ProjectBuildTest {
                         "valueLabel", qid + " version " + version.get())));
             }
         }) {
-            var context = WikidataAccess.of(source, null).with(Datasource.DBPEDIA, source).bind();
             for (int attempt = 1; attempt <= 2; attempt++) {
                 version.set(attempt);
+                var api = new FakeWikidataApiClient()
+                        .entity("Q1", "Q1 version " + attempt).entity("Q2", "Q2 version " + attempt);
+                var context = WikidataAccess.of(source, api).with(Datasource.DBPEDIA, source).bind();
                 var result = ProjectBuild.run(model, storage, context, null);
                 assertEquals(ProjectBuild.State.CURRENT, result.outcome(), result.toString());
                 assertEquals(List.of(ProjectBuild.Action.RAN, ProjectBuild.Action.RAN, ProjectBuild.Action.RAN),
@@ -336,7 +327,9 @@ class ProjectBuildTest {
             }
         }) {
             assertFalse(storage.snapshotFile(model.name()).isFile());
-            var report = ProjectBuild.run(model, storage, WikidataAccess.of(source, null)
+            var api = new FakeWikidataApiClient()
+                    .entity("Q1", "Source label of Q1").entity("Q2", "Source label of Q2");
+            var report = ProjectBuild.run(model, storage, WikidataAccess.of(source, api)
                     .with(Datasource.DBPEDIA, source).bind(), null);
             assertEquals(ProjectBuild.State.CURRENT, report.outcome(), report.steps().toString());
         }
@@ -423,7 +416,8 @@ class ProjectBuildTest {
                         "value", "http://www.wikidata.org/entity/" + id, "valueLabel", "Painter " + id))).toList();
             }
         }) {
-            var context = WikidataAccess.of(source, null).with(Datasource.DBPEDIA, source).bind();
+            var api = new FakeWikidataApiClient().entity("Q1", "Painter Q1").entity("Q2", "Painter Q2");
+            var context = WikidataAccess.of(source, api).with(Datasource.DBPEDIA, source).bind();
             var previewPlan = domain.config.ModelSourceExecutionPlan.synchronizeAndCompile(
                     model, domain.datasource.Datasources.standard());
             var preview = PopulationSourceExecution.resolve(model, painter, previewPlan)
@@ -454,7 +448,8 @@ class ProjectBuildTest {
                 throw new java.net.http.HttpTimeoutException("Collection ranking timed out");
             }
         }) {
-            var context = WikidataAccess.of(source, null).with(Datasource.DBPEDIA, source).bind();
+            var context = WikidataAccess.of(source, new FakeWikidataApiClient())
+                    .with(Datasource.DBPEDIA, source).bind();
             var report = ProjectBuild.run(model, storage, context, null);
             assertEquals(ProjectBuild.State.INCOMPLETE, report.outcome(), report.steps().toString());
             assertTrue(report.steps().toString().contains("Could not rank collections by work count"));
@@ -492,7 +487,10 @@ class ProjectBuildTest {
                         "value", "http://www.wikidata.org/entity/" + id, "valueLabel", "Position " + id))).toList();
             }
         }) {
-            var context = WikidataAccess.of(source, null).with(Datasource.DBPEDIA, source).bind();
+            var api = new FakeWikidataApiClient()
+                    .entity("Q1", "Position Q1").entity("Q2", "Position Q2")
+                    .entity("Q3", "Position Q3").entity("Q4", "Position Q4");
+            var context = WikidataAccess.of(source, api).with(Datasource.DBPEDIA, source).bind();
             var report = ProjectBuild.run(model, storage, context, null);
             assertEquals(ProjectBuild.State.CURRENT, report.outcome(), report.steps().toString());
         }

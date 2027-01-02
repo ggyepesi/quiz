@@ -1035,6 +1035,19 @@ public final class RuleNodeQueryBuilder {
                 read, explicitCandidates, selected, bindParentFirst, "", Map.of(), false, false);
     }
 
+    /**
+     * Load exactly these candidates under the edge's type, label and field rules, in one query.
+     * Explicit candidates are bound by {@code VALUES ?value}; no owner is bound, so candidates
+     * from many owners share the query (#197).
+     */
+    public static String childQueryForCandidates(
+            RuleNode node, List<String> candidates,
+            java.util.Collection<String> membershipTypes, java.util.Collection<String> allowedTypes) {
+        if (candidates.isEmpty()) throw new IllegalArgumentException("No candidates to load.");
+        return childQueryForParent(node, candidates.getFirst(), 0, membershipTypes, allowedTypes,
+                RankedRead.UNRANKED, candidates, List.of(), false);
+    }
+
     /** Same ranking, but bind the parent's candidates and measure before following the type path. */
     public static String retryRankedChildQuery(
             RuleNode node, String parentQid, int limit, java.util.Collection<String> membershipTypes,

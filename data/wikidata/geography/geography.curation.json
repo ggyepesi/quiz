@@ -577,5 +577,1031 @@
       "recordUrl" : "https://www.danubecommission.org/uploads/doc/2025/Stat_2022/en_stat_2022.pdf#page=7",
       "evidence" : [ ]
     }
-  } ]
+  } ],
+  "reviewedAdmissions": [
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q912579"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q222",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q222#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q912579"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q221",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q221#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1348116"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q916",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q916#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q2114101"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q408",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q408#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q2114101"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q131198",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q131198#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q921447"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q184",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q184#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q499108"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q1011",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q1011#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q527548"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q970",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q970#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q3183447"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q224",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q224#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1149310"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q17012",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q17012#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q3224807"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q25230",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q25230#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1261902"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q810",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q810#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q211529"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q232",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q232#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1122342"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q211",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q211#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q771431"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q37",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q37#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q24457"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q32",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q32#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q2595789"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q1025",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q1025#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1091113"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q711",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q711#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q2720697"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q236",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q236#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q2667931"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q697",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q697#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q27728822"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q16644",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q16644#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q6922335"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q219060",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q219060#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q594726"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q804",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q804#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q455963"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q928",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q928#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1633034"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q846",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q846#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q3376351"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q34497",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q34497#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1269774"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q763",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q763#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q26544"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q757",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q757#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q720209"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q334",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q334#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1586079"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q26180",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q26180#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q3403"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q39",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q39#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1549756"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q35555",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q35555#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q2031587"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q5689",
+        "propertyId": "P610",
+        "propertyLabel": "Highest point",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q5689#P610",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q912579"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q912579",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q912579#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1348116"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q1348116",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q1348116#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q2114101"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q2114101",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q2114101#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q921447"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q921447",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q921447#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q499108"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q499108",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q499108#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q527548"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q527548",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q527548#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q3183447"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q3183447",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q3183447#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1149310"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q1149310",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q1149310#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q3224807"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q3224807",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q3224807#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1261902"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q1261902",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q1261902#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q211529"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q211529",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q211529#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1122342"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q1122342",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q1122342#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q771431"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q771431",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q771431#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q24457"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q24457",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q24457#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q2595789"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q2595789",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q2595789#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1091113"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q1091113",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q1091113#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q2720697"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q2720697",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q2720697#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q2667931"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q2667931",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q2667931#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q27728822"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q27728822",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q27728822#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q6922335"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q6922335",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q6922335#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q594726"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q594726",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q594726#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q455963"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q455963",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q455963#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1633034"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q1633034",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q1633034#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q3376351"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q3376351",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q3376351#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1269774"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q1269774",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q1269774#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q26544"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q26544",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q26544#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q720209"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q720209",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q720209#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1586079"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q1586079",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q1586079#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q3403"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q3403",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q3403#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q1549756"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q1549756",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q1549756#P31",
+        "evidence": []
+      }
+    },
+    {
+      "site": null,
+      "member": {
+        "declaration": "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "id": "Q2031587"
+      },
+      "source": {
+        "kind": "wikidata",
+        "entityId": "Q2031587",
+        "propertyId": "P31",
+        "propertyLabel": "Instance of",
+        "direction": null,
+        "recordUrl": "https://www.wikidata.org/wiki/Q2031587#P31",
+        "evidence": []
+      }
+    }
+  ]
 }

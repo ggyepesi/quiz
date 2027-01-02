@@ -86,6 +86,11 @@
     "kind" : "CLASS",
     "artifact" : "countries.snapshot.json"
   }, {
+    "declarationId" : "decl:5a6a027c-88cd-3b20-b0fc-48d8e7b16ace",
+    "name" : "Geography:Peak",
+    "kind" : "CLASS",
+    "artifact" : "countries.snapshot.json"
+  }, {
     "declarationId" : "decl:17e9e748-5ef3-3cc6-bde0-fece5419397d",
     "name" : "Geography:BodyOfWater",
     "kind" : "CLASS",
@@ -98,11 +103,6 @@
   }, {
     "declarationId" : "decl:38a6d95f-97f2-3928-9616-aafbbc19a6bf",
     "name" : "Geography:River",
-    "kind" : "CLASS",
-    "artifact" : "countries.snapshot.json"
-  }, {
-    "declarationId" : "decl:5a6a027c-88cd-3b20-b0fc-48d8e7b16ace",
-    "name" : "Geography:Peak",
     "kind" : "CLASS",
     "artifact" : "countries.snapshot.json"
   }, {
@@ -1678,6 +1678,11 @@
   }, {
     "declarationId" : "decl:776bd6b7-e077-39bd-98b4-6ef4e5bd4f83",
     "name" : "Flag color combinations",
+    "kind" : "GROUP_TEMPLATE",
+    "artifact" : "countries.model.json"
+  }, {
+    "declarationId" : "decl:8c497afe-524f-4d3e-87c0-d83386aa6061",
+    "name" : "By currency name",
     "kind" : "GROUP_TEMPLATE",
     "artifact" : "countries.model.json"
   } ],

@@ -1,11 +1,13 @@
 package domain.build;
 
 import domain.compile.codegen.GeneratedViewableRuntime;
+import domain.compile.transform.ModelFieldUnions;
 import domain.compile.transform.ModelInverts;
 import domain.compile.transform.PoolCopy;
 import domain.config.GeneratedProjectModel;
 import domain.datasource.api.acquisition.PopulationSource;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataObjectGraph;
 import objectview.Viewable;
 
 import java.util.Collection;
@@ -146,7 +148,10 @@ public final class GenerationRuns {
                         snapshot.isSameOrSubclass(type, inverse.sourceType())
                                 || snapshot.isSameOrSubclass(type, inverse.targetType())))
                 .toList();
-        if (!affectedInverses.isEmpty()) ModelInverts.applyReferencedSources(snapshot, affectedInverses, pool);
+        if (!affectedInverses.isEmpty()) {
+            ModelInverts.applyReferencedSources(snapshot, affectedInverses, WikidataObjectGraph.reachable(pool));
+        }
+        ModelFieldUnions.apply(snapshot, pool, null, null);
         var pipeline = new GenerationPipeline();
         var runtime = pipeline.buildRuntime(snapshot);
         var quality = new GenerationRun.Quality(loaded.quality().complete() && generated.quality().complete(),

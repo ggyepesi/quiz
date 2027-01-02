@@ -5,6 +5,7 @@ import domain.datasource.api.acquisition.PopulationSource;
 import domain.datasource.wikidata.CatalogueReferenceFallback;
 import domain.datasource.api.acquisition.PopulationAcquisition;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
+import domain.provenance.WikidataStatementSource;
 
 import wikidata.WikidataIds;
 
@@ -199,7 +200,7 @@ public class RuleTreeExtractor {
     public static List<RuleEdge> simpleEdges(RuleNode parent) {
         List<RuleEdge> simple = new ArrayList<>();
         for (RuleEdge edge : parent.edges()) {
-            if (edge == null || edge.childNode() == null) continue;
+            if (edge == null || edge.childNode() == null || edge.readsUniqueStatement()) continue;
             RuleNode child = edge.childNode();
             if (!child.edges().isEmpty()) continue;
             if (!child.includedFields().isEmpty() || child.hasRelatedRanking()) continue;
@@ -555,6 +556,16 @@ public class RuleTreeExtractor {
             RuleNode queryNode = edgeQueryNode(child, outgoing);
             Set<String> parentQids = edge.restrictedToStartingSubjects()
                     ? edge.startingSubjectQids() : Set.of("Q_PARENT");
+            if (edge.readsUniqueStatement()) {
+                queries.add("# Read " + child.propertyPid()
+                        + " through wbgetentities. Load a related object only when the best-ranked statements name one target.");
+                queries.add(RuleNodeQueryBuilder.childQueryForCandidates(queryNode, List.of("Q0"), types,
+                        child.allowedTypeQids()).replace("wd:Q0", "/* best-ranked targets, "
+                        + UNIQUE_TARGET_BATCH + " per query */"));
+                appendChildPreviewQueries(queries, child, complexEdges(child),
+                        remainingDepth - 1, "?each_" + child.itemVar());
+                continue;
+            }
             if (child.includeRelatedSubclasses()) {
                 parentQids.stream().flatMap(parent -> edge.allowedTypesForSubject(parent).stream()).distinct()
                         .forEach(type -> queries.add((child.ranksTypeFirst()
@@ -1743,6 +1754,7 @@ public class RuleTreeExtractor {
         RuleNode queryNode = edgeQueryNode(child, outgoing);
         List<String> membershipTypes;
         Map<String, Collection<String>> relatedTypes = new LinkedHashMap<>();
+        UniqueRelatedClaims unique;
         try {
             membershipTypes = membershipTypes(child, progress);
             if (!child.hasRelatedRanking()) {
@@ -1757,6 +1769,7 @@ public class RuleTreeExtractor {
                     relatedTypes.put(parentQid, expanded);
                 }
             }
+            unique = edge.readsUniqueStatement() ? readUniqueRelatedClaims(parentClass, edge, parents, progress) : null;
         } catch (InterruptedException interrupted) {
             throw interrupted;
         } catch (Exception failed) {
@@ -1764,6 +1777,10 @@ public class RuleTreeExtractor {
             progress.message("WARNING: Could not start " + edge.fieldName()
                     + ": " + failed.getMessage() + "\n");
             return new EdgeResult(edge, Map.of());
+        }
+
+        if (unique != null) {
+            return loadUniqueTargets(edge, queryNode, parents, membershipTypes, relatedTypes, unique, progress);
         }
 
         // The limit applies independently to each parent. A bounded pool keeps
@@ -1821,7 +1838,104 @@ public class RuleTreeExtractor {
             progress.message("Could not check " + edge.fieldName()
                     + " for " + failed + " of " + parents.size() + " instances.\n");
         }
+        reportEdgeProgress(progress, completed.get(), parents.size(), links.get(), failed);
         return new EdgeResult(edge, childrenByParent);
+    }
+
+    /** Candidates per query when loading the single best-ranked targets of many owners. */
+    static final int UNIQUE_TARGET_BATCH = 200;
+
+    /**
+     * Load each owner's single best-ranked target. Owners that allow the same related
+     * types share one query per batch of distinct targets, instead of one query per owner.
+     */
+    private EdgeResult loadUniqueTargets(RuleEdge edge, RuleNode queryNode, Map<String, String> parents,
+            List<String> membershipTypes, Map<String, Collection<String>> relatedTypes,
+            UniqueRelatedClaims unique, GenerationLog.Group progress) throws Exception {
+        var ownersByTypes = new LinkedHashMap<List<String>, Map<String, String>>();
+        unique.targets().forEach((owner, target) -> ownersByTypes.computeIfAbsent(
+                List.copyOf(relatedTypes.getOrDefault(owner, List.of())), types -> new LinkedHashMap<>())
+                .put(owner, target));
+        int failed = unique.unavailable().size();
+        int completed = parents.size() - unique.targets().size();
+        int links = 0;
+        var childrenByParent = new LinkedHashMap<String, Map<String, WikidataDynamicObject>>();
+        int batches = ownersByTypes.values().stream().mapToInt(owners -> (int) Math.ceil(
+                owners.values().stream().distinct().count() / (double) UNIQUE_TARGET_BATCH)).sum();
+        int batch = 0;
+        for (var group : ownersByTypes.entrySet()) {
+            var targets = List.copyOf(new LinkedHashSet<>(group.getValue().values()));
+            for (int first = 0; first < targets.size(); first += UNIQUE_TARGET_BATCH) {
+                cancellation.throwIfCancelled();
+                var chunk = targets.subList(first, Math.min(first + UNIQUE_TARGET_BATCH, targets.size()));
+                var chunkTargets = Set.copyOf(chunk);
+                var owners = group.getValue().entrySet().stream()
+                        .filter(owner -> chunkTargets.contains(owner.getValue())).toList();
+                String title = "Batch " + ++batch + " of " + batches + " — " + chunk.size() + " "
+                        + edge.fieldName() + " targets for " + owners.size() + " instances";
+                try {
+                    var loaded = publishValueRows(queryNode, readRelatedRows(RuleNodeQueryBuilder
+                            .childQueryForCandidates(queryNode, chunk, membershipTypes, group.getKey()),
+                            progress, title, true));
+                    for (var owner : owners) {
+                        var child = loaded.get(owner.getValue());
+                        if (child == null) continue;
+                        childrenByParent.put(owner.getKey(), Map.of(owner.getValue(), child));
+                        links++;
+                    }
+                } catch (InterruptedException | java.util.concurrent.CancellationException stopped) {
+                    throw stopped;
+                } catch (Exception batchFailed) {
+                    failed += owners.size();
+                }
+                completed += owners.size();
+                reportEdgeProgress(progress, completed, parents.size(), links, failed);
+            }
+        }
+        childQueryFailures.addAndGet(failed);
+        if (failed > 0) {
+            progress.message("Could not check " + edge.fieldName()
+                    + " for " + failed + " of " + parents.size() + " instances.\n");
+        }
+        reportEdgeProgress(progress, completed, parents.size(), links, failed);
+        return new EdgeResult(edge, childrenByParent, unique.evidence(), unique.several());
+    }
+
+    private record UniqueRelatedClaims(Map<String, String> targets,
+            Map<String, List<WikidataStatementSource>> evidence, Set<String> several, List<String> unavailable) { }
+
+    private UniqueRelatedClaims readUniqueRelatedClaims(String parentClass, RuleEdge edge,
+            Map<String, String> parents, GenerationLog.Group progress) throws Exception {
+        RuleNode child = edge.childNode();
+        String property = child.propertyPid();
+        var acquired = api().getStatementsByPropertyPartial(List.copyOf(parents.keySet()), List.of(property),
+                progress.batchSink(), WikidataApiClient.StatementBatchCommitter.NONE,
+                WikidataApiClient.StatementDetail.RANKED);
+        var statements = acquired.statements().getOrDefault(property, Map.of());
+        var targets = new LinkedHashMap<String, String>();
+        var evidence = new LinkedHashMap<String, List<WikidataStatementSource>>();
+        var several = new LinkedHashSet<String>();
+        for (var parent : statements.entrySet()) {
+            cancellation.throwIfCancelled();
+            var best = wikidata.QualifierCondition.select(parent.getValue(), child.membershipQualifierCondition(),
+                    WikidataApiClient.ApiStatement::rank, WikidataApiClient.ApiStatement::qualifiers).stream()
+                    .filter(statement -> WikidataIds.isQid(statement.value())).toList();
+            var ids = best.stream().map(WikidataApiClient.ApiStatement::value).distinct().toList();
+            if (ids.size() == 1) {
+                targets.put(parent.getKey(), ids.getFirst());
+            } else if (ids.size() > 1) {
+                several.add(parent.getKey());
+                progress.message("Needs review · " + parentClass + "." + edge.fieldName() + " on "
+                        + parents.get(parent.getKey()) + " (" + parent.getKey() + "): "
+                        + property + " has equally ranked targets " + String.join(", ", ids)
+                        + ". The field stays empty until one is chosen in Membership review.\n");
+            }
+            evidence.put(parent.getKey(), best.stream().filter(statement -> !statement.id().isBlank())
+                    .map(statement -> new WikidataStatementSource(statement.id(), parent.getKey(), property,
+                            statement.value(), "", statement.rank(), statement.qualifiers(), List.of())).toList());
+        }
+        return new UniqueRelatedClaims(Map.copyOf(targets), Map.copyOf(evidence), Set.copyOf(several),
+                acquired.unavailableQids());
     }
 
     private List<WikidataBinding> rankedRelatedRows(String ownerClass, String field, String ownerName,
@@ -2036,6 +2150,7 @@ public class RuleTreeExtractor {
         RuleNode childNode = result.edge.childNode();
 
         for (WikidataDynamicObject parent : parentObjects) {
+            result.evidence.getOrDefault(parent.qid(), List.of()).forEach(parent::addWikidataStatementSource);
             Map<String, WikidataDynamicObject> childMap =
                     result.childrenByParent.getOrDefault(
                             parent.qid(), Map.of());
@@ -2053,6 +2168,11 @@ public class RuleTreeExtractor {
                 } else {
                     parent.mergeCollection(result.edge.fieldName(), trimmed);
                 }
+            } else if (result.edge.readsUniqueStatement() && result.evidence.containsKey(parent.qid())) {
+                if (trimmed.isEmpty()) parent.remove(result.edge.fieldName());
+                else parent.put(result.edge.fieldName(), trimmed.getFirst());
+                parent.fieldStatus(result.edge.fieldName(),
+                        result.several.contains(parent.qid()) ? FieldStatus.ASSERTED_SEVERAL : null);
             } else {
                 parent.merge(result.edge.fieldName(),
                              trimmed.isEmpty() ? null : trimmed.get(0));
@@ -2065,12 +2185,21 @@ public class RuleTreeExtractor {
     private static class EdgeResult {
         final RuleEdge edge;
         final Map<String, Map<String, WikidataDynamicObject>> childrenByParent;
+        final Map<String, List<WikidataStatementSource>> evidence;
+        final Set<String> several;
         final List<WikidataDynamicObject> allChildren = new ArrayList<>();
 
         EdgeResult(RuleEdge edge,
                    Map<String, Map<String, WikidataDynamicObject>> childrenByParent) {
+            this(edge, childrenByParent, Map.of(), Set.of());
+        }
+
+        EdgeResult(RuleEdge edge, Map<String, Map<String, WikidataDynamicObject>> childrenByParent,
+                Map<String, List<WikidataStatementSource>> evidence, Set<String> several) {
             this.edge = edge;
             this.childrenByParent = childrenByParent;
+            this.evidence = evidence;
+            this.several = several;
         }
     }
 

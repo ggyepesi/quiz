@@ -1,6 +1,27 @@
 {
   "corrections" : [ {
     "type" : "Country",
+    "qid" : "Q1020",
+    "field" : "highestPeak",
+    "value" : {
+      "id" : "Q3044073",
+      "label" : "Sapitwa"
+    },
+    "origin" : "manual",
+    "valueKind" : "reference",
+    "policy" : "REPLACE",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1510436",
+      "propertyId" : "P610",
+      "propertyLabel" : "Highest point",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1510436#P610",
+      "evidence" : []
+    },
+    "referenceType" : "Geography:Peak"
+  }, {
+    "type" : "Country",
     "qid" : "Q31354462",
     "field" : "currentFlag",
     "value" : "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20the%20Republic%20of%20Abkhazia.svg",

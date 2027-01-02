@@ -5,12 +5,13 @@
   import Self from './ViewableCard.svelte';
   import ZoomableImage from './ZoomableImage.svelte';
   import LinkedText from './LinkedText.svelte';
+  import SearchHighlight from './SearchHighlight.svelte';
   import { assetUrl } from './api.js';
   import { showSourceFields } from './sourceFieldVisibility.js';
 
   let { view, heading = false, depth = 0, ancestors = [], onNavigate = null,
     onWindowChange = null, onShowMap = null, mapOpening = false, dockVisible = true,
-    fieldTab = $bindable(null), renderMap = null } = $props();
+    fieldTab = $bindable(null), renderMap = null, searchPattern = null } = $props();
   const anchor = $props.id();
   const repeated = $derived(view.type && view.id
     ? ancestors.findLastIndex(item => item.type === view.type && item.id === view.id)
@@ -88,7 +89,7 @@
 {:else}
 {#if detached && dockVisible}
   <div class="card-dock">
-    <span>{view.name}</span>
+    <span><SearchHighlight text={view.name} pattern={searchPattern} /></span>
     <button onclick={showWindow}>Show window</button>
   </div>
 {/if}
@@ -104,7 +105,7 @@
 <div id={anchor} tabindex="-1" class="card" class:heading class:nested={depth > 0} class:deep={depth > 2}>
   {#if heading}
     <div class="title">
-      <span class="name">{view.name}</span>
+      <span class="name"><SearchHighlight text={view.name} pattern={searchPattern} /></span>
       <span class="badge">{typeLabel(view.type)}</span>
       {#if onWindowChange && !detached}
         <button class="to-window" bind:this={toWindow} onclick={openWindow}>To window</button>

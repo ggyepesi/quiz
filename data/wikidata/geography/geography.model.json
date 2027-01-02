@@ -2712,7 +2712,7 @@
       "matchRoleField" : "",
       "inverseField" : "",
       "direction" : "ITEM_TO_ROOT",
-      "requireLabel" : true,
+      "requireLabel" : false,
       "labelLanguage" : "en",
       "valueLanguage" : "",
       "requireSitelink" : false,
@@ -2942,6 +2942,109 @@
         }
       } ] ],
       "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "elevation",
+      "type" : "NUMBER",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "INLINE",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "DATASOURCE"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "Peak",
+          "fieldPath" : "elevation",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "quantity-with-unit",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$Map1",
+            "property" : "P2044"
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "highestPointOf",
+      "type" : "ENTITY",
+      "entityClassName" : "MountainRange",
+      "entityDeclarationId" : "decl:94a8dd60-6d21-4a8b-b558-a146548af8be",
+      "unclassedEntity" : false,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "REFERENCE",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "highestPeak",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "INVERT",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "fields" : [ "java.util.ArrayList", [ ] ]
     } ] ],
     "seedQids" : [ "java.util.ArrayList", [ ] ],
     "populationSource" : {
@@ -3026,6 +3129,26 @@
           "@class" : "java.util.ImmutableCollections$MapN"
         }
       }
+    }, {
+      "target" : {
+        "scope" : "CLASS_POPULATION",
+        "className" : "Peak",
+        "fieldPath" : "",
+        "slot" : "ADDITIONAL_CLASS_POPULATION",
+        "classDeclarationId" : "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "current-reference-members",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "field" : "highestPeak",
+          "ownerClass" : "MountainRange"
+        }
+      }
     } ] ],
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
@@ -3060,9 +3183,9 @@
     "instanceMapping" : {
       "@class" : "domain.config.FieldSourceMapping",
       "sourceQid" : "",
-      "sourceLabel" : "mountain range",
+      "sourceLabel" : "",
       "propertyPid" : "",
-      "propertyLabel" : "instance of",
+      "propertyLabel" : "",
       "qualifierPid" : "",
       "qualifierLabel" : "",
       "subjectField" : "",
@@ -3071,7 +3194,7 @@
       "inverseField" : "",
       "direction" : "ITEM_TO_ROOT",
       "requireLabel" : false,
-      "labelLanguage" : "en",
+      "labelLanguage" : "en,mul,hu",
       "valueLanguage" : "",
       "requireSitelink" : false,
       "limit" : 1000000,
@@ -3085,9 +3208,9 @@
       "sourceType" : "SPARQL"
     },
     "membership" : {
-      "kind" : "RELATION",
-      "qids" : [ "java.util.ImmutableCollections$List12", [ "Q46831" ] ],
-      "relationPid" : "P31",
+      "kind" : "UNBOUNDED",
+      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
+      "relationPid" : "",
       "selectionName" : "",
       "selectionId" : "",
       "includeDescendants" : false
@@ -3276,16 +3399,480 @@
         "sourceType" : "SPARQL"
       },
       "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "summitElevation",
+      "type" : "NUMBER",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "INLINE",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "unionSourcePaths" : [ "java.util.ArrayList", [ "highestPeak.elevation" ] ],
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "UNION",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "highestPeak",
+      "type" : "ENTITY",
+      "entityClassName" : "Peak",
+      "entityDeclarationId" : "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "REFERENCE",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "NONE",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "P610",
+        "propertyLabel" : "highest point",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "CHILD_OBJECTS",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL",
+        "startingSubjects" : {
+          "@class" : "java.util.LinkedHashMap",
+          "Q1029702" : {
+            "label" : "Sierra Madre del Sur",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1049256" : {
+            "label" : "Villány Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q106540" : {
+            "label" : "Rwenzori Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1089367" : {
+            "label" : "Chugach Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1124584" : {
+            "label" : "Sierra Madre Occidental",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1132302" : {
+            "label" : "Cordillera Real",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1145416" : {
+            "label" : "Satpura Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1158071" : {
+            "label" : "Dalou Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1245603" : {
+            "label" : "Kolyma Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1422726" : {
+            "label" : "Al Hajar Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1429556" : {
+            "label" : "Sredinny Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q143014" : {
+            "label" : "Cordillera Oriental",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1433137" : {
+            "label" : "Moyen Atlas",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q144040" : {
+            "label" : "Sierra Madre Oriental",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1464606" : {
+            "label" : "Karas Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1470027" : {
+            "label" : "Front Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1475441" : {
+            "label" : "MacDonnell Ranges",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1478180" : {
+            "label" : "Tell Atlas",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1478409" : {
+            "label" : "Queen Alexandra Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q152131" : {
+            "label" : "Sudetes",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1544388" : {
+            "label" : "Wasatch Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1550766" : {
+            "label" : "Shackleton Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q155322" : {
+            "label" : "Sikhote-Alin",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q156684" : {
+            "label" : "Alaska Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1573394" : {
+            "label" : "Hamersley Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1641485" : {
+            "label" : "Prince Charles Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q167021" : {
+            "label" : "Zagros Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q170383" : {
+            "label" : "Aïr Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q170427" : {
+            "label" : "Balkan Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q178611" : {
+            "label" : "Jura Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1817102" : {
+            "label" : "Mackenzie Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q1868712" : {
+            "label" : "Loma Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q187871" : {
+            "label" : "Kunlun Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q201582" : {
+            "label" : "Pindus",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q2033447" : {
+            "label" : "Ouachita Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q206650" : {
+            "label" : "Southern Alps / Kā Tiritiri o te Moana",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q207692" : {
+            "label" : "Wuyi Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q2120979" : {
+            "label" : "Wilhelmina Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q250937" : {
+            "label" : "Black Hills",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q2597340" : {
+            "label" : "Chin Hills",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q26777" : {
+            "label" : "Sierra Nevada",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q26955" : {
+            "label" : "Sierra Nevada",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q27036" : {
+            "label" : "Sierra Madre de Chiapas",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q275491" : {
+            "label" : "Rif",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q284226" : {
+            "label" : "Taihang Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q2913098" : {
+            "label" : "Pensacola Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q293941" : {
+            "label" : "Sopron Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q309104" : {
+            "label" : "Tibesti Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q3544493" : {
+            "label" : "Executive Committee Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q35600" : {
+            "label" : "Ural Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q357546" : {
+            "label" : "Adirondack Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q359194" : {
+            "label" : "Admiralty Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q3861086" : {
+            "label" : "Prince Albert Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q4186" : {
+            "label" : "Harz",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q4198" : {
+            "label" : "Ore Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q4558" : {
+            "label" : "Cascade Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q465055" : {
+            "label" : "Eastern Ghats",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q484725" : {
+            "label" : "Alborz",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q5306381" : {
+            "label" : "Napier Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q5460053" : {
+            "label" : "Flood Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q5472" : {
+            "label" : "Hindu Kush",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q559784" : {
+            "label" : "Serra do Mar",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q574853" : {
+            "label" : "Anti-Atlas",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q584279" : {
+            "label" : "High Atlas",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q616559" : {
+            "label" : "Wrangell Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q633771" : {
+            "label" : "Owen Stanley Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q644145" : {
+            "label" : "Koryak Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q649051" : {
+            "label" : "Barisan Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q683923" : {
+            "label" : "Chersky Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q686362" : {
+            "label" : "Sierra Morena",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q695305" : {
+            "label" : "Kőszeg Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q695810" : {
+            "label" : "Bakony",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q717892" : {
+            "label" : "Visegrád Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q730673" : {
+            "label" : "Asir Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q733842" : {
+            "label" : "Suntar-Khayata Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q745846" : {
+            "label" : "Flinders Ranges",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q747843" : {
+            "label" : "Khangai Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q748435" : {
+            "label" : "Khentii Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q756096" : {
+            "label" : "Mátra",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q765874" : {
+            "label" : "Maya Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q842139" : {
+            "label" : "Annamite Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q850815" : {
+            "label" : "Buda Hills",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q855211" : {
+            "label" : "Börzsöny",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q859018" : {
+            "label" : "Catena Costiera",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q886772" : {
+            "label" : "Marrah Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q929910" : {
+            "label" : "Brooks Range",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q931210" : {
+            "label" : "Cordillera de Mérida",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q939398" : {
+            "label" : "Dângrêk Mountains",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          },
+          "Q953076" : {
+            "label" : "Mecsek",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+          }
+        }
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "MountainRange",
+          "fieldPath" : "highestPeak",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:94a8dd60-6d21-4a8b-b558-a146548af8be",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "property-value",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "label" : "highest point",
+            "property" : "P610",
+            "sourceType" : "SPARQL",
+            "valueLanguage" : ""
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
     } ] ],
     "seedQids" : [ "java.util.ArrayList", [ ] ],
     "populationSource" : {
-      "providerId" : "wikidata",
-      "operationId" : "statement-membership",
+      "providerId" : "natural-earth",
+      "operationId" : "landformPopulation",
       "parameters" : {
-        "@class" : "java.util.ImmutableCollections$MapN",
-        "includeSubclasses" : "false",
-        "property" : "P31",
-        "values" : "Q46831"
+        "@class" : "java.util.ImmutableCollections$Map1",
+        "feature" : "mountainRange"
       }
     },
     "populationMode" : "GENERATED",
@@ -3301,13 +3888,11 @@
         "contextClassDeclarationId" : ""
       },
       "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "statement-membership",
+        "providerId" : "natural-earth",
+        "operationId" : "landformPopulation",
         "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN",
-          "includeSubclasses" : "false",
-          "property" : "P31",
-          "values" : "Q46831"
+          "@class" : "java.util.ImmutableCollections$Map1",
+          "feature" : "mountainRange"
         }
       }
     }, {
@@ -3376,11 +3961,35 @@
         "contextClassDeclarationId" : ""
       },
       "recipe" : {
-        "providerId" : "natural-earth",
-        "operationId" : "landformPopulation",
+        "providerId" : "wikidata",
+        "operationId" : "statement-membership",
         "parameters" : {
-          "@class" : "java.util.ImmutableCollections$Map1",
-          "feature" : "mountainRange"
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "property" : "P17",
+          "types" : "Q46831",
+          "values" : "Q28"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_POPULATION",
+        "className" : "MountainRange",
+        "fieldPath" : "",
+        "slot" : "ADDITIONAL_CLASS_POPULATION",
+        "classDeclarationId" : "decl:94a8dd60-6d21-4a8b-b558-a146548af8be",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "statement-membership",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "fromValues" : "true",
+          "property" : "P4552",
+          "types" : "Q46831",
+          "values" : "Q513 Q583 Q1024 Q1374 Q1451 Q3375 Q3388 Q4777 Q5059 Q7296 Q13770 Q14081 Q14668 Q15127 Q32793 Q33910 Q38954 Q39231 Q39739 Q40758 Q41413 Q43105 Q43512 Q47490 Q47940 Q60967 Q62467 Q72303 Q74214 Q76309 Q81213 Q82019 Q82613 Q83659 Q104674 Q107635 Q112568 Q116675 Q120306 Q120314 Q123782 Q128841 Q130018 Q130217 Q130736 Q131230 Q140084 Q143008 Q147557 Q147826 Q148521 Q152294 Q155721 Q158526 Q159860 Q163758 Q165440 Q168714 Q172070 Q178167 Q187315 Q188982 Q189543 Q190562 Q194057 Q200935 Q203353 Q203568 Q203942 Q207132 Q207284 Q208081 Q209341 Q209528 Q210180 Q210252 Q211616 Q212836 Q213704 Q214011 Q214916 Q215138 Q216035 Q217142 Q217457 Q219986 Q221666 Q229107 Q233351 Q233836 Q235062 Q235539 Q238147 Q239485 Q247952 Q252204 Q252362 Q271700 Q272593 Q275435 Q275662 Q277441 Q286476 Q311330 Q312770 Q315110 Q316401 Q322824 Q332762 Q336749 Q341983 Q358755 Q359338 Q385753 Q422835 Q482644 Q485550 Q494645 Q498069 Q500275 Q503368 Q503433 Q504991 Q507179 Q512465 Q515059 Q524471 Q524954 Q525281 Q539772 Q540520 Q541800 Q572801 Q576184 Q578862 Q587189 Q589546 Q594387 Q594885 Q608494 Q611282 Q615337 Q617511 Q618361 Q620860 Q627508 Q630494 Q635179 Q636540 Q649162 Q657225 Q665000 Q685166 Q688645 Q689106 Q693429 Q713836 Q724367 Q725591 Q732838 Q733132 Q736047 Q737859 Q738746 Q739484 Q745231 Q746274 Q746524 Q747182 Q747618 Q748355 Q756244 Q758574 Q760819 Q768409 Q768463 Q769525 Q777434 Q777794 Q778597 Q783742 Q794684 Q807788 Q811064 Q814113 Q818467 Q819979 Q822326 Q825347 Q825709 Q827728 Q837723 Q837965 Q840735 Q845239 Q847323 Q849129 Q850051 Q860146 Q863497 Q870063 Q876273 Q885798 Q886772 Q893312 Q894703 Q897834 Q907082 Q909565 Q924312 Q925688 Q928681 Q930366 Q946035 Q947447 Q948298 Q962462 Q962856 Q976055 Q993417 Q1003282 Q1032440 Q1032812 Q1037396 Q1045888 Q1048225 Q1050238 Q1053435 Q1055837 Q1055875 Q1055965 Q1056103 Q1061148 Q1064229 Q1068860 Q1092160 Q1109058 Q1126674 Q1140075 Q1140642 Q1142554 Q1142817 Q1145743 Q1146327 Q1147144 Q1147814 Q1161258 Q1179020 Q1191219 Q1226878 Q1232136 Q1239004 Q1259006 Q1261892 Q1261909 Q1261915 Q1261935 Q1298202 Q1301520 Q1301834 Q1317383 Q1322521 Q1330376 Q1337951 Q1353678 Q1361458 Q1367141 Q1376373 Q1415428 Q1419222 Q1439530 Q1454300 Q1471391 Q1481864 Q1493617 Q1500146 Q1513944 Q1514176 Q1514665 Q1516857 Q1517182 Q1518286 Q1520376 Q1520405 Q1520855 Q1537157 Q1537198 Q1539961 Q1542459 Q1542964 Q1544340 Q1545452 Q1547446 Q1547452 Q1549215 Q1555073 Q1560829 Q1567872 Q1570683 Q1572208 Q1573762 Q1579060 Q1585737 Q1616285 Q1628389 Q1633809 Q1638549 Q1641126 Q1642538 Q1649074 Q1718336 Q1737059 Q1737731 Q1752870 Q1753509 Q1753730 Q1760978 Q1769804 Q1788401 Q1811114 Q1815535 Q1815821 Q1854502 Q1858056 Q1858227 Q1883683 Q1929197 Q1945432 Q1945447 Q1950531 Q1950593 Q1950606 Q1950800 Q1950830 Q1950836 Q1951029 Q1951561 Q1953957 Q1971319 Q2062890 Q2078034 Q2092228 Q2092378 Q2092607 Q2102394 Q2118899 Q2154955 Q2224845 Q2271725 Q2328821 Q2383371 Q2422162 Q2496852 Q2550799 Q2566649 Q2568708 Q2648857 Q2696459 Q2714342 Q2744214 Q2946767 Q2977103 Q3003173 Q3005470 Q3022142 Q3044073 Q3044581 Q3051597 Q3055081 Q3070397 Q3113296 Q3117703 Q3143042 Q3210770 Q3216533 Q3321683 Q3321738 Q3321762 Q3321804 Q3321842 Q3321901 Q3321953 Q3322001 Q3322098 Q3322162 Q3364408 Q3376469 Q3382297 Q3491681 Q3492008 Q3533921 Q3548164 Q3595688 Q3642884 Q3643513 Q3647391 Q3721036 Q3817471 Q3861688 Q3861886 Q3862020 Q3862123 Q3887576 Q4062402 Q4115817 Q4115846 Q4230794 Q4362531 Q4380977 Q4421491 Q4442785 Q4468440 Q4502055 Q4521100 Q4529821 Q4754193 Q4848635 Q4876800 Q5147805 Q5267436 Q5377995 Q5403409 Q5530346 Q5687603 Q5919800 Q5922600 Q6203420 Q6357023 Q6362901 Q6389671 Q6421145 Q6452541 Q6578056 Q6654097 Q6668076 Q6798636 Q6897936 Q6914192 Q6919585 Q6920348 Q6920797 Q6922253 Q6922678 Q6923490 Q6924042 Q6947477 Q6950349 Q7022474 Q7188265 Q7191016 Q7294662 Q7371097 Q7396563 Q7404420 Q7540328 Q7798675 Q7835655 Q7847152 Q8344261 Q8519545 Q8524981 Q8536063 Q8536271 Q8540007 Q8540195 Q11075233 Q11786221 Q11929547 Q13171265 Q13360737 Q14951222 Q15056776 Q15120698 Q17635322 Q19459387 Q19744727 Q20190966 Q20191405 Q21472459 Q21485532 Q21519918 Q21584061 Q21737779 Q21792454 Q21885237 Q21916465 Q21916518 Q21917251 Q22027674 Q22048129 Q23306705 Q23651555 Q23685928 Q23696492 Q23814924 Q23939923 Q24001512 Q24026551 Q24028774 Q24032213 Q24821596 Q24841936 Q24843788 Q24847854 Q24872503 Q25018639 Q26783773 Q26794321 Q26875277 Q26907338 Q26914610 Q26975903 Q27288676 Q27515019 Q27519827 Q27779096 Q27782811 Q27783532 Q27784509 Q27785012 Q27822359 Q27855886 Q28794266 Q28794387 Q28818890 Q28946068 Q29613993 Q29620877 Q29620880 Q29976941"
         }
       }
     } ] ],
@@ -4217,28 +4826,6 @@
       }
     }, {
       "target" : {
-        "scope" : "CLASS_POPULATION",
-        "className" : "Harbour",
-        "fieldPath" : "",
-        "slot" : "ADDITIONAL_CLASS_POPULATION",
-        "classDeclarationId" : "decl:979104a3-c977-404c-a3ef-c7534c7d3ed1",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "world-port-index",
-        "operationId" : "portPopulation",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN",
-          "archive" : "https://data.spatialworkflow.io/nga-world-port-index-2026-10-28.zip",
-          "size" : "Large",
-          "excludedUses" : "Military,Ferry",
-          "types" : "Q44782,Q15310171,Q1449240"
-        }
-      }
-    }, {
-      "target" : {
         "scope" : "CLASS_IDENTITY",
         "className" : "Harbour",
         "fieldPath" : "",
@@ -4291,6 +4878,28 @@
           "@class" : "java.util.ImmutableCollections$MapN"
         }
       }
+    }, {
+      "target" : {
+        "scope" : "CLASS_POPULATION",
+        "className" : "Harbour",
+        "fieldPath" : "",
+        "slot" : "ADDITIONAL_CLASS_POPULATION",
+        "classDeclarationId" : "decl:979104a3-c977-404c-a3ef-c7534c7d3ed1",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "world-port-index",
+        "operationId" : "portPopulation",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "archive" : "https://data.spatialworkflow.io/nga-world-port-index-2026-10-28.zip",
+          "excludedUses" : "Military,Ferry",
+          "size" : "Large",
+          "types" : "Q44782,Q15310171,Q1449240"
+        }
+      }
     } ] ],
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
@@ -4308,6 +4917,132 @@
     }
   } ] ],
   "selections" : [ "java.util.ArrayList", [ ] ],
+  "groupTemplates" : [ "java.util.ArrayList", [ {
+    "id" : "decl:99267e23-4a6d-5302-a76e-847ef28d37a0",
+    "name" : "By water type",
+    "sourceClassId" : "",
+    "memberClassId" : "decl:ce15eb42-3d3e-4191-83c5-ab6f5d0115a7",
+    "memberClassName" : "BodyOfWater",
+    "unmatchedGroupName" : "Needs review",
+    "storedReferenceGroups" : {
+      "field" : "waterBodyType",
+      "groups" : [ "java.util.ImmutableCollections$ListN", [ {
+        "id" : "decl:ce372947-55ef-5b58-ba1a-c7bde3bb4cc7",
+        "name" : "Lakes",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q23397"
+        } ] ]
+      }, {
+        "id" : "decl:d9a525cc-3983-529d-9439-1a0d08ccee8b",
+        "name" : "Bays",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q39594"
+        } ] ]
+      }, {
+        "id" : "decl:bbe164b1-daf0-5b44-b04a-42200ba40843",
+        "name" : "Seas",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q165"
+        }, {
+          "classId" : "",
+          "id" : "Q1973404"
+        }, {
+          "classId" : "",
+          "id" : "Q204894"
+        }, {
+          "classId" : "",
+          "id" : "Q986177"
+        } ] ]
+      }, {
+        "id" : "decl:1f3e3a18-8474-56de-bdab-92942d1a86ce",
+        "name" : "Straits",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q37901"
+        } ] ]
+      }, {
+        "id" : "decl:5b2ba0be-2b53-5983-8a78-242441e0dad9",
+        "name" : "Gulfs",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q1322134"
+        } ] ]
+      }, {
+        "id" : "decl:7e69b4c3-01d5-5ebb-9ba8-238cdc1b6838",
+        "name" : "Reservoirs",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q131681"
+        } ] ]
+      }, {
+        "id" : "decl:8c297c04-df6d-5ced-978c-67234ecfb641",
+        "name" : "Fjords",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q45776"
+        } ] ]
+      }, {
+        "id" : "decl:ac8b3867-fc51-5fb9-b580-c4314c41c10c",
+        "name" : "Estuaries",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q47053"
+        } ] ]
+      }, {
+        "id" : "decl:b0a0b9dd-10de-576a-a75c-18f9f0140773",
+        "name" : "Ocean currents",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q129558"
+        } ] ]
+      }, {
+        "id" : "decl:d64ad7e1-3b2a-5295-8259-eab2608594cf",
+        "name" : "Lagoons",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q187223"
+        } ] ]
+      }, {
+        "id" : "decl:f3394d54-6b53-57b5-94b9-c56272e8ecc7",
+        "name" : "Sounds",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q491713"
+        } ] ]
+      }, {
+        "id" : "decl:8f879e3f-67fd-5870-acf4-930a59d6d8e4",
+        "name" : "Oceans",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q9430"
+        } ] ]
+      }, {
+        "id" : "decl:9466e500-b049-5a6e-b804-5a9a8a1d7108",
+        "name" : "Firths",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q558116"
+        } ] ]
+      }, {
+        "id" : "decl:b04c8223-be49-5408-afce-abaa1ac097de",
+        "name" : "Coves",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q31615"
+        } ] ]
+      }, {
+        "id" : "decl:271d30c7-fffd-5507-8dce-07b441d19ea5",
+        "name" : "Inlets",
+        "values" : [ "java.util.ImmutableCollections$ListN", [ {
+          "classId" : "",
+          "id" : "Q1172599"
+        } ] ]
+      } ] ]
+    }
+  } ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ {
     "roleClassName" : "BodyOfWater",
@@ -4333,131 +5068,5 @@
       "displayName" : "Waters by Wikidata type",
       "includeSubclasses" : false
     } ] ]
-  } ] ],
-  "groupTemplates" : [ "java.util.ArrayList", [ {
-    "id" : "decl:99267e23-4a6d-5302-a76e-847ef28d37a0",
-    "name" : "By water type",
-    "sourceClassId" : "",
-    "memberClassId" : "decl:ce15eb42-3d3e-4191-83c5-ab6f5d0115a7",
-    "memberClassName" : "BodyOfWater",
-    "unmatchedGroupName" : "Needs review",
-    "storedReferenceGroups" : {
-      "field" : "waterBodyType",
-      "groups" : [ "java.util.ImmutableCollections$ListN", [ {
-          "id" : "decl:ce372947-55ef-5b58-ba1a-c7bde3bb4cc7",
-          "name" : "Lakes",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q23397"
-          } ] ]
-        }, {
-          "id" : "decl:d9a525cc-3983-529d-9439-1a0d08ccee8b",
-          "name" : "Bays",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q39594"
-          } ] ]
-        }, {
-          "id" : "decl:bbe164b1-daf0-5b44-b04a-42200ba40843",
-          "name" : "Seas",
-          "values" : [ "java.util.ImmutableCollections$ListN", [ {
-            "classId" : "",
-            "id" : "Q165"
-          }, {
-            "classId" : "",
-            "id" : "Q1973404"
-          }, {
-            "classId" : "",
-            "id" : "Q204894"
-          }, {
-            "classId" : "",
-            "id" : "Q986177"
-          } ] ]
-        }, {
-          "id" : "decl:1f3e3a18-8474-56de-bdab-92942d1a86ce",
-          "name" : "Straits",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q37901"
-          } ] ]
-        }, {
-          "id" : "decl:5b2ba0be-2b53-5983-8a78-242441e0dad9",
-          "name" : "Gulfs",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q1322134"
-          } ] ]
-        }, {
-          "id" : "decl:7e69b4c3-01d5-5ebb-9ba8-238cdc1b6838",
-          "name" : "Reservoirs",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q131681"
-          } ] ]
-        }, {
-          "id" : "decl:8c297c04-df6d-5ced-978c-67234ecfb641",
-          "name" : "Fjords",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q45776"
-          } ] ]
-        }, {
-          "id" : "decl:ac8b3867-fc51-5fb9-b580-c4314c41c10c",
-          "name" : "Estuaries",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q47053"
-          } ] ]
-        }, {
-          "id" : "decl:b0a0b9dd-10de-576a-a75c-18f9f0140773",
-          "name" : "Ocean currents",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q129558"
-          } ] ]
-        }, {
-          "id" : "decl:d64ad7e1-3b2a-5295-8259-eab2608594cf",
-          "name" : "Lagoons",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q187223"
-          } ] ]
-        }, {
-          "id" : "decl:f3394d54-6b53-57b5-94b9-c56272e8ecc7",
-          "name" : "Sounds",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q491713"
-          } ] ]
-        }, {
-          "id" : "decl:8f879e3f-67fd-5870-acf4-930a59d6d8e4",
-          "name" : "Oceans",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q9430"
-          } ] ]
-        }, {
-          "id" : "decl:9466e500-b049-5a6e-b804-5a9a8a1d7108",
-          "name" : "Firths",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q558116"
-          } ] ]
-        }, {
-          "id" : "decl:b04c8223-be49-5408-afce-abaa1ac097de",
-          "name" : "Coves",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q31615"
-          } ] ]
-        }, {
-          "id" : "decl:271d30c7-fffd-5507-8dce-07b441d19ea5",
-          "name" : "Inlets",
-          "values" : [ "java.util.ImmutableCollections$List12", [ {
-            "classId" : "",
-            "id" : "Q1172599"
-          } ] ]
-        } ] ]
-    }
   } ] ]
 }

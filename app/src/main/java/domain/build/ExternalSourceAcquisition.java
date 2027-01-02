@@ -64,6 +64,17 @@ public final class ExternalSourceAcquisition {
             FailurePolicy failurePolicy, java.util.Collection<domain.runtime.LoadedDeclaration> alreadyLoaded,
             GenerationQualityTracker quality, ExternalSourceFamilyRegistry registry,
             Set<String> selectedFamilyIds, Map<String, Set<String>> previousCandidatesByKind) throws Exception {
+        return applyWithSemanticReplay(model, pool, plan, services, log, cancellation, failurePolicy,
+                alreadyLoaded, quality, registry, selectedFamilyIds, previousCandidatesByKind, List.of());
+    }
+
+    static Applied applyWithSemanticReplay(
+            GeneratedProjectModel model, List<WikidataDynamicObject> pool, SourceExecutionPlan plan,
+            SourceRuntimeServices services, GenerationLog log, work.CancellationToken cancellation,
+            FailurePolicy failurePolicy, java.util.Collection<domain.runtime.LoadedDeclaration> alreadyLoaded,
+            GenerationQualityTracker quality, ExternalSourceFamilyRegistry registry,
+            Set<String> selectedFamilyIds, Map<String, Set<String>> previousCandidatesByKind,
+            List<WikidataDynamicObject> savedDependencies) throws Exception {
         Set<String> selected = selectedFamilyIds == null
                 ? registry.families().stream().map(ExternalSourceFamily::id)
                         .collect(java.util.stream.Collectors.toCollection(
@@ -82,8 +93,13 @@ public final class ExternalSourceAcquisition {
                 domain.datasource.wikidata.WikidataDatasourceProvider.ID,
                 wikidata.api.WikidataApiClient.class).orElse(null);
         for (int pass = 1; !producing.isEmpty() && pass <= MAX_REFERENCE_PASSES; pass++) {
+            List<WikidataDynamicObject> dependencies = pool;
+            if (!savedDependencies.isEmpty()) {
+                dependencies = new ArrayList<>(pool);
+                dependencies.addAll(savedDependencies);
+            }
             Result round = apply(model, pool, plan, services, log, cancellation,
-                    failurePolicy, registry, producing);
+                    failurePolicy, registry, producing, dependencies);
             route = mergeRounds(route, round);
             if (round.values() == 0) break;
             if (log != null) log.message("Entity-valued sources pass " + pass + " added "

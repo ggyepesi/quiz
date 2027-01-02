@@ -134,12 +134,13 @@
           <p>For a single numeric field with several dated figures, choose <strong>Latest dated numeric value</strong> and set the property and its date qualifier. Wikidata rank is applied first. Within that rank, the latest dated statement supplies the value. When all statements of that rank are undated, the first value in Wikidata's order is used.</p>
           
           <details>
-            <summary>Registered operations (19)</summary>
+            <summary>Registered operations (20)</summary>
             <div class="table-wrap"><table>
               <thead><tr><th scope="col">Operation</th><th scope="col">ID</th><th scope="col">Registry scope</th></tr></thead>
               <tbody>
               <tr><td>Creators held by chosen collections</td><td><code>collection-holdings</code></td><td>CLASS_POPULATION</td></tr>
               <tr><td>Creators ranked by collection works and sitelinks</td><td><code>collection-works-and-sitelinks</code></td><td>CLASS_POPULATION</td></tr>
+              <tr><td>Members from a field in this run</td><td><code>current-reference-members</code></td><td>CLASS_POPULATION</td></tr>
               <tr><td>Wikidata id (QID)</td><td><code>identifier</code></td><td>CLASS_IDENTITY</td></tr>
               <tr><td>Label</td><td><code>label</code></td><td>CLASS_NAMES</td></tr>
               <tr><td>Also known as</td><td><code>aliases</code></td><td>CLASS_NAMES</td></tr>
@@ -161,6 +162,8 @@
             </table></div>
           </details>
           <p><b>Members by explicit list</b> can also supply additional candidates for a class. Enter the Wikidata IDs of the instances the primary population would omit.</p>
+          <p><b>Find instances by statement</b> can supply a primary population or additional candidates. Choose which end of the statement supplies candidates and optionally restrict them by direct Wikidata type. <b>Members from a field in this run</b> adds the values of a local class’s related-objects field. The starting class is acquired first, so the population uses the links read in this run.</p>
+          <p>A single outgoing <strong>Related objects</strong> field without a configured ranking keeps a target when the best-ranked Wikidata statements identify one item. When they identify several items, Generate leaves the field empty, reports the candidates for review and keeps the statements under <strong>Sources</strong>.</p>
         </section>
         <section class="source" id="wikipedia">
           <div class="source-top"><code>wikipedia</code><span class="tag">Population, fields, and evidence</span></div>

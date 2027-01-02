@@ -197,6 +197,22 @@ public class RuleNode {
     public void   sourceLabel(String sourceLabel)
         { this.sourceLabel = sourceLabel == null ? "" : sourceLabel.trim(); }
 
+    /** Apply the same statement selection to the full root query or an identity-only query. */
+    public void relationMembership(domain.datasource.api.acquisition.PopulationRequest selection) {
+        propertyPid(selection.relationId());
+        direction(selection.fromValues() ? RuleDirection.ROOT_TO_ITEM : RuleDirection.ITEM_TO_ROOT);
+        if (!selection.values().isEmpty()) {
+            sourceQid(selection.values().getFirst().id());
+            selection.values().stream().skip(1).map(domain.datasource.EntityRef::id)
+                    .forEach(this::addAdditionalSourceQid);
+        }
+        membershipIncludesDescendants(selection.includeDescendants());
+        var condition = selection.relationCondition();
+        membershipQualifierCondition(condition == null ? null : new wikidata.QualifierCondition(
+                condition.relationId(), condition.values().stream().map(domain.datasource.EntityRef::id).toList(),
+                condition.absent()));
+    }
+
     public String propertyPid()  { return propertyPid; }
     public void   propertyPid(String propertyPid)
         { this.propertyPid = cleanPid(propertyPid); }

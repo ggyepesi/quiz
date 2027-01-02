@@ -824,7 +824,7 @@ public final class ValidationPanel extends JPanel {
             case MISSING -> "instance(s) with a missing value";
             case PRESENT -> "instance(s) with an existing value";
             case UNNAMED_REFERENCE -> "instance(s) whose reference has no name";
-            case ASSERTED_EMPTY -> "instance(s) the source reports unknown / none";
+            case ASSERTED_EMPTY -> "instance(s) the source reports unknown / none, or with several targets";
             case OVERFILLED_SINGLE ->
                     "instance(s) holding several values in a single-valued field";
             case ALL -> "instance(s)";

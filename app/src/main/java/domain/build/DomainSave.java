@@ -111,7 +111,7 @@ public final class DomainSave {
             java.util.Set.of("graphSource", "importedGraphInputs", "transformationSource", "buildOperations",
                     "excludeFromQuiz", "groupMembersOnly", "publishInstances", "populationInputIds",
                     "collectionChart", "groupedMapTemplates", "groupedMapUses", "datasourceClasses", "recordAsCard",
-                    "pageMaps");
+                    "pageMaps", "webPageSources");
 
     /**
      * Values used while mapping raw snapshot data, but not while acquiring or storing it.

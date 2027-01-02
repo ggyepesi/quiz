@@ -169,7 +169,8 @@ public final class ProjectBuild {
 
     public record MembershipReview(List<MembershipBuild.Inspection> claims,
                                    List<TemplateGroupSnapshot> groupLists, List<ReviewChoice> choices,
-                                   Map<String, Map<Identity, Viewable>> loadedMembers) {
+                                   Map<String, Map<Identity, Viewable>> loadedMembers,
+                                   List<RelationChoices.Choice> relationChoices) {
         public Map<Identity, Viewable> members(String templateId) {
             return loadedMembers.getOrDefault(templateId, Map.of());
         }
@@ -178,7 +179,7 @@ public final class ProjectBuild {
     public static MembershipReview membershipReview(GeneratedProjectModel model, DomainStorage storage,
             ManualCuration curation, QueryContext context) throws Exception {
         File snapshot = storage.snapshotFile(model.name());
-        if (!snapshot.isFile()) return new MembershipReview(List.of(), List.of(), List.of(), Map.of());
+        if (!snapshot.isFile()) return new MembershipReview(List.of(), List.of(), List.of(), Map.of(), List.of());
         var saved = ProjectLoad.read(snapshot);
         var projection = ProjectLoad.project(model, storage, snapshot, saved);
         curation.projectClasses(domain.config.ConstructInventory.of(model), storage.savedInventory(model.name()));
@@ -193,12 +194,14 @@ public final class ProjectBuild {
             loadedMembers.put(group.templateId(), TemplateGroupSnapshot.reviewMembers(model, template, saved.memberRoots()));
         }
         return new MembershipReview(MembershipBuild.inspect(model, objects, objects, curation, context), reviews,
-                curation.membershipReviewChoices(), loadedMembers);
+                curation.membershipReviewChoices(), loadedMembers,
+                RelationChoices.awaiting(model, saved.objects(), curation));
     }
 
     public static boolean hasMembershipReview(GeneratedProjectModel model) {
         return MembershipBuild.configured(model)
-                || model.groupTemplates().stream().anyMatch(template -> template.groupSource() != null);
+                || model.groupTemplates().stream().anyMatch(template -> template.groupSource() != null)
+                || RelationChoices.possible(model);
     }
 
     public record TableReviewRow(domain.provenance.TableRowEvidence evidence,
@@ -767,10 +770,12 @@ public final class ProjectBuild {
                 for (var correction : curation.corrections()) {
                     if (correction.referenceType() == null || correction.referenceType().isBlank()
                             || correction.effectivePolicy() == domain.curation.CorrectionPolicy.REMOVE_FROM_COLLECTION) continue;
-                    var ids = correction.value() instanceof java.util.Collection<?> values ? values
-                            : correction.value() == null ? List.of() : List.of(correction.value());
                     var curated = admitted.computeIfAbsent(correction.referenceType(), ignored -> new LinkedHashSet<>());
-                    ids.forEach(id -> { if (id instanceof String qid) curated.add(qid); });
+                    if (correction.value() instanceof java.util.Collection<?> values) {
+                        values.forEach(id -> { if (id instanceof String qid) curated.add(qid); });
+                    } else if (!correction.referenceIdentifier().isBlank()) {
+                        curated.add(correction.referenceIdentifier());
+                    }
                 }
                 var unreached = ReferencedClassMembers.retainReachable(model, records, admitted);
                 if (!unreached.isEmpty()) {
@@ -848,8 +853,11 @@ public final class ProjectBuild {
                     run = replace(run, generated.result());
                     groupMembership.clear();
                     ledger = GenerationRuns.ledgerAfter(ledger, run);
+                    String awaitingChoice = RelationChoices.summary(model, run.dynamicObjects(),
+                            domain.curation.ManualCuration.forSnapshot(snapshot, guard));
                     record(done, new Done(step, Action.RAN,
-                            run.dynamicObjects().size() + " objects generated"), outcome,
+                            run.dynamicObjects().size() + " objects generated"
+                                    + (awaitingChoice.isEmpty() ? "" : ". " + awaitingChoice)), outcome,
                             observer, model.name());
                 }
                 case RUN_TRANSFORMATION -> {

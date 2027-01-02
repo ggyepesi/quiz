@@ -9,6 +9,21 @@ Two parts, agreed together:
 agreed wording quoted under [Proposed directive change](#proposed-directive-change).
 The plan, in context, is in `docs/datasource-architecture.html`.
 
+## Find gaps in saved instances
+
+Open **Discovery → Wikidata → Find gaps** and select the cards to check. **Saved relation
+routes** checks the targets already found by the selected cards' recorded routes. **Wikidata
+statement** reads one outgoing property of the selected cards. Choose the **Target class**
+and the **Field to compare** when a suitable field exists. **Find property…** shows the
+properties of a selected card. The statement comparison keeps Wikidata's series ordinal
+when it is present.
+
+The **Findings** view shows missing cards, missing links and targets that need review.
+Each row links to the item and its evidence. The reason distinguishes an unretained route
+result, a missing field or link, and exclusions explained by the current population settings.
+If the field targets another domain, Find gaps checks that domain's saved cards. An
+unavailable linked domain is reported as needing review.
+
 ## Discovery from a page
 
 Open **Discovery → Wikipedia → Discover groups from Wikipedia → From a page**.
