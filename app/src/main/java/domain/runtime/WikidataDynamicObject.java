@@ -672,6 +672,13 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         viewFields = null;
     }
 
+    /** A view-only value that is available even when its source is empty. */
+    public void runtimeDerivedValue(String field, java.util.function.Supplier<Object> value) {
+        if (runtimeFields == null) runtimeFields = new LinkedHashMap<>();
+        runtimeFields.put(field, new RuntimeProjection(stored -> value.get(), false));
+        viewFields = null;
+    }
+
     /** A derived collection used only while its configured source has supplied no values. */
     public void runtimeCollectionFallback(String field, List<?> fallback) {
         if (runtimeFields == null) runtimeFields = new LinkedHashMap<>();

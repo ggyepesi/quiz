@@ -109,6 +109,8 @@ public class FieldSourceMapping {
     private Integer limit = DEFAULT_LIMIT;
 
     private String rankBy = "";
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private String presenceSourceField = "";
     private boolean rankDescending = true;
 
     private FieldProductionKind productionKind = FieldProductionKind.AUTO;
@@ -402,6 +404,10 @@ public class FieldSourceMapping {
         return excludedTypeQids;
     }
 
+    public String presenceSourceField() { return presenceSourceField; }
+
+    public void presenceSourceField(String field) { presenceSourceField = clean(field); }
+
     public String rankBy() {
         return rankBy;
     }
@@ -499,6 +505,7 @@ public class FieldSourceMapping {
         excludedTypeQids.addAll(other.excludedTypeQids);
 
         rankBy = other.rankBy;
+        presenceSourceField = other.presenceSourceField;
         rankDescending = other.rankDescending;
     }
 

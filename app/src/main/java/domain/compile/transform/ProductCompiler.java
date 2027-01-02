@@ -206,6 +206,7 @@ public final class ProductCompiler {
         }
         applyDeclaredCardinality(modeledPool, schema);
         PopulationRanks.apply(model, modeledPool, () -> schema);
+        ReferencePresence.apply(model, modeledPool);
         // Give every instance of a class the SAME field order (its ProductClass
         // order), so cards read consistently instead of each entity's raw
         // extraction-insertion order.

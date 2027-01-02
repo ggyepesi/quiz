@@ -89,7 +89,7 @@ class GeographyModelTest {
         var publication = (PopulationSelection) countries.findSelection("All countries");
         assertTrue(publication.publishesInstances(countries));
         var target = model.findClass("Countries:Country");
-        assertEquals(Set.of("countries", "basinCountries", "country"),
+        assertEquals(Set.of("countries", "basinCountries", "country", "highestPointOfCountries"),
                 model.classes().stream().filter(type -> !type.isReferenced())
                         .flatMap(type -> type.fields().stream())
                         .filter(field -> field.entityClassName().equals(target.className()))
@@ -480,6 +480,22 @@ class GeographyModelTest {
             assertEquals(Set.of("Q837", "Q148"), countryLinkIds(peak));
             assertEquals(mountainCountries.keySet(), countryLinkIds(range));
         }
+    }
+
+    @Test void highestPeakFlagsUseTheSavedRangeAndCountryLinksIndependently() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(STORAGE.snapshotFile("Geography").isFile()
+                && STORAGE.snapshotFile("Countries").isFile(), "Saved projects are not checked in");
+        var reopened = DomainCatalog.openProject(STORAGE.snapshotFile("Geography"), STORAGE.modelFile("Geography"), STORAGE);
+        var peaks = reopened.instancesOf("Peak").stream().collect(Collectors.toMap(Viewable::getIdentifier, v -> v));
+        var scenery = FieldSet.of(peaks.get("Q1301834"));
+        var kekes = FieldSet.of(peaks.get("Q747618"));
+        assertEquals(false, scenery.read("isHighestPeakOfMountainRange"));
+        assertEquals(true, scenery.read("isHighestPeakOfCountry"));
+        assertEquals(true, kekes.read("isHighestPeakOfMountainRange"));
+        assertEquals(true, kekes.read("isHighestPeakOfCountry"));
+        var unassigned = FieldSet.of(peaks.get("Q4754193"));
+        assertEquals(false, unassigned.read("isHighestPeakOfMountainRange"));
+        assertEquals(false, unassigned.read("isHighestPeakOfCountry"));
     }
 
     private static Set<String> countryLinkIds(Viewable card) {

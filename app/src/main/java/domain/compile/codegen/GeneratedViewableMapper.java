@@ -3,6 +3,8 @@ package domain.compile.codegen;
 import wikidata.WikidataIds;
 
 import domain.compile.transform.PopulationRanks;
+import domain.compile.transform.ReferencePresence;
+import domain.config.FieldProductionKind;
 import domain.compile.transform.ProductCompiler;
 import domain.config.PopulationRankField;
 import domain.provenance.InstanceSources;
@@ -120,6 +122,7 @@ public class GeneratedViewableMapper {
         if (roots == null) return out;
         var project = runtime.project();
         PopulationRanks.apply(project, roots, () -> ProductCompiler.classSchemas(project));
+        ReferencePresence.apply(project, roots);
         var reachable = WikidataObjectGraph.reachable(roots);
         prepareSourceCanonicalization(reachable);
         // Distinct instances: two roots that are the same entity (same qid, e.g. a
@@ -376,6 +379,7 @@ public class GeneratedViewableMapper {
             if (onlyIfNull && existing != null && !collection) continue;
 
             Object raw = PopulationRankField.isRank(fieldModel)
+                    || fieldModel.mapping().productionKind() == FieldProductionKind.REFERENCE_PRESENT
                     ? source.viewFieldValues().get(fieldModel.name())
                     : source.get(fieldModel.name());
             if (raw == null) continue;

@@ -86,6 +86,7 @@ public final class ConfigurationReferenceInventory {
         COMPANION_ROLE_FIELD,
         INVERSE_FIELD,
         UNION_SOURCE_FIELD,
+        REFERENCE_PRESENCE_FIELD,
         POPULATION_RANK_FIELD,
         RANKED_CANDIDATE_FIELD,
         OWNED_FIELD_OVERRIDE,
@@ -578,6 +579,8 @@ public final class ConfigurationReferenceInventory {
             addLocalField(entries, project, owner, source, mapping.rankBy(),
                     Relation.POPULATION_RANK_FIELD, "class ranking field");
         }
+        addLocalField(entries, project, owner, source, mapping.presenceSourceField(),
+                Relation.REFERENCE_PRESENCE_FIELD, "reference field supplying the flag");
         addLocalField(entries, project, owner, source, field.membershipMapField(),
                 Relation.GROUP_MEMBERSHIP_MAP_FIELD, "map keys supplying group members");
         var chart = field.collectionChart();

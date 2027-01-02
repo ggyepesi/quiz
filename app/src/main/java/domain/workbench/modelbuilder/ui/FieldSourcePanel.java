@@ -174,6 +174,7 @@ public class FieldSourcePanel extends JPanel {
     private FormRow inverseFieldRow;
     private FormRow exactInverseSourceRow;
     private FormRow populationRankRow;
+    private FormRow referencePresenceRow;
     private FormRow unionSourcesRow;
     private FormRow unionFilterFieldRow;
     private FormRow unionFilterValueRow;
@@ -328,10 +329,12 @@ public class FieldSourcePanel extends JPanel {
     private final JComboBox<FieldProductionKind> productionBox =
             new JComboBox<>(java.util.Arrays.stream(FieldProductionKind.values())
                     .filter(kind -> kind != FieldProductionKind.OWNER_REFERENCE
+                            && kind != FieldProductionKind.REFERENCE_PRESENT
                             && !StatementMapFields.isMapProduction(kind))
                     .toArray(FieldProductionKind[]::new));
     private final JComboBox<String> inverseFieldBox = new JComboBox<>();
     private final JComboBox<String> populationRankBox = new JComboBox<>();
+    private final JComboBox<String> referencePresenceBox = new JComboBox<>();
     private final JCheckBox exactInverseSource = new JCheckBox("Exclude subclasses of the source class");
     // A union's sources are picked from the owning class's declared field tree with
     // the finite field picker the quiz key uses; a typed path is how a model drifts
@@ -892,6 +895,7 @@ public class FieldSourcePanel extends JPanel {
                 && production != FieldProductionKind.INVERT
                 && production != FieldProductionKind.UNION
                 && production != FieldProductionKind.POPULATION_RANK
+                && production != FieldProductionKind.REFERENCE_PRESENT
                 && production != FieldProductionKind.OWNER_REFERENCE
                 && production != FieldProductionKind.STATEMENT_SUBJECT
                 && production != FieldProductionKind.STATEMENT_OBJECT
@@ -1411,7 +1415,20 @@ public class FieldSourcePanel extends JPanel {
             if (kind == mapKind && choices.getIndexOf(mapKind) < 0) choices.addElement(mapKind);
             if (kind != mapKind) choices.removeElement(mapKind);
         }
+        refreshPresenceChoice();
         productionBox.setSelectedItem(kind);
+    }
+
+    private void refreshPresenceChoice() {
+        var choices = (DefaultComboBoxModel<FieldProductionKind>) productionBox.getModel();
+        var presence = FieldProductionKind.REFERENCE_PRESENT;
+        int offered = choices.getIndexOf(presence);
+        if (typeBox.getSelectedItem() == FieldType.BOOLEAN && shapeBox.getSelectedItem() == FieldCardinality.SINGLE) {
+            if (offered < 0) choices.addElement(presence);
+        } else if (offered >= 0) {
+            if (productionBox.getSelectedItem() == presence) productionBox.setSelectedItem(FieldProductionKind.AUTO);
+            choices.removeElementAt(offered);
+        }
     }
 
     private void refreshSourceContexts(OwnedComponentSite selectedSite) {
@@ -2507,6 +2524,8 @@ public class FieldSourcePanel extends JPanel {
         subjectBox.removeAllItems();
         matchValueBox.removeAllItems();
         matchRoleBox.removeAllItems();
+        referencePresenceBox.removeAllItems();
+        referencePresenceBox.addItem("");
         populationRankBox.removeAllItems();
         populationRankBox.addItem("");
 
@@ -2533,6 +2552,8 @@ public class FieldSourcePanel extends JPanel {
             FieldSourceMapping m = field.mapping();
             PopulationRankField.measures(projectModel, owner, field).forEach(populationRankBox::addItem);
             if (PopulationRankField.isRank(field)) populationRankBox.setSelectedItem(m.rankBy());
+            ReferencePresenceField.sources(projectModel, owner).forEach(referencePresenceBox::addItem);
+            referencePresenceBox.setSelectedItem(m.presenceSourceField());
             subjectBox.setSelectedItem(
                     m.subjectField().isEmpty() ? "source" : m.subjectField());
             matchValueBox.setSelectedItem(m.matchValueField());
@@ -2550,6 +2571,7 @@ public class FieldSourcePanel extends JPanel {
         applicable(unionFilterFieldRow, pk == FieldProductionKind.UNION);
         applicable(unionFilterValueRow, pk == FieldProductionKind.UNION);
         applicable(populationRankRow, pk == FieldProductionKind.POPULATION_RANK);
+        applicable(referencePresenceRow, pk == FieldProductionKind.REFERENCE_PRESENT);
         // A DATE field (Auto production) can overlay its value from a referenced
         // date — year ← via.source (e.g. edition.date) — a field-level transform
         // that composes with the field's own source. Enable via (Subject field) +
@@ -2667,6 +2689,7 @@ public class FieldSourcePanel extends JPanel {
         inverseFieldRow = FormRow.add(form, c, y++, "Inverse of:", inverseFieldBox);
         exactInverseSourceRow = FormRow.add(form, c, y++, "Source scope:", exactInverseSource);
         populationRankRow = FormRow.add(form, c, y++, "Rank by field:", populationRankBox);
+        referencePresenceRow = FormRow.add(form, c, y++, "Reference field:", referencePresenceBox);
         unionSourcesRow = FormRow.add(form, c, y++, "Union of fields:",
                 unionSourcesHolder);
         unionFilterFieldRow = FormRow.add(form, c, y++, "Filter by field on each member", unionFilterField);
@@ -3148,6 +3171,7 @@ public class FieldSourcePanel extends JPanel {
         }
 
         typeBox.addActionListener(e -> {
+            refreshPresenceChoice();
             refreshReadingRows();
             updateRecommendation();
             refreshStatementFieldControls();
@@ -3164,6 +3188,7 @@ public class FieldSourcePanel extends JPanel {
             refreshTextPassageDestinations();
         });
         shapeBox.addActionListener(e -> {
+            refreshPresenceChoice();
             refreshReadingRows();
             updateRecommendation();
             refreshStatementFieldControls();
@@ -3642,6 +3667,13 @@ public class FieldSourcePanel extends JPanel {
         domain.datasource.api.SourceBinding datasourceBinding;
         WikidataValueFilterOperator filter = operatorOf((String) filterOpBox.getSelectedItem());
         Double filterValue;
+        boolean referencePresence = pk == FieldProductionKind.REFERENCE_PRESENT;
+        String presenceSource = selectedText(referencePresenceBox);
+        if (referencePresence && (definition.type() != FieldType.BOOLEAN
+                || definition.cardinality() != FieldCardinality.SINGLE
+                || !ReferencePresenceField.sources(projectModel, owner).contains(presenceSource))) {
+            return new WriteResult("Choose a reference field and a single Boolean result.", "", false);
+        }
         boolean populationRank = pk == FieldProductionKind.POPULATION_RANK;
         if (populationRank && (definition.type() != FieldType.NUMBER
                 || definition.cardinality() != FieldCardinality.SINGLE)) {
@@ -3656,7 +3688,7 @@ public class FieldSourcePanel extends JPanel {
         int limit = field.mapping().limit();
         var subjects = relatedLookup ? configuredStartingSubjects() : null;
         try {
-            datasourceBinding = !populationRank && selectedSourceType() == FieldSourceType.DATASOURCE
+            datasourceBinding = !populationRank && !referencePresence && selectedSourceType() == FieldSourceType.DATASOURCE
                     ? editedDatasourceBinding() : null;
             filterValue = filter == null ? null : editedNumericFilterValue();
             if (WikipediaTableReferenceFieldOperation.readsReferences(datasourceBinding)) {
@@ -3700,6 +3732,7 @@ public class FieldSourcePanel extends JPanel {
 
         FieldSourceMapping m = field.mapping();
         if (populationRank || PopulationRankField.isRank(field)) m.rankBy(populationRank ? rankMeasure : "");
+        m.presenceSourceField(referencePresence ? presenceSource : "");
         boolean editedValueRestriction = supportsAllowedEntityValues(definition, selectedSourceType(), pk);
         boolean hadValueRestriction = supportsAllowedEntityValues(field.definition(), m.sourceType(),
                 m.productionKind());
@@ -3774,7 +3807,7 @@ public class FieldSourcePanel extends JPanel {
         boolean statementObject = pk == FieldProductionKind.STATEMENT_OBJECT;
         boolean statementParticipants =
                 pk == FieldProductionKind.STATEMENT_PARTICIPANTS;
-        if (ownedComponent || inverse || union || populationRank || statementSubject || statementObject) {
+        if (ownedComponent || inverse || union || populationRank || referencePresence || statementSubject || statementObject) {
             // The edge itself is the producer. The component's declared fields load
             // their own properties using the owner's identifier.
             m.propertyPid("");
@@ -3783,8 +3816,8 @@ public class FieldSourcePanel extends JPanel {
             m.valueLanguage("");
             m.qualifierCondition(null);
             m.qualifierDateMode(QualifierDateMode.YEAR);
-            if (populationRank) m.sourceType(FieldSourceType.SPARQL);
-            if (populationRank || statementSubject || statementObject) {
+            if (populationRank || referencePresence) m.sourceType(FieldSourceType.SPARQL);
+            if (populationRank || referencePresence || statementSubject || statementObject) {
                 // Every OTHER producer goes with it. Clearing only the bindings left
                 // the fallback mapping and the category rule standing, and the next
                 // save re-derived their bindings from those — so the field came back
@@ -4121,6 +4154,7 @@ public class FieldSourcePanel extends JPanel {
                     + "preserving their order and removing duplicates.<br><i>Example:</i> "
                     + "allMoons = moons + moonKinds.moons.</html>";
             case POPULATION_RANK -> "Rank all loaded instances of this class by a numeric field, highest first.";
+            case REFERENCE_PRESENT -> "True when the selected reference field has a value on this card.";
             case OWNER_REFERENCE -> "<html><b>Owner reference</b> — <b>derived</b>, "
                     + "not fetched: the instance at the production site that produced "
                     + "this owned instance. Declared once on every Owned class; it is "

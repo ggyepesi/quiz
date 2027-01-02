@@ -161,6 +161,12 @@ public final class GeneratedProjectModelValidator {
             validateOwnedComponentFields(project, clazz, problems);
             for (var field : clazz.fields()) {
                 if (field == null) continue;
+                if (field.mapping().productionKind() == FieldProductionKind.REFERENCE_PRESENT
+                        && (field.type() != FieldType.BOOLEAN || field.cardinality() != FieldCardinality.SINGLE
+                                || !ReferencePresenceField.sources(project, clazz).contains(field.mapping().presenceSourceField()))) {
+                    problems.add(Problem.error(path(clazz, field),
+                            "A reference flag is a single Boolean and needs a reference field on its class."));
+                }
                 if (PopulationRankField.isRank(field)) {
                     if (field.type() != FieldType.NUMBER || field.cardinality() != FieldCardinality.SINGLE) {
                         problems.add(Problem.error(path(clazz, field), "A class rank holds one number."));
