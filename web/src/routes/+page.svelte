@@ -76,10 +76,9 @@
     return loadScope(group, true);
   }
 
-  async function selectGroup(group) {
-    clearNavigation();
-    await loadScope(group);
-    content.scrollTop = 0;
+  function selectGroup(group) {
+    if (showingGroup && activeGroup === group) return;
+    return visitScope(() => loadScope(group));
   }
 
   async function loadScope(group, readGroups = false) {
@@ -122,14 +121,29 @@
   }
 
   function selectClass(t) {
-    clearNavigation();
-    return selectType(t);
+    if (t === type) return;
+    return visitScope(() => selectType(t));
   }
 
   function selectCard(item) {
-    if (showingGroup) return navigate(item, null, null);
-    clearNavigation();
-    return open(item);
+    if (isSelected(item) && !mapView) return open(item);
+    return navigate(item, null, selected);
+  }
+
+  async function visitScope(change) {
+    const origin = navigationOrigin(selected);
+    returnViews = [...returnViews, origin];
+    mapView = null;
+    mapError = '';
+    try {
+      await change();
+      await tick();
+      content.scrollTop = 0;
+      list.scrollTop = 0;
+    } catch (failure) {
+      await goBack();
+      throw failure;
+    }
   }
 
   async function moveHit(direction) {
@@ -137,8 +151,7 @@
     const count = filtered.length;
     const index = currentHit < 0 ? (direction > 0 ? 0 : count - 1) : (currentHit + direction + count) % count;
     const item = filtered[index];
-    if (showingGroup) await navigate(item, null, null);
-    else await open(item);
+    await navigate(item, null, selected);
     await tick();
     content.scrollTop = 0;
     list.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
@@ -151,22 +164,17 @@
   }
 
   function showList() {
-    clearNavigation();
-    if (showingGroup) return selectGroup('');
-    selected = null;
-  }
-
-  function clearNavigation() {
-    returnViews = [];
-    mapView = null;
-    mapError = '';
+    return visitScope(() => {
+      if (showingGroup) return loadScope('');
+      selected = null;
+    });
   }
 
   function navigationOrigin(card, mapFocus = null) {
     const fromCurrentScope = !card || card === selected || card.type === type;
     return { card, type: fromCurrentScope ? type : card.type,
       group: fromCurrentScope ? activeGroup : '', query: fromCurrentScope ? q : '', scrollTop: content.scrollTop,
-      map: mapView, mapFocus };
+      listScrollTop: list.scrollTop, map: mapView, mapFocus };
   }
 
   async function showMap(card, field) {
@@ -310,6 +318,7 @@
 
   async function goBack() {
     const origin = returnViews.at(-1);
+    if (!origin) return;
     mapError = '';
     if (origin.type !== type) await selectType(origin.type, origin.group);
     else if (origin.group !== activeGroup) await loadScope(origin.group);
@@ -319,6 +328,7 @@
     returnViews = returnViews.slice(0, -1);
     await tick();
     content.scrollTop = origin.scrollTop;
+    list.scrollTop = origin.listScrollTop;
     if (origin.mapFocus) {
       content.querySelector(`[data-map-card="${CSS.escape(origin.mapFocus)}"]`)?.focus({ preventScroll: true });
     } else if (origin.mapField != null) {
@@ -355,6 +365,13 @@
   {#if error}
     <div class="banner">{error}</div>
   {/if}
+
+  <div class="browse-navigation">
+    <button class="card-back" onclick={goBack} disabled={!returnViews.length || loadingList || loadingCard}>← Back</button>
+    {#if (selected || showingGroup) && !mapView && !loadingCard}
+      <button class="back-mobile" onclick={showList}>List</button>
+    {/if}
+  </div>
 
   <div class="body" class:show-detail={!!selected || !!showingGroup}>
     <aside class="sidebar">
@@ -402,14 +419,6 @@
       {/if}
       {#if cards.length || showingGroup}
         <div class="content-inner" class:empty-dock={(!selected && !showingGroup) || loadingCard}>
-          {#if (selected || mapView || showingGroup) && !loadingCard}
-            {#if !mapView}
-              <button class="back-mobile" onclick={showList}>← List</button>
-            {/if}
-            {#if returnViews.length}
-              <button class="card-back" onclick={goBack}>← Back</button>
-            {/if}
-          {/if}
           {#if mapView}
             <CardMap map={mapView.map} extent={mapView.extent} appearance={mapView.appearance} loading={mapLoading}
               bind:fieldTab={() => mapView?.fieldTab, (fieldTab) => { mapView = { ...mapView, fieldTab }; }}
@@ -517,7 +526,9 @@
   .count { padding: 8px 12px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12px; }
 
   .content { overflow-y: auto; min-height: 0; min-width: 0; }
-  .card-back { margin-bottom: 12px; color: var(--accent); }
+  .browse-navigation { display: flex; gap: 12px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+  .card-back { color: var(--accent); }
+  .card-back:disabled { color: var(--faint); cursor: default; }
   .content-inner { max-width: 720px; margin: 0 auto; padding: 26px 24px; }
   .content-inner.empty-dock { padding: 0; }
   .group-detail h1 { margin: 0 0 18px; font-size: 24px; }
@@ -539,7 +550,6 @@
 
   .back-mobile {
     display: none;
-    margin-bottom: 12px;
     color: var(--accent);
     font-weight: 600;
   }

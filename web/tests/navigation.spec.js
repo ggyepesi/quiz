@@ -61,6 +61,45 @@ test('Browse chooses a domain and then one of its classes from two dropdowns', a
   await expect.poll(() => lists.at(-1)).toBe('Mythology:Character');
 });
 
+test('Browse Back stays visible and returns through card selections and class changes', async ({ page }) => {
+  const peak = 'Geography:Peak';
+  const range = 'Geography:MountainRange';
+  const scenery = { type: peak, id: 'Q1301834', name: 'Mount Scenery' };
+  const barbeau = { type: peak, id: 'Q807788', name: 'Barbeau Peak' };
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const path = decodeURIComponent(url.pathname);
+    if (path === '/api/domains') return route.fulfill({ json: [{ name: 'Geography', types: [peak, range] }] });
+    if (path === '/api/groups') return route.fulfill({ json: null });
+    if (path === '/api/viewables') return route.fulfill({ json: url.searchParams.get('type') === peak ? [scenery, barbeau] : [] });
+    const item = [scenery, barbeau].find(value => path.endsWith('/' + value.id));
+    return item ? route.fulfill({ json: { ...item, fields: [
+      { name: 'Sources', kind: 'list', size: 2, open: false, values: ['First source', 'Second source'] }
+    ] } }) : route.fulfill({ status: 404 });
+  });
+
+  await page.goto('/');
+  const back = page.getByRole('button', { name: '← Back', exact: true });
+  await expect(back).toBeVisible();
+  await expect(back).toBeDisabled();
+  const list = page.locator('.list');
+  const title = page.locator('main .card.heading:visible .name');
+  await list.getByRole('button', { name: scenery.name }).click();
+  await page.getByRole('button', { name: 'Sources (2)' }).click();
+  await list.getByRole('button', { name: barbeau.name }).click();
+  await expect(title).toHaveText(barbeau.name);
+  await page.getByLabel('Class').selectOption(range);
+  await expect(title).toHaveCount(0);
+  await back.click();
+  await expect(title).toHaveText(barbeau.name);
+  await back.click();
+  await expect(title).toHaveText(scenery.name);
+  await expect(page.getByText('Second source')).toBeVisible();
+  await back.click();
+  await expect(title).toHaveCount(0);
+  await expect(back).toBeDisabled();
+});
+
 test('a card moves to a window and back with its fields and source visibility', async ({ page }) => {
   const country = 'Countries:Country';
   const countries = [
@@ -283,7 +322,7 @@ test('Afghanistan opens Pamir and Wakhi, and Back restores both scroll positions
   await wakhiRow.click();
   await expect(panel.getByText('wbl', { exact: true })).toBeVisible();
 
-  const back = panel.getByRole('button', { name: '← Back', exact: true });
+  const back = page.getByRole('button', { name: '← Back', exact: true });
   await back.click();
   await expect(membersRegion).toBeVisible();
   await expect(group).toHaveValue('Pamir');

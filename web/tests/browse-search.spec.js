@@ -52,7 +52,7 @@ test('Browse counts, highlights, and steps through case-insensitive name hits', 
   await expect(count).toHaveText('2 of 2 hits');
   await search.press('Shift+Enter');
   await expect(count).toHaveText('1 of 2 hits');
-  await expect(page.getByRole('button', { name: '← Back', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '← Back', exact: true })).toBeEnabled();
 
   await search.fill('.');
   await expect(count).toHaveText('0 hits');
@@ -81,9 +81,13 @@ test('on a phone, hit navigation stays visible on cards and Back returns to the 
   await next.click();
   await expect(count).toHaveText('2 of 2 hits');
   await expect(page.locator('main .card.heading:visible .name')).toHaveText(jan.name);
-  await page.getByRole('button', { name: '← Back', exact: true }).click();
+  const back = page.getByRole('button', { name: '← Back', exact: true });
+  await back.click();
+  await expect(page.locator('main .card.heading:visible .name')).toHaveText(pieter.name);
+  await back.click();
   await expect(page.getByRole('heading', { name: group.name })).toBeVisible();
   await expect(search).toHaveValue('the');
   await expect(count).toHaveText('2 hits');
-  await expect(page.getByRole('button', { name: '← Back', exact: true })).toHaveCount(0);
+  await back.click();
+  await expect(page.getByRole('combobox', { name: 'Group' })).toHaveValue('');
 });
