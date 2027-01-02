@@ -5,7 +5,10 @@ import java.util.List;
 
 /** A saved Discovery rule for reading names from labelled rows of a set of web pages. */
 public record WebPageSource(String name, List<String> pages, String fieldLabel, NameText nameText,
-                            String classDeclarationId) {
+                            String classDeclarationId, String matchType) {
+    /** The match type a new source starts with: human. */
+    public static final String PEOPLE = "Q5";
+
     public static final int MAX_PAGES = 20;
 
     public enum NameText {
@@ -21,6 +24,7 @@ public record WebPageSource(String name, List<String> pages, String fieldLabel, 
         name = strip(name);
         fieldLabel = strip(fieldLabel);
         classDeclarationId = strip(classDeclarationId);
+        matchType = strip(matchType).toUpperCase(java.util.Locale.ROOT);
         pages = pages == null ? List.of() : pages.stream().filter(java.util.Objects::nonNull).map(String::strip)
                 .filter(page -> !page.isEmpty()).distinct().toList();
     }
@@ -31,6 +35,9 @@ public record WebPageSource(String name, List<String> pages, String fieldLabel, 
         if (fieldLabel.isEmpty()) return "Enter the label shown beside the name.";
         if (nameText == null) return "Choose which text supplies the name.";
         if (classDeclarationId.isEmpty()) return "Choose the class to check for saved cards.";
+        if (!wikidata.WikidataIds.isQid(matchType)) {
+            return "Enter the Wikidata item whose instances the names are matched against, such as Q5 (human).";
+        }
         if (pages.isEmpty() || pages.size() > MAX_PAGES) return "Enter between 1 and " + MAX_PAGES + " source pages.";
         for (String page : pages) {
             try {

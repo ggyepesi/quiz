@@ -119,10 +119,10 @@ class CitedGroupDiscoveryTest {
         var group = CitedGroupDiscovery.match(List.of(name("Q91", "The Circle", "")), passages,
                 List.of(member("Q91", "Q21", "Ada River", "", "P463")), 2).candidates().getFirst();
         var rows = MuseumRosterMembers.match(group, List.of(
-                new WikidataBinding(Map.of("museumName", "Béla Lake", "person", "Q22", "label", "Bela Lake")),
-                new WikidataBinding(Map.of("museumName", "Béla Lake", "person", "Q23", "label", "Béla Lake",
+                new WikidataBinding(Map.of("citedName", "Béla Lake", "item", "Q22", "label", "Bela Lake")),
+                new WikidataBinding(Map.of("citedName", "Béla Lake", "item", "Q23", "label", "Béla Lake",
                         "description", "writer")),
-                new WikidataBinding(Map.of("museumName", "Other Person", "person", "Q24"))));
+                new WikidataBinding(Map.of("citedName", "Other Person", "item", "Q24"))));
         assertEquals(List.of("Ada River", "Béla Lake", "Clara Moss"),
                 rows.stream().map(MuseumRosterMembers.Member::name).toList());
         assertEquals(List.of("Q21"), rows.getFirst().choices().stream()

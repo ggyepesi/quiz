@@ -11,19 +11,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Batched exact label or alias lookups shared by the cited-name previews. */
-final class NamedPeople {
+/** Batched exact label or alias lookups of one type's instances, shared by the cited-name previews. */
+final class NamedInstances {
     private static final int ROW_LIMIT = 2_000;
 
-    private NamedPeople() { }
+    private NamedInstances() { }
 
-    static List<WikidataBinding> lookup(List<String> names, QueryContext context) throws Exception {
+    static List<WikidataBinding> lookup(List<String> names, String type, QueryContext context) throws Exception {
         var matches = new ArrayList<WikidataBinding>();
         for (int start = 0; start < names.size(); start += 30) {
             context.cancellation().throwIfCancelled();
             var batch = names.subList(start, Math.min(start + 30, names.size()));
-            String query = WikidataQueryBuilder.peopleNamed(batch, ROW_LIMIT + 1);
-            matches.addAll(context.step("Match named people", "Wikidata", query,
+            String query = WikidataQueryBuilder.instancesNamed(batch, type, ROW_LIMIT + 1);
+            matches.addAll(context.step("Match names to instances of " + type, "Wikidata", query,
                     Map.of("Names", String.join(", ", batch)), step -> {
                         var rows = WikidataAccess.sparql(context, Datasource.WIKIDATA).query(query);
                         if (rows.size() > ROW_LIMIT) {

@@ -130,8 +130,9 @@ public class WikidataQueryBuilder {
                 .build();
     }
 
-    /** Exact label or alias matches of people named in a cited list. */
-    public static String peopleNamed(Collection<String> names, int rowLimit) {
+    /** Exact label or alias matches, among instances of {@code type}, of the names in a cited list. */
+    public static String instancesNamed(Collection<String> names, String type, int rowLimit) {
+        if (!wikidata.WikidataIds.isQid(type)) throw new IllegalArgumentException("Match type must be a Wikidata item: " + type);
         var terms = new StringJoiner(" ");
         names.forEach(name -> {
             String literal = "\"" + sparqlString(name) + "\"";
@@ -139,13 +140,13 @@ public class WikidataQueryBuilder {
                 terms.add(literal + "@" + language.trim());
             }
         });
-        return new WikidataQueryBuilder().select("museumName", "person", "label", "description")
+        return new WikidataQueryBuilder().select("citedName", "item", "label", "description")
                 .rawWhere("hint:Query hint:optimizer \"None\" .")
-                .rawWhere("VALUES ?museumName { " + terms + " }")
-                .triple("?person", "(rdfs:label|skos:altLabel)", "?museumName")
-                .truthy("?person", "P31", "wd:Q5")
-                .optional("?person rdfs:label ?label . " + LabelService.labelFilter("label", null))
-                .optional("?person schema:description ?description . "
+                .rawWhere("VALUES ?citedName { " + terms + " }")
+                .triple("?item", "(rdfs:label|skos:altLabel)", "?citedName")
+                .truthy("?item", "P31", "wd:" + type)
+                .optional("?item rdfs:label ?label . " + LabelService.labelFilter("label", null))
+                .optional("?item schema:description ?description . "
                         + "FILTER(LANG(?description) = \"" + LabelService.searchLanguage(null) + "\")")
                 .limit(rowLimit)
                 .build();

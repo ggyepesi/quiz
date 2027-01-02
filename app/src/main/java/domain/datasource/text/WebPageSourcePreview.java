@@ -74,9 +74,9 @@ public final class WebPageSourcePreview implements Query<WebPageSourcePreview.Re
             }
         }
         var identities = new LinkedHashMap<String, Map<String, Identity>>();
-        for (var row : NamedPeople.lookup(List.copyOf(names.keySet()), context)) {
-            String name = row.value("museumName");
-            String qid = row.qid("person");
+        for (var row : NamedInstances.lookup(List.copyOf(names.keySet()), source.matchType(), context)) {
+            String name = row.value("citedName");
+            String qid = row.qid("item");
             if (!names.containsKey(name) || !WikidataIds.isQid(qid)) continue;
             String label = row.value("label");
             identities.computeIfAbsent(name, ignored -> new LinkedHashMap<>()).putIfAbsent(qid,

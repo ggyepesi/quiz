@@ -33,7 +33,7 @@ class WebPageSourcePreviewTest {
         String signature = DomainSave.signature(model);
         assertFalse(signature.isBlank());
         var source = new WebPageSource("Gallery", List.of(first), "Artist", WebPageSource.NameText.LINK_TEXT,
-                target.declarationId());
+                target.declarationId(), "Q5");
         model.putWebPageSource(null, source);
         assertEquals(signature, DomainSave.signature(model));
 
@@ -44,7 +44,7 @@ class WebPageSourcePreviewTest {
         assertEquals(List.of(source), reopened.webPageSources());
         assertEquals("Painter", reopened.findClassById(source.classDeclarationId()).className());
         var edited = new WebPageSource(source.name(), List.of(first, second, third, noCredit, unreadable),
-                source.fieldLabel(), source.nameText(), source.classDeclarationId());
+                source.fieldLabel(), source.nameText(), source.classDeclarationId(), source.matchType());
         reopened.putWebPageSource(source, edited);
         Map<String, String> html = Map.of(
                 first, page("First work", "<table><tr><th>Artist</th><td><a href='/1'>Ada Ács</a> 1930–2001</td></tr></table>"),
@@ -82,6 +82,6 @@ class WebPageSourcePreviewTest {
     }
 
     private static Map<String, String> row(String name, String qid) {
-        return Map.of("museumName", name, "person", "http://www.wikidata.org/entity/" + qid, "label", name);
+        return Map.of("citedName", name, "item", "http://www.wikidata.org/entity/" + qid, "label", name);
     }
 }

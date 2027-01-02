@@ -25,7 +25,7 @@ class WebPageSourcePersistenceTest {
         var painter = new GeneratedClassModel("Painter");
         model.rootClass(painter);
         var good = new WebPageSource("Gallery", List.of("https://gallery.example/objects/13"), "Artist",
-                WebPageSource.NameText.LINK_TEXT, painter.declarationId());
+                WebPageSource.NameText.LINK_TEXT, painter.declarationId(), "Q5");
         model.putWebPageSource(null, good);
         var store = new GeneratedProjectModelStore();
         var file = temp.resolve("fixture.model.json").toFile();
@@ -42,7 +42,16 @@ class WebPageSourcePersistenceTest {
         assertTrue(refused.getMessage().contains("Web page sources"), refused.getMessage());
         assertThrows(IllegalArgumentException.class, () -> reopened.putWebPageSource(null,
                 new WebPageSource("Other", List.of("ftp://x"), "Artist", WebPageSource.NameText.LINK_TEXT,
-                        painter.declarationId())), "a new broken source is refused where it is applied");
+                        painter.declarationId(), "Q5")), "a new broken source is refused where it is applied");
+
+        var museums = new WebPageSource("Museums", List.of("https://gallery.example/objects/13"), "Museum",
+                WebPageSource.NameText.LINK_TEXT, painter.declarationId(), "q33506");
+        assertEquals("Q33506", museums.matchType());
+        assertTrue(wikidata.query.WikidataQueryBuilder.instancesNamed(List.of("Louvre"), museums.matchType(), 10)
+                .contains("wd:Q33506"), "the lookup matches instances of the configured type");
+        assertTrue(new WebPageSource("Other", List.of("https://gallery.example/objects/13"), "Artist",
+                WebPageSource.NameText.LINK_TEXT, painter.declarationId(), "human").problem()
+                .startsWith("Enter the Wikidata item"));
 
         reopened.removeWebPageSource(broken);
         store.save(reopened, file);

@@ -973,6 +973,29 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             }
             groupTemplateSummary.setText(description);
             layout.show(cardPanel, "group-template");
+        } else if (selected instanceof domain.config.WebPageSource
+                || selected == SingleRootClassModelPanel.ConfigurationSection.WEB_PAGE_SOURCES) {
+            effectiveClassPanel.clear();
+            kindHeader.setVisible(false);
+            showImportedNotice(null);
+            previewGroups.setVisible(false);
+            String description;
+            if (selected instanceof domain.config.WebPageSource source) {
+                var target = projectModel.findClassById(source.classDeclarationId());
+                description = source.name() + "\n\nRow label: " + source.fieldLabel()
+                        + "\nName from: " + source.nameText()
+                        + "\nMatch: exact Wikidata label or alias of an instance of " + source.matchType()
+                        + "\nTarget class: " + (target == null ? "not in the model" : target.className())
+                        + "\n\nPages\n" + String.join("\n", source.pages())
+                        + "\n\nEdit, preview or remove it in Discovery under Web page sources.";
+                if (!source.problem().isEmpty()) description += "\n\nNeeds fixing: " + source.problem();
+            } else {
+                description = "Web page sources are added in Discovery with Add source….";
+            }
+            String problem = projectModel.webPageSourceProblem();
+            if (!problem.isEmpty()) description += "\n\n" + problem + " Fix or remove it in Discovery before saving.";
+            groupTemplateSummary.setText(description);
+            layout.show(cardPanel, "group-template");
         } else if (selected instanceof DatasourceClass || selected instanceof DatasourceClass.Method
                 || selected == SingleRootClassModelPanel.ConfigurationSection.DATASOURCE_CLASSES) {
             effectiveClassPanel.clear();
@@ -1155,6 +1178,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             return projectModel.groupTemplates().contains(template);
         }
         if (value instanceof domain.config.PageMap map) return projectModel.pageMaps().stream().anyMatch(entry -> entry == map);
+        if (value instanceof domain.config.WebPageSource source) return projectModel.webPageSources().contains(source);
         if (value instanceof DatasourceClass declaration) return projectModel.datasourceClasses().contains(declaration);
         if (value instanceof DatasourceClass.Method method) return projectModel.datasourceClasses().contains(method.owner());
         if (value instanceof GroupedMapTemplate template) return projectModel.groupedMapTemplates().contains(template);

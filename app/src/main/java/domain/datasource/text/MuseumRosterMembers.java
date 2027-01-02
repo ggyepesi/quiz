@@ -53,7 +53,7 @@ public record MuseumRosterMembers(Candidate group) implements Query<List<MuseumR
 
     @Override public List<Member> execute(QueryContext context) throws Exception {
         var names = group.rosters().stream().flatMap(roster -> roster.names().stream()).distinct().toList();
-        return match(group, NamedPeople.lookup(names, context));
+        return match(group, NamedInstances.lookup(names, "Q5", context));
     }
 
     @Override public int rowCount(List<Member> result) { return result.size(); }
@@ -72,8 +72,8 @@ public record MuseumRosterMembers(Candidate group) implements Query<List<MuseumR
             }
         }
         for (var row : bindings) {
-            String name = row.value("museumName");
-            String qid = row.qid("person");
+            String name = row.value("citedName");
+            String qid = row.qid("item");
             if (!names.containsKey(name) || !WikidataIds.isQid(qid)) continue;
             String label = row.value("label");
             if (label == null || label.isBlank()) label = name;

@@ -72,6 +72,46 @@ class SingleRootClassModelPanelTest {
         assertEquals(List.of(first, repaired), store.load(file).pageMaps());
     }
 
+    /** A saved web page source was visible only in Discovery; the outline now lists it, read-only. */
+    @Test void aWebPageSourceIsListedInTheOutlineAndEditedInDiscovery() throws Exception {
+        var model = new GeneratedProjectModel();
+        model.name("Sources");
+        var painter = new GeneratedClassModel("Painter");
+        model.rootClass(painter);
+        var source = new domain.config.WebPageSource("Gallery", List.of("https://gallery.example/objects/13"),
+                "Artist", domain.config.WebPageSource.NameText.LINK_TEXT, painter.declarationId(), "Q5");
+        model.putWebPageSource(null, source);
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new SingleRootClassModelPanel(model);
+            panel.selectConstruct(source);
+            assertSame(source, panel.selectedUserObject());
+            var node = (DefaultMutableTreeNode) ((DefaultMutableTreeNode) findNode(panel, source)).getParent();
+            assertSame(SingleRootClassModelPanel.ConfigurationSection.WEB_PAGE_SOURCES, node.getUserObject());
+            assertFalse(button(panel, "Remove").isEnabled(), "Discovery owns editing and removal");
+        });
+    }
+
+    private static Object findNode(SingleRootClassModelPanel panel, Object value) {
+        var tree = (JTree) findComponent(panel, JTree.class);
+        var root = (DefaultMutableTreeNode) tree.getModel().getRoot();
+        for (var nodes = root.depthFirstEnumeration(); nodes.hasMoreElements(); ) {
+            var node = (DefaultMutableTreeNode) nodes.nextElement();
+            if (node.getUserObject() == value) return node;
+        }
+        throw new AssertionError("No outline node for " + value);
+    }
+
+    private static java.awt.Component findComponent(java.awt.Container root, Class<?> type) {
+        for (var child : root.getComponents()) {
+            if (type.isInstance(child)) return child;
+            if (child instanceof java.awt.Container container) {
+                var found = findComponent(container, type);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     @Test void mammalDiscovererDeclaresItsEditableMammalLinksInTheClassTree() throws Exception {
         var project = new GeneratedProjectModelStore().load(new File(
                 "../data/wikidata/mammals/mammals.model.json"));

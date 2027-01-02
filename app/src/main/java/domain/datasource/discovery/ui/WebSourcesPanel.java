@@ -143,7 +143,8 @@ final class WebSourcesPanel extends JPanel implements AutoCloseable {
         var target = target(source);
         rule.setText(source == null ? "Add a source to read names from labelled rows on web pages."
                 : "Field label: " + source.fieldLabel() + "\nRead name from: " + source.nameText()
-                  + "\nMatch: exact Wikidata label or alias of a person (instance of human, Q5)\nTarget class: "
+                  + "\nMatch: exact Wikidata label or alias of an instance of " + source.matchType()
+                  + "\nTarget class: "
                   + (target == null ? "Choose a target class in Edit source." : target.className())
                   + "\nPages\n" + String.join("\n", source.pages())
                   + (source.problem().isEmpty() ? "" : "\nNeeds fixing: " + source.problem()));
@@ -180,6 +181,7 @@ final class WebSourcesPanel extends JPanel implements AutoCloseable {
         var pages = new JTextArea(previous == null ? "" : String.join("\n", previous.pages()), 5, 42);
         var label = new JTextField(previous == null ? "" : previous.fieldLabel(), 24);
         var text = new JComboBox<>(WebPageSource.NameText.values());
+        var matchType = new JTextField(previous == null ? WebPageSource.PEOPLE : previous.matchType(), 10);
         if (previous != null) text.setSelectedItem(previous.nameText());
         var form = new JPanel();
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
@@ -187,10 +189,11 @@ final class WebSourcesPanel extends JPanel implements AutoCloseable {
         input(form, "Source page URLs (one HTTPS URL per line)", pages, new JScrollPane(pages));
         input(form, "Field label", label, label);
         input(form, "Read name from", text, text);
+        input(form, "Match instances of (Wikidata item, Q5 is human)", matchType, matchType);
         input(form, "Target class", target, target);
         var save = ProjectManagement.saveAction(model.projectKind());
         form.add(Dialogs.wrapped("The source reads the specified row on each page and matches each name "
-                + "to people in Wikidata (instances of human, Q5) by exact label or alias. "
+                + "to Wikidata instances of the given item by exact label or alias. "
                 + save + " keeps the rule."));
         String verb = previous == null ? "Add source" : "Apply source";
         while (Dialogs.choose(this, verb, form, new String[]{verb, "Cancel"}, 1) == 0) {
@@ -198,7 +201,8 @@ final class WebSourcesPanel extends JPanel implements AutoCloseable {
             try {
                 var clazz = model.findClass((String) target.getSelectedItem());
                 var source = new WebPageSource(name.getText(), pages.getText().lines().toList(), label.getText(),
-                        (WebPageSource.NameText) text.getSelectedItem(), clazz == null ? "" : clazz.declarationId());
+                        (WebPageSource.NameText) text.getSelectedItem(), clazz == null ? "" : clazz.declarationId(),
+                        matchType.getText());
                 model.putWebPageSource(previous, source);
                 refresh();
                 list.setSelectedValue(source, true);
@@ -240,25 +244,25 @@ final class WebSourcesPanel extends JPanel implements AutoCloseable {
         clearResults();
         status.setText("Reading " + source.pages().size() + " pages from “" + source.name() + "”…");
         queries.runner().runOnCompletion(new WebPageSourcePreview(source, saved), report -> {
-            if (!closed && domain.get() == input && source.equals(list.getSelectedValue())) show(report, type);
+            if (!closed && domain.get() == input && source.equals(list.getSelectedValue())) show(report, type, source.matchType());
         }, failure -> status.setText("Could not preview the source. " + failure.getMessage()),
                 () -> status.setText("Preview cancelled."));
     }
 
-    void show(WebPageSourcePreview.Report report, String type) {
+    void show(WebPageSourcePreview.Report report, String type, String matchType) {
         var cards = new ArrayList<Viewable>();
         for (var match : report.matches()) {
             var card = card(cards.size(), match.name(), match.saved() ? "Already saved" : match.missing() ? "Missing card" : "Needs review");
             card.put("Wikidata matches", links(match.candidates().stream().map(identity -> LinkedTextSequence.link(
                     identity.label() + " (" + identity.qid() + ")"
                             + (identity.description() == null || identity.description().isBlank() ? "" : " · " + identity.description())
-                            + (identity.saved() ? " · saved " + type : ""), "https://www.wikidata.org/wiki/" + identity.qid())).toList()));
+                            + (identity.saved() ? " · saved " + type : ""), wikidata.ui.WikidataLinks.url(identity.qid()))).toList()));
             card.put("Citations", links(match.citations().stream().map(fragment -> LinkedTextSequence.link(
                     fragment.excerpt() + " · " + fragment.document().title(), fragment.document().url())).toList()));
             if (match.candidates().isEmpty()) {
-                card.put("Reason", "No person in Wikidata (instance of human, Q5) has this exact label or alias.");
+                card.put("Reason", "No Wikidata instance of " + matchType + " has this exact label or alias.");
             } else if (match.candidates().size() > 1) {
-                card.put("Reason", "Several people in Wikidata have this exact label or alias.");
+                card.put("Reason", "Several Wikidata instances of " + matchType + " have this exact label or alias.");
             }
             cards.add(card);
         }

@@ -28,6 +28,7 @@ public class SingleRootClassModelPanel extends JPanel {
         VOCABULARIES("Vocabularies / populations"),
         TEXT_SOURCES("Text sources"),
         PAGE_MAPS("Page maps"),
+        WEB_PAGE_SOURCES("Web page sources"),
         DATASOURCE_CLASSES("Datasource classes"),
         GROUP_TEMPLATES("Group templates"),
         MAP_TEMPLATES("Map templates"),
@@ -197,6 +198,8 @@ public class SingleRootClassModelPanel extends JPanel {
                 || value == ConfigurationSection.TEXT_SOURCES
                 || value instanceof PageMap
                 || value == ConfigurationSection.PAGE_MAPS
+                || value instanceof domain.config.WebPageSource
+                || value == ConfigurationSection.WEB_PAGE_SOURCES
                 || value == ConfigurationSection.DATASOURCE_CLASSES
                 || value instanceof DatasourceClass
                 || value instanceof DatasourceClass.Method
@@ -264,6 +267,10 @@ public class SingleRootClassModelPanel extends JPanel {
                 else selectSection(ConfigurationSection.TEXT_SOURCES);
             } else if (selected instanceof PageMap map) {
                 selectPageMap(map);
+            } else if (selected instanceof domain.config.WebPageSource source) {
+                var node = findNodeForUserObject(rootTreeNode, source);
+                if (node == null) selectSection(ConfigurationSection.WEB_PAGE_SOURCES);
+                else selectNode(node);
             } else if (selGroupTemplateId != null) {
                 var template = projectModel.findGroupTemplate(selGroupTemplateId);
                 if (template != null) selectGroupTemplate(template);
@@ -412,6 +419,11 @@ public class SingleRootClassModelPanel extends JPanel {
             case Selection selection -> selectSelection(selection);
             case domain.config.TextSource text -> selectTextSource(text);
             case PageMap map -> selectPageMap(map);
+            case domain.config.WebPageSource source -> {
+                var node = findNodeForUserObject(rootTreeNode, source);
+                if (node == null) selectSection(ConfigurationSection.WEB_PAGE_SOURCES);
+                else selectNode(node);
+            }
             case GroupTemplate template -> selectGroupTemplate(template);
             case DatasourceClass declaration -> selectDatasourceNode(declaration);
             case DatasourceClass.Method method -> selectDatasourceNode(method);
@@ -828,6 +840,13 @@ public class SingleRootClassModelPanel extends JPanel {
             var pageMapsNode = new DefaultMutableTreeNode(ConfigurationSection.PAGE_MAPS);
             projectModel.pageMaps().forEach(map -> pageMapsNode.add(new DefaultMutableTreeNode(map)));
             projectNode.add(pageMapsNode);
+        }
+
+        // Web page sources are added and edited in Discovery; the outline shows them.
+        if (!projectModel.webPageSources().isEmpty()) {
+            var sourcesNode = new DefaultMutableTreeNode(ConfigurationSection.WEB_PAGE_SOURCES);
+            projectModel.webPageSources().forEach(source -> sourcesNode.add(new DefaultMutableTreeNode(source)));
+            projectNode.add(sourcesNode);
         }
 
         var templates = new DefaultMutableTreeNode(ConfigurationSection.GROUP_TEMPLATES);
@@ -1559,6 +1578,8 @@ public class SingleRootClassModelPanel extends JPanel {
                         : new Color(60, 90, 120));
             } else if (uo instanceof PageMap map) {
                 setText(map.name() + "   Page map");
+            } else if (uo instanceof domain.config.WebPageSource source) {
+                setText(source.name() + "   Web page source");
             } else if (uo instanceof domain.config.TextSource text) {
                 setText("¶ " + text.name() + "   [" + text.description() + "]"
                         + (text.isImported() ? "   imported from " + text.importedFrom() : ""));
