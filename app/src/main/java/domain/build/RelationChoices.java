@@ -5,6 +5,8 @@ import domain.config.GeneratedProjectModel;
 import domain.curation.Correction;
 import domain.curation.CorrectionPolicy;
 import domain.curation.ManualCuration;
+import domain.curation.ReviewedAdmission;
+import domain.membership.CorroboratedMembership;
 import domain.curation.ValueSource;
 import domain.datasource.schema.FieldType;
 import domain.provenance.WikidataStatementSource;
@@ -26,20 +28,30 @@ import java.util.stream.Collectors;
  * candidate statements stay on the owner as its retained Wikidata evidence. This is the one
  * reader of that saved state and the one writer of a reviewer's choice: an authoritative
  * reference correction, which every later Build applies and which keeps the field under
- * curation. A candidate can be chosen only when it is already a loaded instance of the
- * field's target class; choosing none is always possible.
+ * curation. A loaded instance of the field's target class can be chosen directly. Another
+ * candidate can be chosen when the target is a local source class: the choice also saves a
+ * reviewed admission citing the owner's statement, so the next Build acquires that item as
+ * the target class and the correction then links it. Choosing none is always possible.
  */
 public final class RelationChoices {
     private RelationChoices() { }
 
-    /** One candidate statement and, when loaded, the compatible instance it names. */
-    public record Candidate(WikidataStatementSource statement, WikidataDynamicObject loaded) {
-        public boolean choosable() { return loaded != null; }
+    /**
+     * One candidate statement and, when loaded, the compatible instance it names. An
+     * unloaded candidate is admissible when the next Build can acquire it as the target.
+     */
+    public record Candidate(WikidataStatementSource statement, WikidataDynamicObject loaded, boolean admissible) {
+        public boolean choosable() { return loaded != null || admissible; }
+        public boolean needsAdmission() { return loaded == null && admissible; }
     }
 
-    /** One owner's field awaiting a choice among its candidate statements. */
-    public record Choice(WikidataDynamicObject owner, String ownerClass, GeneratedFieldModel field,
-                         List<Candidate> candidates) {
+    /**
+     * One owner's field awaiting a choice among its candidate statements. The declaration
+     * ids name the owner and target classes for a reviewed admission; the target's is empty
+     * when Build cannot acquire reviewed admissions for it.
+     */
+    public record Choice(WikidataDynamicObject owner, String ownerClass, String ownerDeclaration,
+                         GeneratedFieldModel field, String targetDeclaration, List<Candidate> candidates) {
         public String targetClass() { return field.entityClassName(); }
         public String property() { return field.mapping().propertyPid(); }
     }
@@ -68,8 +80,11 @@ public final class RelationChoices {
                 if (curated.stream().anyMatch(correction -> correction.qid().equals(owner.qid())
                         && correction.field().equals(declared.field().name())
                         && (correction.type() == null || correction.type().equals(declared.ownerClass())))) continue;
-                choices.add(new Choice(owner, declared.ownerClass(), declared.field(),
-                        candidates(model, owner, declared.field(), saved)));
+                var ownerClass = model.findClass(declared.ownerClass());
+                String targetDeclaration = admissionTarget(model, declared.field().entityClassName());
+                choices.add(new Choice(owner, declared.ownerClass(),
+                        ownerClass == null ? "" : ownerClass.declarationId(), declared.field(), targetDeclaration,
+                        candidates(model, owner, declared.field(), saved, !targetDeclaration.isEmpty())));
             }
         }
         return List.copyOf(choices);
@@ -88,25 +103,37 @@ public final class RelationChoices {
     }
 
     /**
-     * Save the reviewer's choice: the chosen loaded target, or no target at all. The
-     * correction cites the chosen statement, or every candidate statement when none fits.
+     * Save the reviewer's choice: the chosen target, or no target at all. The correction
+     * cites the chosen statement, or the owner's property when none fits. A target that is
+     * not loaded is first saved as a reviewed admission of the target class, so the next
+     * Build acquires it; until then the correction has nothing loaded to link.
      */
     public static Correction choose(ManualCuration curation, Choice choice, Candidate chosen) throws IOException {
         if (chosen != null && !chosen.choosable()) {
             throw new IllegalArgumentException(chosen.statement().object() + " is not a loaded "
-                    + choice.targetClass() + " instance, so it cannot be chosen yet.");
+                    + choice.targetClass() + " instance, and Build cannot acquire it as one.");
         }
         String owner = choice.owner().qid();
         String property = choice.property();
         Object value = null;
         String record;
         if (chosen != null) {
-            var target = chosen.loaded();
+            var statement = chosen.statement();
             var identity = new LinkedHashMap<String, Object>();
-            identity.put("id", target.qid());
-            identity.put("label", target.getDisplayName());
+            identity.put("id", statement.object());
+            identity.put("label", chosen.loaded() != null ? chosen.loaded().getDisplayName()
+                    : statement.objectLabel() == null || statement.objectLabel().isBlank()
+                    ? statement.object() : statement.objectLabel());
             value = identity;
-            record = chosen.statement().statementUrl();
+            record = statement.statementUrl();
+            if (chosen.needsAdmission()) {
+                curation.saveReviewedAdmission(new ReviewedAdmission(
+                        new CorroboratedMembership.Site(
+                                new CorroboratedMembership.Identity(choice.ownerDeclaration(), owner),
+                                choice.field().name()),
+                        new CorroboratedMembership.Identity(choice.targetDeclaration(), statement.object()),
+                        new ValueSource("Wikidata", owner, property, record)));
+            }
         } else {
             record = "https://www.wikidata.org/wiki/" + owner + "#" + property;
         }
@@ -139,8 +166,15 @@ public final class RelationChoices {
         return null;
     }
 
+    /** The target's declaration id when Build acquires reviewed admissions for it, else empty. */
+    private static String admissionTarget(GeneratedProjectModel model, String className) {
+        var target = model.findClass(className);
+        return target == null || target.isImported() || target.classKind() != domain.config.ClassKind.SOURCE
+                || target.materializedByTransformation() ? "" : target.declarationId();
+    }
+
     private static List<Candidate> candidates(GeneratedProjectModel model, WikidataDynamicObject owner,
-            GeneratedFieldModel field, Collection<WikidataDynamicObject> saved) {
+            GeneratedFieldModel field, Collection<WikidataDynamicObject> saved, boolean admits) {
         String property = field.mapping().propertyPid();
         var byTarget = new LinkedHashMap<String, WikidataStatementSource>();
         for (var statement : owner.wikidataStatementSources()) {
@@ -152,7 +186,7 @@ public final class RelationChoices {
         byTarget.forEach((target, statement) -> candidates.add(new Candidate(statement, saved.stream()
                 .filter(instance -> target.equals(instance.qid()) && instance.directClassNames().stream()
                         .anyMatch(type -> model.isSameOrSubclass(type, field.entityClassName())))
-                .findFirst().orElse(null))));
+                .findFirst().orElse(null), admits && wikidata.WikidataIds.isQid(target))));
         return List.copyOf(candidates);
     }
 }

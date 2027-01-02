@@ -61,12 +61,11 @@ class RelationChoicesTest {
         assertEquals(List.of("Q201", "Q202"), choice.candidates().stream()
                 .map(candidate -> candidate.statement().object()).toList());
         assertTrue(choice.candidates().get(0).choosable());
-        assertFalse(choice.candidates().get(1).choosable(), "Q202 is not a loaded Peak");
+        assertFalse(choice.candidates().get(0).needsAdmission());
+        assertTrue(choice.candidates().get(1).needsAdmission(), "Q202 is not loaded but Peak can admit it");
         assertEquals("1 related object needs a choice in Membership review: MountainRange.highestPeak (1)",
                 RelationChoices.summary(model, saved, curation));
 
-        assertThrows(IllegalArgumentException.class,
-                () -> RelationChoices.choose(curation, choice, choice.candidates().get(1)));
         Correction correction = RelationChoices.choose(curation, choice, choice.candidates().getFirst());
         assertTrue(correction.authoritative());
         assertEquals("Peak", correction.referenceType());
@@ -83,6 +82,50 @@ class RelationChoicesTest {
         var owner = rebuilt.stream().filter(object -> object.qid().equals("Q101")).findFirst().orElseThrow();
         var peak = rebuilt.stream().filter(object -> object.qid().equals("Q201")).findFirst().orElseThrow();
         assertSame(peak, owner.get("highestPeak"), "a later Build replays the chosen loaded Peak");
+    }
+
+    /** An unloaded candidate is admitted to the target class, citing the owner's statement. */
+    @Test void choosingAnUnloadedPeakAdmitsItForTheNextBuild(@TempDir File directory) throws Exception {
+        var model = model();
+        var range = new WikidataDynamicObject("Q101", "Range");
+        range.type("MountainRange");
+        range.fieldStatus("highestPeak", FieldStatus.ASSERTED_SEVERAL);
+        range.addWikidataStatementSource(statement("Q101$a", "Q201"));
+        range.addWikidataStatementSource(statement("Q101$b", "Q202"));
+        var curation = ManualCuration.forSnapshot(new File(directory, "ranges.snapshot.json"));
+
+        var choice = RelationChoices.awaiting(model, List.of(range), curation).getFirst();
+        var unloaded = choice.candidates().get(1);
+        var correction = RelationChoices.choose(curation, choice, unloaded);
+
+        assertEquals("Q202", correction.referenceIdentifier());
+        var admissions = ManualCuration.forSnapshot(new File(directory, "ranges.snapshot.json")).reviewedAdmissions();
+        assertEquals(1, admissions.size(), "the admission survives the correction's save");
+        var admission = admissions.getFirst();
+        assertEquals(model.findClass("Peak").declarationId(), admission.member().declaration());
+        assertEquals("Q202", admission.member().id());
+        assertEquals(model.findClass("MountainRange").declarationId(), admission.site().owner().declaration());
+        assertEquals("Q101", admission.site().owner().id());
+        assertEquals("highestPeak", admission.site().field());
+        assertEquals(unloaded.statement().statementUrl(), admission.source().recordUrl());
+        assertEquals(List.of(), RelationChoices.awaiting(model, List.of(range), curation));
+    }
+
+    /** A target Build cannot acquire, such as an owned class, offers only loaded instances. */
+    @Test void anOwnedTargetCannotAdmitAnUnloadedCandidate(@TempDir File directory) throws Exception {
+        var model = model();
+        model.findClass("Peak").classKind(domain.config.ClassKind.OWNED);
+        var range = new WikidataDynamicObject("Q101", "Range");
+        range.type("MountainRange");
+        range.fieldStatus("highestPeak", FieldStatus.ASSERTED_SEVERAL);
+        range.addWikidataStatementSource(statement("Q101$a", "Q201"));
+        range.addWikidataStatementSource(statement("Q101$b", "Q202"));
+        var curation = ManualCuration.forSnapshot(new File(directory, "ranges.snapshot.json"));
+
+        var choice = RelationChoices.awaiting(model, List.of(range), curation).getFirst();
+        assertFalse(choice.candidates().get(1).choosable());
+        assertThrows(IllegalArgumentException.class,
+                () -> RelationChoices.choose(curation, choice, choice.candidates().get(1)));
     }
 
     @Test void choosingNoneKeepsTheFieldEmptyAndTakesTheOwnerOffTheList(@TempDir File directory) throws Exception {

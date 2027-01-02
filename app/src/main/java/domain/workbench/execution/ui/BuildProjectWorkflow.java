@@ -561,7 +561,10 @@ public final class BuildProjectWorkflow {
             var statement = candidate.statement();
             parts.add(objectview.field.LinkedTextSequence.link(candidateName(statement)
                     + " · " + statement.rank() + " statement", statement.statementUrl()));
-            if (!candidate.choosable()) {
+            if (candidate.needsAdmission()) {
+                parts.add(objectview.field.LinkedTextSequence.text(" — not loaded; choosing it adds it to "
+                        + choice.targetClass() + " at the next Build"));
+            } else if (!candidate.choosable()) {
                 parts.add(objectview.field.LinkedTextSequence.text(" — not loaded as " + choice.targetClass()));
             }
         }
@@ -947,8 +950,9 @@ public final class BuildProjectWorkflow {
             if (choice == null || !allowDecision()) return;
             var choosable = choice.candidates().stream().filter(RelationChoices.Candidate::choosable).toList();
             var options = new ArrayList<String>();
-            choosable.forEach(candidate -> options.add(candidate.loaded().getDisplayName()
-                    + " (" + candidate.loaded().qid() + ")"));
+            choosable.forEach(candidate -> options.add(candidate.loaded() != null
+                    ? candidate.loaded().getDisplayName() + " (" + candidate.loaded().qid() + ")"
+                    : candidateName(candidate.statement()) + " — not loaded"));
             options.add("None of these");
             options.add("Cancel");
             var message = new StringBuilder(relationQuestion(choice));
@@ -958,6 +962,10 @@ public final class BuildProjectWorkflow {
                         .append(waiting.stream().map(candidate -> candidateName(candidate.statement()))
                                 .collect(java.util.stream.Collectors.joining(", "))).append('.');
             }
+            if (choosable.stream().anyMatch(RelationChoices.Candidate::needsAdmission)) {
+                message.append("\n\nChoosing a target marked not loaded also admits it to ").append(choice.targetClass())
+                        .append(". The next Build loads it and links it.");
+            }
             message.append("\n\nThe choice is saved in ").append(curation.file().getName())
                     .append(" and keeps ").append(choice.ownerClass()).append('.').append(choice.field().name())
                     .append(" as chosen in later Builds.");
@@ -965,11 +973,17 @@ public final class BuildProjectWorkflow {
                     message.toString(), options.toArray(String[]::new), options.size() - 1);
             if (index < 0 || index == options.size() - 1 || !allowDecision()) return;
             try {
-                var saved = RelationChoices.choose(curation, choice,
-                        index < choosable.size() ? choosable.get(index) : null);
+                var chosen = index < choosable.size() ? choosable.get(index) : null;
+                var saved = RelationChoices.choose(curation, choice, chosen);
                 curationWritten.run();
                 correctionSaved.accept(saved);
                 refresh();
+                if (chosen != null && chosen.needsAdmission()) {
+                    Dialogs.showMessage(this, candidateName(chosen.statement()) + " is admitted to "
+                            + choice.targetClass() + " and chosen as " + choice.owner().getDisplayName() + "'s "
+                            + choice.field().name() + ". Build the project to load it; the field is linked then.",
+                            "Choice saved", JOptionPane.INFORMATION_MESSAGE);
+                }
             } catch (Exception failure) {
                 Dialogs.showMessage(this, failure.getMessage(), "Could not save the choice", JOptionPane.ERROR_MESSAGE);
             }
